@@ -1013,6 +1013,23 @@ test('SettingsView General renders the open-files-with control defaulting to cop
   assert.ok(!body.includes(catalog.settings_open_files_editor_note));
 });
 
+test('SettingsView shows renamed editors for saved cursor and windsurf choices', async () => {
+  const { uiPreferencesStore } = await import('../../state/uiPreferences.svelte.ts');
+  const source = await readFile(new URL('./SettingsView.svelte', import.meta.url), 'utf8');
+
+  assert.match(source, /cursor: 'Grok Build \(formerly Cursor\)'/);
+  assert.match(source, /windsurf: 'Devin Desktop \(formerly Windsurf\)'/);
+
+  try {
+    uiPreferencesStore.setOpenFilesWith('windsurf');
+    assert.ok((await renderSettingsUnderLocale('en')).includes('Devin Desktop (formerly Windsurf)'));
+    uiPreferencesStore.setOpenFilesWith('cursor');
+    assert.ok((await renderSettingsUnderLocale('en')).includes('Grok Build (formerly Cursor)'));
+  } finally {
+    uiPreferencesStore.setOpenFilesWith('copy');
+  }
+});
+
 test('SettingsView flags an invalid custom editor template and shows the local-machine note', async () => {
   const { uiPreferencesStore } = await import('../../state/uiPreferences.svelte.ts');
   uiPreferencesStore.setOpenFilesWith('custom');

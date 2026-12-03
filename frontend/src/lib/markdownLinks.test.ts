@@ -175,7 +175,7 @@ test('matchLocationForChangeFile maps core files, delta specs and other files', 
 test('buildEditorUrl builds preset URLs with encoded segments and default line', () => {
   assert.equal(buildEditorUrl('vscode', '/repo/src/server/index.ts', 42), 'vscode://file/repo/src/server/index.ts:42');
   assert.equal(buildEditorUrl('cursor', '/repo/a b.ts', null), 'cursor://file/repo/a%20b.ts:1');
-  assert.equal(buildEditorUrl('windsurf', '/x.ts', 3), 'windsurf://file/x.ts:3');
+  assert.equal(buildEditorUrl('windsurf', '/x.ts', 3), 'devin://file/x.ts:3');
   assert.equal(buildEditorUrl('vscodium', '/x.ts', 3), 'vscodium://file/x.ts:3');
   assert.equal(buildEditorUrl('antigravity', '/x.ts', 3), 'antigravity-ide://file/x.ts:3');
   assert.equal(buildEditorUrl('zed', '/x.ts', 3), 'zed://file/x.ts:3');

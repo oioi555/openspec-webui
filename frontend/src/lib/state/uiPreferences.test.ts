@@ -117,6 +117,19 @@ test('open files with and the custom template persist across reloads', () => {
   assert.equal(reloadedStore.customEditorTemplate, 'myeditor://open?file={path}');
 });
 
+test('stored cursor and windsurf choices stay valid after the editor renames', () => {
+  for (const openFilesWith of ['cursor', 'windsurf']) {
+    Object.assign(globalThis, {
+      localStorage: new MockStorage({ [STORAGE_KEY]: JSON.stringify({ openFilesWith }) }),
+    });
+
+    const store = createUiPreferencesStore();
+    store.initialize();
+
+    assert.equal(store.openFilesWith, openFilesWith);
+  }
+});
+
 test('invalid stored open files with values fall back to defaults', () => {
   Object.assign(globalThis, {
     localStorage: new MockStorage({

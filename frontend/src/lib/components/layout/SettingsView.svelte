@@ -134,8 +134,8 @@
 
   const EDITOR_LABELS: Record<Exclude<OpenFilesWith, 'copy' | 'custom'>, string> = {
     vscode: 'VS Code',
-    cursor: 'Cursor',
-    windsurf: 'Windsurf',
+    cursor: 'Grok Build (formerly Cursor)',
+    windsurf: 'Devin Desktop (formerly Windsurf)',
     vscodium: 'VSCodium',
     antigravity: 'Antigravity IDE',
     zed: 'Zed',

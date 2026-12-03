@@ -356,8 +356,10 @@ export type EditorPreset = Exclude<OpenFilesWith, 'copy' | 'custom'>;
 
 const EDITOR_PRESET_SCHEMES: Record<EditorPreset, string> = {
   vscode: 'vscode',
+  // Grok Build (formerly Cursor) still registers `cursor`.
   cursor: 'cursor',
-  windsurf: 'windsurf',
+  // Devin Desktop (formerly Windsurf) declares `devin`; `windsurf` is only a transitional handler.
+  windsurf: 'devin',
   vscodium: 'vscodium',
   // Antigravity IDE registers `antigravity-ide` (product.json urlProtocol), not `antigravity`.
   antigravity: 'antigravity-ide',
