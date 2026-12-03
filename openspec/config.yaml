@@ -13,3 +13,13 @@ context: |
   Constraints:
   - Local-first, defaults to 127.0.0.1
   - User-visible behavior changes should be captured in OpenSpec before or alongside implementation
+
+lifecycle:
+  actions:
+    run-checks:
+      title: Run tests and typecheck
+      instructions: Run `npm test` and `npm run typecheck`. If either fails, report the failures and stop before archiving.
+  triggers:
+    - on: change.archive.before
+      action: run-checks
+      mode: auto

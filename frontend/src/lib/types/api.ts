@@ -69,6 +69,8 @@ export interface Project {
           }>;
         }>;
         workflowSchema: string;
+        /** 1-based lines of the top-level config keys that are present. */
+        keyLines?: Partial<Record<'context' | 'rules' | 'schema' | 'lifecycle', number>>;
       }
     | {
         source: {
@@ -78,6 +80,8 @@ export interface Project {
         status: 'invalid';
         rawConfig: string;
         parseErrors: string[];
+        /** 1-based line of the first parse error, when known. */
+        firstErrorLine?: number | null;
       };
   legacyProjectDoc: {
     path: string;
@@ -435,7 +439,29 @@ export interface ValidationIssue {
   message: string;
 }
 
-export type ValidationItemType = 'spec' | 'change' | 'project' | 'unknown';
+export type LifecycleActionMode = 'auto' | 'suggest';
+
+/** One action configured for a lifecycle hook, as `openspec lifecycle actions` reports it. */
+export interface LifecycleAction {
+  id: string;
+  mode: LifecycleActionMode;
+  title: string;
+  description?: string;
+  instructions: string;
+}
+
+export interface LifecycleHookActions {
+  hook: string;
+  actions: LifecycleAction[];
+}
+
+/** Lifecycle actions for the project (OpenSpec 2.3.0+); `line` is the `lifecycle:` key's line. */
+export type LifecycleActionsResult =
+  | { status: 'ok'; configPath: string; line: number; hooks: LifecycleHookActions[] }
+  | { status: 'invalid'; configPath: string; line: number; issues: string[] }
+  | { status: 'unavailable' };
+
+export type ValidationItemType = 'spec' | 'change' | 'project' | 'config' | 'unknown';
 
 export interface ValidationItem {
   id: string;
@@ -445,6 +471,10 @@ export interface ValidationItem {
   status: ValidationItemStatus;
   issueCount: number;
   issues: ValidationIssue[];
+  /** Config items only: the config file the validated root uses. */
+  filePath?: string;
+  /** Config items only: 1-based line of the top-level key the item reports on. */
+  line?: number;
 }
 
 export interface ValidationSummary {

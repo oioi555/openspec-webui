@@ -23,6 +23,7 @@ import {
   type RemoveProjectResponse,
   type SearchResult,
   type Spec,
+  type LifecycleActionsResult,
   type SpecSummary,
   type Stats,
   type StoreDiscoveryResult,
@@ -64,6 +65,7 @@ export type {
   RemoveProjectResponse,
   SearchResult,
   Spec,
+  LifecycleActionsResult,
   SpecDelta,
   SpecSummary,
   Stats,
@@ -163,6 +165,7 @@ function shouldAttachProjectHeader(path: string): boolean {
     path === '/stats' ||
     path.startsWith('/search') ||
     path === '/validate' ||
+    path === '/lifecycle-actions' ||
     path === '/commands/availability'
   );
 }
@@ -227,6 +230,11 @@ export async function activateProject(id: string): Promise<ProjectSelectionRespo
   });
 }
 
+
+/** Lifecycle actions for the active project; `unavailable` on CLIs before 2.3.0. */
+export async function getLifecycleActions(): Promise<LifecycleActionsResult> {
+  return fetchApi<LifecycleActionsResult>('/lifecycle-actions');
+}
 
 export async function getSpecs(): Promise<SpecSummary[]> {
   const data = await fetchApi<{ specs: SpecSummary[] }>('/specs');

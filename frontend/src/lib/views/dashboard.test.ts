@@ -600,3 +600,34 @@ test('Dashboard recent activity items use restrained tiles without floating-card
   assert.match(cardMatch[0], /radius="sm"/);
   assert.match(cardMatch[0], /shadow-none/);
 });
+
+test('Dashboard fetches lifecycle actions on load and on every project refresh, ignoring stale responses', async () => {
+  const source = await dashboardSource;
+
+  assert.match(source, /const current = project\.value;\s*const request = \+\+lifecycleRequest;/);
+  assert.match(source, /getLifecycleActions\(\)/);
+  assert.match(source, /if \(request === lifecycleRequest\) lifecycleActions = result;/);
+  assert.match(source, /let lifecycleSection = \$derived\(getLifecycleSectionState\(lifecycleActions\)\);/);
+});
+
+test('Dashboard Lifecycle Actions section renders hidden, empty, invalid, and list states', async () => {
+  const source = await dashboardSource;
+
+  assert.match(source, /\{#if lifecycleSection\.kind !== 'hidden'\}/);
+  assert.match(source, /\{#if lifecycleSection\.kind === 'invalid'\}[\s\S]*\{#each lifecycleSection\.issues as issue\}/);
+  assert.match(source, /\{:else if lifecycleSection\.kind === 'list'\}[\s\S]*\{#each lifecycleSection\.hooks as hookEntry/);
+  assert.match(source, /\{action\.title\}[\s\S]*\{action\.mode\}[\s\S]*\{#if action\.description\}[\s\S]*\{action\.instructions\}/);
+  assert.match(source, /t\(m\.dashboard_no_lifecycle_actions\)/);
+});
+
+test('Dashboard planning context sections open config.yaml at their key line', async () => {
+  const source = await dashboardSource;
+
+  for (const key of ['context', 'rules', 'schema']) {
+    assert.match(source, new RegExp(`openConfigAt\\(getPlanningConfigTarget\\(parsedPlanningContext, '${key}'\\)\\)`));
+  }
+  assert.match(source, /openConfigAt\(lifecycleSection\.target\)/);
+  assert.match(source, /openConfigAt\(getPlanningConfigTarget\(invalidPlanningContext, null\)\)/);
+  assert.match(source, /openLocalFile\(target\.path, target\.line\)/);
+  assert.match(source, /title=\{openConfigLabel\}/);
+});

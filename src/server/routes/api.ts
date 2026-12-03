@@ -23,7 +23,8 @@ import type { VersionSnapshotService } from '../version-status.js';
 import type { ProjectVersionStatusService } from '../project-version-status.js';
 import type { StoreDiscoveryService } from '../store-discovery.js';
 import { readFile } from 'fs/promises';
-import { parseDocument } from 'yaml';
+import { parseConfigYaml, readConfigKeyLine, resolveRootConfigPath } from '../../parser/config-yaml.js';
+import { readLifecycleActions } from '../lifecycle-actions.js';
 import type {
   ValidationItem,
   ValidationItemSeverity,
@@ -120,30 +121,6 @@ export interface ProjectRelationshipFacts {
 }
 
 /**
- * Resolve the OpenSpec config file path for a project root, preferring
- * `config.yaml` when both `config.yaml` and `config.yml` exist. Returns null
- * when neither exists.
- */
-async function resolveProjectConfigPath(projectRoot: string): Promise<string | null> {
-  const yamlPath = join(projectRoot, 'openspec', 'config.yaml');
-  const ymlPath = join(projectRoot, 'openspec', 'config.yml');
-
-  try {
-    await readFile(yamlPath, 'utf-8');
-    return yamlPath;
-  } catch {
-    // fall through to .yml
-  }
-
-  try {
-    await readFile(ymlPath, 'utf-8');
-    return ymlPath;
-  } catch {
-    return null;
-  }
-}
-
-/**
  * Derive read-only Store relationship facts from a project root's
  * `openspec/config.yaml` (or `config.yml`). Invalid or missing optional
  * shapes degrade to null/empty without invalidating the project. Never writes
@@ -152,19 +129,19 @@ async function resolveProjectConfigPath(projectRoot: string): Promise<string | n
 export async function deriveProjectRelationshipFacts(
   projectRoot: string
 ): Promise<ProjectRelationshipFacts> {
-  const configPath = await resolveProjectConfigPath(projectRoot);
+  const configPath = await resolveRootConfigPath(projectRoot);
   if (!configPath) {
     return { pointerStoreId: null, referenceStoreIds: [] };
   }
 
   try {
     const configContent = await readFile(configPath, 'utf-8');
-    const document = parseDocument(configContent);
-    if (document.errors.length > 0) {
+    const config = parseConfigYaml(configContent);
+    if (config.status === 'invalid') {
       return { pointerStoreId: null, referenceStoreIds: [] };
     }
 
-    const parsed = (document.toJS() ?? {}) as {
+    const parsed = (config.value ?? {}) as {
       store?: unknown;
       references?: unknown;
     };
@@ -359,6 +336,16 @@ export async function registerApiRoutes(
     }
 
     return { project: context.data.project };
+  });
+
+  // Lifecycle actions the CLI resolves for the project (OpenSpec 2.3.0+)
+  fastify.get('/api/lifecycle-actions', async (request, reply) => {
+    const context = await resolveProjectContext(request, reply);
+    if (!context) {
+      return reply;
+    }
+
+    return readLifecycleActions(context.projectRoot);
   });
 
   // Get all specs
@@ -563,7 +550,7 @@ async function runValidation(
   const parsed = tryParseValidationJson(stdout);
 
   if (parsed) {
-    return normalizeValidationResult(parsed, stderr, exitCode);
+    return attachConfigItemLocations(normalizeValidationResult(parsed, stderr, exitCode), parsed, projectRoot);
   }
 
   // True execution failure — cannot normalize CLI output
@@ -650,6 +637,37 @@ function normalizeValidationResult(
   };
 }
 
+/**
+ * Give config items (OpenSpec 2.3.0+ reports `lifecycle` this way) the config
+ * file of the validated root and the line of the key they report on. The CLI's
+ * `root.path` names the Store root when the project points to one.
+ */
+export async function attachConfigItemLocations(
+  result: ValidationResult,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  raw: any,
+  projectRoot: string,
+): Promise<ValidationResult> {
+  if (!result.items.some((item) => item.type === 'config')) {
+    return result;
+  }
+  const root = typeof raw?.root?.path === 'string' && raw.root.path.length > 0 ? raw.root.path : projectRoot;
+  const filePath = (await resolveRootConfigPath(root)) ?? join(root, 'openspec', 'config.yaml');
+  const located = new Map<ValidationItem, ValidationItem>();
+  for (const item of result.items) {
+    if (item.type === 'config') {
+      located.set(item, { ...item, filePath, line: await readConfigKeyLine(filePath, item.id) });
+    }
+  }
+  const relocate = (item: ValidationItem) => located.get(item) ?? item;
+  return {
+    ...result,
+    items: result.items.map(relocate),
+    failedItems: result.failedItems.map(relocate),
+    issueItems: result.issueItems.map(relocate),
+  };
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function normalizeValidationItem(raw: any): ValidationItem {
   const rawIssues = Array.isArray(raw.issues) ? raw.issues : [];
@@ -725,6 +743,7 @@ function normalizeValidationSeverity(value: unknown): ValidationItemSeverity {
 function normalizeValidationItemType(value: unknown): ValidationItemType {
   if (value === 'spec' || value === 'change') return value;
   if (value === 'project') return 'project';
+  if (value === 'config') return 'config';
   return 'unknown';
 }
 

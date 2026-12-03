@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { RefreshCw, CircleCheckBig, Clipboard, FileText, FlaskConical, LoaderCircle, Search, Settings } from '@lucide/svelte';
+  import { RefreshCw, CircleCheckBig, Clipboard, Copy, FilePenLine, FileText, FlaskConical, LoaderCircle, Search, Settings } from '@lucide/svelte';
   import { Callout } from '$lib/components/shared/callout';
   import { StatusIndicator } from '$lib/components/shared/status-indicator';
   import * as ScrollArea from '$lib/components/ui/scroll-area';
@@ -14,6 +14,8 @@
   import type { MenuItem } from '$lib/components/shared/item-context-menu';
   import type { ValidationItem, ValidationItemStatus } from '$lib/types/api';
   import { copyToClipboard, formatDate, truncateText } from '$lib/utils';
+  import { openLocalFile, openLocalFileLabel } from '$lib/localFileActions';
+  import { localFileAction } from '$lib/localFiles';
   import type { EntityKind } from '$lib/visualSemantics';
   import { getValidationStatusVisual } from '$lib/visualSemantics';
   import ExplorerListItemButton from './explorer-list-item-button.svelte';
@@ -51,6 +53,11 @@
 
   function isNavigable(item: ValidationItem) {
     return getValidationItemPath(item) !== null;
+  }
+
+  /** Config items open their config file in the editor (or copy its path), not a tab. */
+  function configFilePath(item: ValidationItem): string | null {
+    return item.type === 'config' && item.filePath ? item.filePath : null;
   }
 
   function primaryIssue(item: ValidationItem) {
@@ -131,12 +138,20 @@
         return 'active-change';
       case 'project':
         return 'project';
+      case 'config':
+        return 'config';
       case 'unknown':
         return 'unknown';
     }
   }
 
   function handleSelect(item: ValidationItem, event: MouseEvent) {
+    const filePath = configFilePath(item);
+    if (filePath) {
+      openLocalFile(filePath, item.line ?? 1);
+      return;
+    }
+
     const opened = validationStore.openItem(item, {
       confirmed: !uiPreferencesStore.previewTabsEnabled || event.ctrlKey,
     });
@@ -157,6 +172,22 @@
           validationStore.openItem(item, { confirmed: true });
           onItemSelected();
         },
+      });
+    }
+
+    const filePath = configFilePath(item);
+    if (filePath) {
+      items.push({
+        label: openLocalFileLabel(),
+        icon: localFileAction(uiPreferencesStore) === 'editor' ? FilePenLine : Copy,
+        onSelect: () => {
+          openLocalFile(filePath, item.line ?? 1);
+        },
+      });
+      items.push({
+        label: t(m.context_menu_copy_path),
+        icon: Clipboard,
+        onSelect: () => copyToClipboard(filePath, t(m.markdown_link_path_label)),
       });
     }
 
@@ -310,7 +341,7 @@
               kind={entityKindForItem(item.type)}
               name={item.name}
               active={itemPath !== null && tabStore.activeTab?.path === itemPath}
-              interactive={isNavigable(item)}
+              interactive={isNavigable(item) || configFilePath(item) !== null}
               onclick={(event) => handleSelect(item, event)}
             >
               <div class="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
@@ -324,7 +355,7 @@
                 </div>
               {/if}
 
-              {#if !isNavigable(item)}
+              {#if !isNavigable(item) && configFilePath(item) === null}
                 <div class="text-[11px] text-muted-foreground">{t(m.validation_non_navigable)}</div>
               {/if}
             </ExplorerListItemButton>

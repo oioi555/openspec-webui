@@ -1,6 +1,6 @@
 import { readFile } from 'fs/promises';
 import { join, basename, resolve, dirname } from 'path';
-import { parseDocument } from 'yaml';
+import { parseConfigYaml } from './config-yaml.js';
 import type {
   InvalidPlanningContext,
   LegacyProjectDoc,
@@ -300,11 +300,11 @@ export async function parseProject(openspecPath: string): Promise<ParseResult<Pr
 
     const configContent = await readFile(configPath, 'utf-8');
     const legacyProjectDoc = await readOptionalLegacyProjectDoc(projectPath, warnings);
-    const document = parseDocument(configContent);
-    warnings.push(...formatYamlIssues(document.warnings));
+    const config = parseConfigYaml(configContent);
+    warnings.push(...formatYamlIssues(config.warnings));
 
-    if (document.errors.length > 0) {
-      const parseErrors = formatYamlIssues(document.errors);
+    if (config.status === 'invalid') {
+      const parseErrors = formatYamlIssues(config.errors);
       errors.push(...parseErrors);
 
       const planningContext: InvalidPlanningContext = {
@@ -315,6 +315,7 @@ export async function parseProject(openspecPath: string): Promise<ParseResult<Pr
         status: 'invalid',
         rawConfig: configContent,
         parseErrors,
+        firstErrorLine: config.firstErrorLine,
       };
 
       return {
@@ -339,7 +340,7 @@ export async function parseProject(openspecPath: string): Promise<ParseResult<Pr
       };
     }
 
-    const parsedConfig = (document.toJS() ?? {}) as ParsedConfigFile;
+    const parsedConfig = (config.value ?? {}) as ParsedConfigFile;
     const aiContext = normalizeText(parsedConfig.context);
     const schema = normalizeText(parsedConfig.schema);
     const artifactRules = normalizeRules(parsedConfig.rules);
@@ -361,6 +362,7 @@ export async function parseProject(openspecPath: string): Promise<ParseResult<Pr
       aiContext,
       artifactRules,
       workflowSchema: schema,
+      keyLines: config.keyLines,
     };
 
     return {

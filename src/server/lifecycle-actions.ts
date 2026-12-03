@@ -1,0 +1,124 @@
+import { join } from 'path';
+import type { ExecFileException } from 'child_process';
+import { execOpenSpec } from './openspec-cli.js';
+import { readConfigKeyLine, resolveRootConfigPath } from '../parser/config-yaml.js';
+import type { LifecycleAction, LifecycleActionsResult, LifecycleHookActions } from '../shared/types.js';
+
+const LIFECYCLE_TIMEOUT_MS = 15_000;
+
+type ExecLike = (
+  args: readonly string[],
+  options: { cwd?: string; timeout?: number },
+  callback: (error: ExecFileException | null, stdout: string, stderr: string) => void,
+) => unknown;
+
+/** Normalized CLI output, before the config file path and line are attached. */
+export type LifecycleActionsOutput =
+  | { status: 'ok'; root: string | null; hooks: LifecycleHookActions[] }
+  | { status: 'invalid'; root: string | null; issues: string[] }
+  | { status: 'unavailable' };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function nonEmptyString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0 ? value : null;
+}
+
+function rootPath(value: Record<string, unknown>): string | null {
+  return isRecord(value.root) ? nonEmptyString(value.root.path) : null;
+}
+
+/**
+ * Normalize `openspec lifecycle actions --json` output (OpenSpec 2.3.0+).
+ * Unknown shapes, including the plain-text error of a CLI without the
+ * `lifecycle` command, become `unavailable`.
+ */
+export function normalizeLifecycleActionsOutput(stdout: string): LifecycleActionsOutput {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    return { status: 'unavailable' };
+  }
+  if (!isRecord(parsed)) {
+    return { status: 'unavailable' };
+  }
+
+  if (Array.isArray(parsed.hooks)) {
+    const hooks: LifecycleHookActions[] = [];
+    for (const entry of parsed.hooks) {
+      if (!isRecord(entry) || !nonEmptyString(entry.hook) || !Array.isArray(entry.actions)) continue;
+      const actions = entry.actions.flatMap((action): LifecycleAction[] => {
+        if (!isRecord(action)) return [];
+        const id = nonEmptyString(action.id);
+        const instructions = typeof action.instructions === 'string' ? action.instructions : null;
+        if (!id || instructions === null || (action.mode !== 'auto' && action.mode !== 'suggest')) return [];
+        const description = nonEmptyString(action.description);
+        return [{
+          id,
+          mode: action.mode,
+          title: nonEmptyString(action.title) ?? id,
+          ...(description ? { description } : {}),
+          instructions,
+        }];
+      });
+      hooks.push({ hook: entry.hook as string, actions });
+    }
+    return { status: 'ok', root: rootPath(parsed), hooks };
+  }
+
+  if (Array.isArray(parsed.status)) {
+    const issues = parsed.status.flatMap((item) => {
+      if (!isRecord(item)) return [];
+      const message = nonEmptyString(item.message);
+      return message ? [message] : [];
+    });
+    if (issues.length > 0) {
+      return { status: 'invalid', root: rootPath(parsed), issues };
+    }
+  }
+
+  return { status: 'unavailable' };
+}
+
+/**
+ * Read the lifecycle actions the CLI resolves for a project root and attach
+ * the config file and `lifecycle:` line they come from (the Store's config
+ * when the project points to one).
+ */
+export async function readLifecycleActions(
+  projectRoot: string,
+  exec: ExecLike = execOpenSpec,
+): Promise<LifecycleActionsResult> {
+  const stdout = await new Promise<string | null>((resolve) => {
+    try {
+      exec(['lifecycle', 'actions', '--json'], { cwd: projectRoot, timeout: LIFECYCLE_TIMEOUT_MS }, (error, out) => {
+        if (error && error.code === 'ENOENT') {
+          resolve(null);
+          return;
+        }
+        resolve(out ?? '');
+      });
+    } catch {
+      resolve(null);
+    }
+  });
+  if (stdout === null) {
+    return { status: 'unavailable' };
+  }
+
+  const output = normalizeLifecycleActionsOutput(stdout);
+  if (output.status === 'unavailable') {
+    return output;
+  }
+
+  const root = output.root ?? projectRoot;
+  const configPath = (await resolveRootConfigPath(root)) ?? join(root, 'openspec', 'config.yaml');
+  const line = await readConfigKeyLine(configPath, 'lifecycle');
+
+  return output.status === 'ok'
+    ? { status: 'ok', configPath, line, hooks: output.hooks }
+    : { status: 'invalid', configPath, line, issues: output.issues };
+}

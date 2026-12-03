@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
 import {
+  getLifecycleActions,
   getToolCompatibilityReference,
   normalizeScopeSupport,
   normalizeToolNames,
@@ -231,6 +232,22 @@ test('getToolCompatibilityReference loads project-independent reference data', a
   assert.deepEqual(await getToolCompatibilityReference(), fixture);
   assert.equal(requests[0]?.url.endsWith('/api/tool-reference'), true);
   assert.equal(requests[0]?.headers.has('X-Project-Id'), false);
+});
+
+test('getLifecycleActions is scoped to the active project', async () => {
+  const requests: Request[] = [];
+  globalThis.fetch = async (input, init) => {
+    requests.push(new Request(new URL(String(input), 'http://localhost'), init));
+    return new Response(JSON.stringify({ status: 'unavailable' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  setActiveProjectContext('active-project');
+
+  assert.deepEqual(await getLifecycleActions(), { status: 'unavailable' });
+  assert.equal(requests[0]?.url.endsWith('/api/lifecycle-actions'), true);
+  assert.equal(requests[0]?.headers.get('X-Project-Id'), 'active-project');
 });
 
 test('tool-reference guards drop malformed names and scope entries', () => {

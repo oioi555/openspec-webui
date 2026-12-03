@@ -1,0 +1,97 @@
+# Spec Delta
+
+## Purpose
+
+Planning context shows the project's OpenSpec planning config on the Dashboard (AI context, artifact rules, workflow schema, lifecycle actions, and invalid-config diagnostics) and opens the config file in the user's editor for changes.
+
+## ADDED Requirements
+
+### Requirement: Dashboard shows configured lifecycle actions
+The Dashboard planning context SHALL show the project's lifecycle actions read-only, as reported by `openspec lifecycle actions --json` for the project root. Actions SHALL be grouped by hook in the order the CLI reports, and each action SHALL show its title, its mode (`auto` or `suggest`), its description when present, and its instructions.
+
+#### Scenario: Actions grouped by hook
+- **GIVEN** the config attaches action `notify` to `change.apply.before` in `suggest` mode and to `change.archive.completed` in `auto` mode
+- **WHEN** the Dashboard renders the planning context
+- **THEN** a Lifecycle Actions section lists `change.apply.before` with `notify` marked `suggest`
+- **AND** lists `change.archive.completed` with `notify` marked `auto`
+- **AND** each entry shows the action's title and instructions
+
+#### Scenario: No lifecycle block
+- **GIVEN** the config has no `lifecycle:` block
+- **WHEN** the Dashboard renders the planning context
+- **THEN** the Lifecycle Actions section states that no lifecycle actions are configured
+
+#### Scenario: Store-backed project
+- **GIVEN** the project's config points to a store with `store:`
+- **WHEN** the Dashboard renders the planning context
+- **THEN** the lifecycle actions shown are the ones the CLI resolves for that project
+
+### Requirement: Invalid lifecycle config shows the CLI's issues
+When the CLI reports the lifecycle config as invalid, the Lifecycle Actions section SHALL show each reported issue message and SHALL NOT show any actions. The rest of the planning context SHALL still render.
+
+#### Scenario: Unknown hook
+- **GIVEN** a trigger uses hook `change.nope`
+- **WHEN** the Dashboard renders the planning context
+- **THEN** the Lifecycle Actions section shows the CLI's message about the unknown hook
+- **AND** the AI Context, Artifact Rules, and Workflow Schema sections still render
+
+### Requirement: Lifecycle actions degrade without CLI support
+When the lifecycle actions lookup is unavailable, because the OpenSpec CLI is missing, too old to have the `lifecycle` command, or fails without usable output, the Dashboard SHALL hide the Lifecycle Actions section and SHALL keep the rest of the planning context.
+
+#### Scenario: CLI before 2.3.0
+- **GIVEN** the installed OpenSpec CLI has no `lifecycle` command
+- **WHEN** the Dashboard renders the planning context
+- **THEN** no Lifecycle Actions section is shown
+- **AND** no error replaces the planning context
+
+### Requirement: Lifecycle actions follow config changes
+The Dashboard SHALL refresh the lifecycle actions when the project's planning context is refreshed after a config file change.
+
+#### Scenario: Action added while the Dashboard is open
+- **GIVEN** the Dashboard is open
+- **WHEN** the user adds a lifecycle action to the config file and saves it
+- **THEN** the Lifecycle Actions section shows the new action without a manual reload
+
+### Requirement: Planning context sections open the config in an editor
+Each planning context section (AI Context, Artifact Rules, Workflow Schema, Lifecycle Actions) SHALL offer an action that opens the config file at the line of that section's top-level key, following the "Open files with" preference. When the key is absent, the action SHALL open the file at line 1.
+
+#### Scenario: Open rules in VS Code
+- **GIVEN** the "Open files with" preference is VS Code
+- **AND** `rules:` starts on line 12 of the config file
+- **WHEN** the user activates the open action of the Artifact Rules section
+- **THEN** the browser opens `vscode://file/<config path>:12`
+
+#### Scenario: Copy path preference
+- **GIVEN** the "Open files with" preference is left at its default
+- **WHEN** the user activates the open action of any section
+- **THEN** the config file's absolute path is copied to the clipboard
+- **AND** a confirmation is shown
+
+#### Scenario: Key not present
+- **GIVEN** the config has no `schema:` key
+- **WHEN** the user activates the open action of the Workflow Schema section
+- **THEN** the config file opens at line 1
+
+### Requirement: Invalid config opens at the first parse error
+When the config file cannot be parsed, the invalid-config view SHALL offer the same open action, opening the file at the line of the first parse error, or at line 1 when no line is known.
+
+#### Scenario: Syntax error on line 7
+- **GIVEN** the config file has a YAML syntax error on line 7
+- **AND** the "Open files with" preference is an editor
+- **WHEN** the user activates the open action in the invalid-config view
+- **THEN** the editor opens the config file at line 7
+
+### Requirement: Lifecycle problems do not invalidate the planning context
+Problems confined to the top-level `lifecycle:` block, such as duplicate keys inside it or a repeated `lifecycle:` key, SHALL NOT mark the planning context invalid. AI context, artifact rules, and workflow schema SHALL still be read. Errors outside the `lifecycle:` block SHALL still mark the planning context invalid.
+
+#### Scenario: Duplicate key inside lifecycle
+- **GIVEN** an action under `lifecycle.actions` repeats the `title` key
+- **AND** the rest of the config is valid
+- **WHEN** the project is parsed
+- **THEN** the planning context is parsed, not invalid
+- **AND** the AI context and artifact rules are shown
+
+#### Scenario: Duplicate key outside lifecycle
+- **GIVEN** the config repeats the top-level `schema` key
+- **WHEN** the project is parsed
+- **THEN** the planning context is marked invalid

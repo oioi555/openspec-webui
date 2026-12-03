@@ -1,13 +1,13 @@
 <script lang="ts">
   import { renderMarkdown, highlightDeltas, highlightSearchMatches } from '$lib/markdown';
-  import { buildEditorUrl, type MarkdownLinkContext } from '$lib/markdownLinks';
+  import type { MarkdownLinkContext } from '$lib/markdownLinks';
+  import { openLocalFile } from '$lib/localFileActions';
   import { handleMarkdownLinkClick, type MarkdownLinkData } from '$lib/markdownLinkActions';
   import { activeChanges, archivedChanges, specs } from '$lib/state/appData.svelte.ts';
   import type { SearchNavigationState } from '$lib/state/search.svelte.ts';
   import { tabStore } from '$lib/state/tabs.svelte.ts';
   import { uiPreferencesStore } from '$lib/state/uiPreferences.svelte.ts';
   import { pathStatusStore } from '$lib/state/pathStatus.svelte.ts';
-  import { copyToClipboard } from '$lib/utils';
   import { toast } from 'svelte-sonner';
   import { t } from '$lib/i18n';
   import * as m from '$lib/paraglide/messages.js';
@@ -85,19 +85,7 @@
       return;
     }
 
-    const url = buildEditorUrl(
-      uiPreferencesStore.openFilesWith,
-      path,
-      line,
-      uiPreferencesStore.customEditorTemplate,
-    );
-
-    if (url) {
-      window.location.href = url;
-      return;
-    }
-
-    void copyToClipboard(path, t(m.markdown_link_path_label));
+    openLocalFile(path, line);
   }
 
   function scrollToId(id: string) {

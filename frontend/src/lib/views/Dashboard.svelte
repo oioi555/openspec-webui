@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { Bookmark, ChevronDown, ChevronRight, LayoutDashboard, Calendar, CircleCheckBig, FileText, FolderPen, History, SquarePen, FlaskConical, Store, ExternalLink } from '@lucide/svelte';
+  import { Bookmark, ChevronDown, ChevronRight, LayoutDashboard, Calendar, CircleCheckBig, FileText, FolderPen, History, SquarePen, FlaskConical, Store, ExternalLink, FilePenLine, Copy } from '@lucide/svelte';
   import { Badge } from '$lib/components/ui/badge';
   import { Button } from '$lib/components/ui/button';
   import { Callout } from '$lib/components/shared/callout';
@@ -15,7 +15,19 @@
   import { activeChanges, archivedChanges, project, specs, stats } from '$lib/state/appData.svelte.ts';
   import { commandPreferencesStore } from '$lib/state/commandPreferences.svelte.ts';
   import { getChangeCommands, getWorkspaceCommands } from '$lib/commandShortcuts';
-  import { getPlanningContextNotice, isInvalidPlanningContext, isParsedPlanningContext } from '$lib/projectPlanningContext';
+  import {
+    getLifecycleSectionState,
+    getPlanningConfigTarget,
+    getPlanningContextNotice,
+    isInvalidPlanningContext,
+    isParsedPlanningContext,
+    type PlanningConfigTarget,
+  } from '$lib/projectPlanningContext';
+  import { getLifecycleActions } from '$lib/api';
+  import type { LifecycleActionsResult } from '$lib/types/api';
+  import { localFileAction } from '$lib/localFiles';
+  import { openLocalFile, openLocalFileLabel } from '$lib/localFileActions';
+  import { uiPreferencesStore } from '$lib/state/uiPreferences.svelte.ts';
   import { t } from '$lib/i18n';
   import * as m from '$lib/paraglide/messages.js';
   import { localeStore } from '$lib/state/locale.svelte.ts';
@@ -249,6 +261,39 @@
   let invalidPlanningContext = $derived.by(() =>
     isInvalidPlanningContext(planningContext) ? planningContext : null
   );
+  let lifecycleActions = $state<LifecycleActionsResult | null>(null);
+  let lifecycleRequest = 0;
+  let lifecycleSection = $derived(getLifecycleSectionState(lifecycleActions));
+  let openConfigLabel = $derived.by(() => {
+    void localeStore.version;
+    return openLocalFileLabel();
+  });
+  let openConfigOpensEditor = $derived(localFileAction(uiPreferencesStore) === 'editor');
+
+  // Fetch lifecycle actions on load and again whenever the project data refreshes
+  // (a config change replaces `project.value`). A stale response never wins.
+  $effect(() => {
+    const current = project.value;
+    const request = ++lifecycleRequest;
+    if (!current) {
+      lifecycleActions = null;
+      return;
+    }
+    getLifecycleActions()
+      .then((result) => {
+        if (request === lifecycleRequest) lifecycleActions = result;
+      })
+      .catch(() => {
+        if (request === lifecycleRequest) lifecycleActions = { status: 'unavailable' };
+      });
+  });
+
+  function openConfigAt(target: PlanningConfigTarget | null) {
+    if (target) {
+      openLocalFile(target.path, target.line);
+    }
+  }
+
   let legacyProjectDoc = $derived(project.value?.legacyProjectDoc ?? null);
   let migrationState = $derived(project.value?.migrationState ?? 'config-only');
   let hasArtifactRules = $derived((parsedPlanningContext?.artifactRules.length ?? 0) > 0);
@@ -795,9 +840,21 @@
 
         {#if parsedPlanningContext}
           <section class="space-y-3">
-            <div>
-              <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.aiContext}</h3>
-              <p class="mt-1 text-sm text-muted-foreground">{t(m.dashboard_ai_context_description)}</p>
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.aiContext}</h3>
+                <p class="mt-1 text-sm text-muted-foreground">{t(m.dashboard_ai_context_description)}</p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                class="h-7 w-7 shrink-0 p-0"
+                title={openConfigLabel}
+                aria-label={`${openConfigLabel}: ${FIXED_LABELS.dashboard.aiContext}`}
+                onclick={() => openConfigAt(getPlanningConfigTarget(parsedPlanningContext, 'context'))}
+              >
+                {#if openConfigOpensEditor}<FilePenLine class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
+              </Button>
             </div>
 
             {#if parsedPlanningContext.aiContext}
@@ -812,9 +869,21 @@
           </section>
 
           <section class="space-y-3">
-            <div>
-              <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.artifactRules}</h3>
-              <p class="mt-1 text-sm text-muted-foreground">{t(m.dashboard_artifact_rules_description)}</p>
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.artifactRules}</h3>
+                <p class="mt-1 text-sm text-muted-foreground">{t(m.dashboard_artifact_rules_description)}</p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                class="h-7 w-7 shrink-0 p-0"
+                title={openConfigLabel}
+                aria-label={`${openConfigLabel}: ${FIXED_LABELS.dashboard.artifactRules}`}
+                onclick={() => openConfigAt(getPlanningConfigTarget(parsedPlanningContext, 'rules'))}
+              >
+                {#if openConfigOpensEditor}<FilePenLine class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
+              </Button>
             </div>
 
             {#if hasArtifactRules}
@@ -845,19 +914,102 @@
           </section>
 
           <section class="space-y-3">
-            <div>
-              <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.workflowSchema}</h3>
-              <p class="mt-1 text-sm text-muted-foreground">{t(m.dashboard_workflow_schema_description)}</p>
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.workflowSchema}</h3>
+                <p class="mt-1 text-sm text-muted-foreground">{t(m.dashboard_workflow_schema_description)}</p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                class="h-7 w-7 shrink-0 p-0"
+                title={openConfigLabel}
+                aria-label={`${openConfigLabel}: ${FIXED_LABELS.dashboard.workflowSchema}`}
+                onclick={() => openConfigAt(getPlanningConfigTarget(parsedPlanningContext, 'schema'))}
+              >
+                {#if openConfigOpensEditor}<FilePenLine class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
+              </Button>
             </div>
 
             <InsetPanel class="py-3">
               <span class="font-medium text-foreground">{parsedPlanningContext.workflowSchema || getWorkflowSchemaFallbackLabel()}</span>
             </InsetPanel>
           </section>
+
+          {#if lifecycleSection.kind !== 'hidden'}
+            <section class="space-y-3" data-testid="lifecycle-actions">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.lifecycleActions}</h3>
+                  <p class="mt-1 text-sm text-muted-foreground">{t(m.dashboard_lifecycle_actions_description)}</p>
+                </div>
+                <Button
+                variant="ghost"
+                size="sm"
+                class="h-7 w-7 shrink-0 p-0"
+                title={openConfigLabel}
+                aria-label={`${openConfigLabel}: ${FIXED_LABELS.dashboard.lifecycleActions}`}
+                onclick={() => openConfigAt(lifecycleSection.target)}
+              >
+                {#if openConfigOpensEditor}<FilePenLine class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
+              </Button>
+              </div>
+
+              {#if lifecycleSection.kind === 'invalid'}
+                <Callout variant="error">
+                  <p class="text-sm">{t(m.dashboard_lifecycle_invalid_description)}</p>
+                  <ul class="mt-2 list-disc space-y-1 pl-5 text-sm">
+                    {#each lifecycleSection.issues as issue}
+                      <li class="whitespace-pre-wrap">{issue}</li>
+                    {/each}
+                  </ul>
+                </Callout>
+              {:else if lifecycleSection.kind === 'list'}
+                <div class="space-y-3">
+                  {#each lifecycleSection.hooks as hookEntry (hookEntry.hook)}
+                    <InsetPanel>
+                      <Badge variant="outline" class="font-mono">{hookEntry.hook}</Badge>
+                      <div class="mt-3 space-y-3">
+                        {#each hookEntry.actions as action, index (`${action.id}:${index}`)}
+                          <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                              <span class="text-sm font-medium text-foreground">{action.title}</span>
+                              <Badge
+                                variant={action.mode === 'auto' ? 'warning' : 'secondary'}
+                                title={action.mode === 'auto' ? t(m.dashboard_lifecycle_mode_auto) : t(m.dashboard_lifecycle_mode_suggest)}
+                              >{action.mode}</Badge>
+                            </div>
+                            {#if action.description}
+                              <p class="mt-1 text-sm text-muted-foreground">{action.description}</p>
+                            {/if}
+                            <div class="mt-1 rounded-md bg-secondary/50 px-3 py-2 text-sm whitespace-pre-wrap text-foreground">{action.instructions}</div>
+                          </div>
+                        {/each}
+                      </div>
+                    </InsetPanel>
+                  {/each}
+                </div>
+              {:else}
+                <InsetPanel dashed class="text-sm text-muted-foreground">
+                  {t(m.dashboard_no_lifecycle_actions)}
+                </InsetPanel>
+              {/if}
+            </section>
+          {/if}
         {:else if invalidPlanningContext}
           <section class="space-y-3">
-            <div>
+            <div class="flex items-start justify-between gap-3">
               <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.parseErrors}</h3>
+              <Button
+                variant="ghost"
+                size="sm"
+                class="h-7 w-7 shrink-0 p-0"
+                title={openConfigLabel}
+                aria-label={`${openConfigLabel}: ${FIXED_LABELS.dashboard.parseErrors}`}
+                onclick={() => openConfigAt(getPlanningConfigTarget(invalidPlanningContext, null))}
+              >
+                {#if openConfigOpensEditor}<FilePenLine class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
+              </Button>
             </div>
 
             <InsetPanel class="space-y-3">

@@ -20,6 +20,7 @@ function createOpenSpecData(): OpenSpecData {
         aiContext: 'Workspace planning context.',
         artifactRules: [],
         workflowSchema: 'spec-driven',
+        keyLines: {},
       },
       legacyProjectDoc: null,
       migrationState: 'config-only',

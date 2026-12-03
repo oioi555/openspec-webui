@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer as createTcpServer } from 'node:net';
 import { afterEach, beforeEach, test } from 'node:test';
 import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 // Use the `ws` client rather than the global WebSocket so the tests do not
@@ -209,6 +210,16 @@ if (process.argv[2] === 'update' && process.argv.includes('--dry-run')) {
   process.stdout.write('Unable to check if directory exists at ' + cwd + '/.codex/prompts: ENOTDIR\\n');
   process.stdout.write(outputs[cwd] ?? '{"changes":[],"notes":[],"failures":[]}');
   process.exit(0);
+}
+
+if (process.argv[2] === 'lifecycle' && process.argv[3] === 'actions') {
+  if (!process.env.LIFECYCLE_OUTPUT) {
+    // Behave like a pre-2.3 CLI without the \`lifecycle\` command.
+    process.stderr.write("error: unknown command 'lifecycle'\\n");
+    process.exit(1);
+  }
+  process.stdout.write(process.env.LIFECYCLE_OUTPUT.replaceAll('__CWD__', cwd));
+  process.exit(Number(process.env.LIFECYCLE_EXIT_CODE || '0'));
 }
 
 if (process.argv[2] === 'store' && process.argv[3] === 'list') {
@@ -1401,6 +1412,100 @@ const WARNING_ONLY_INVALID_OUTPUT = JSON.stringify({
   ],
   summary: { totals: { items: 3, passed: 1, failed: 2 }, byType: {} },
   version: '1.0',
+});
+
+test('lifecycle-actions returns CLI actions with the config line, and is unavailable on older CLIs', async () => {
+  const configHome = await createTempDir('openspec-webui-lifecycle-cfg-');
+  process.env.XDG_CONFIG_HOME = configHome;
+  const projectRoot = await createProjectFixture('lifecycle-project');
+  const configPath = join(projectRoot, 'openspec', 'config.yaml');
+  await writeFile(configPath, `${createProjectConfigYaml('lifecycle-project')}lifecycle:\n  actions: {}\n`, 'utf8');
+  await installFakeOpenSpecCommand({ readyProjectRoots: new Set([projectRoot]) });
+
+  const runtime = await startServer();
+
+  try {
+    await apiJson(runtime.baseUrl, '/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: projectRoot }),
+    });
+
+    const older = await apiJson(runtime.baseUrl, '/api/lifecycle-actions');
+    assert.equal(older.response.status, 200);
+    assert.deepEqual(older.body, { status: 'unavailable' });
+
+    process.env.LIFECYCLE_OUTPUT = JSON.stringify({
+      root: { path: '__CWD__', source: 'nearest' },
+      hooks: [{ hook: 'change.apply.before', actions: [{ id: 'notify', mode: 'suggest', title: 'Notify', instructions: 'Tell the team.' }] }],
+    });
+    const ok = await apiJson(runtime.baseUrl, '/api/lifecycle-actions');
+    assert.equal(ok.response.status, 200);
+    assert.equal(ok.body.status, 'ok');
+    assert.equal(ok.body.line, 8);
+    assert.equal(realpathSync(ok.body.configPath), realpathSync(configPath));
+    assert.deepEqual(ok.body.hooks, [
+      { hook: 'change.apply.before', actions: [{ id: 'notify', mode: 'suggest', title: 'Notify', instructions: 'Tell the team.' }] },
+    ]);
+
+    process.env.LIFECYCLE_OUTPUT = JSON.stringify({
+      status: [{ severity: 'error', code: 'invalid_lifecycle_config', message: "Unknown hook 'change.nope'.", target: 'lifecycle' }],
+    });
+    process.env.LIFECYCLE_EXIT_CODE = '1';
+    const invalid = await apiJson(runtime.baseUrl, '/api/lifecycle-actions');
+    assert.equal(invalid.body.status, 'invalid');
+    assert.equal(invalid.body.line, 8);
+    assert.deepEqual(invalid.body.issues, ["Unknown hook 'change.nope'."]);
+  } finally {
+    delete process.env.LIFECYCLE_OUTPUT;
+    delete process.env.LIFECYCLE_EXIT_CODE;
+    await runtime.close();
+  }
+});
+
+test('validate keeps lifecycle config items with the config file path and lifecycle line', async () => {
+  const configHome = await createTempDir('openspec-webui-validate-config-cfg-');
+  process.env.XDG_CONFIG_HOME = configHome;
+  const projectRoot = await createProjectFixture('config-item-project');
+  const configPath = join(projectRoot, 'openspec', 'config.yaml');
+  await writeFile(configPath, `${createProjectConfigYaml('config-item-project')}lifecycle:\n  triggers: []\n`, 'utf8');
+  await installFakeOpenSpecCommand({ readyProjectRoots: new Set([projectRoot]) });
+
+  process.env.VALIDATE_OUTPUT = JSON.stringify({
+    items: [
+      { id: 'lifecycle', type: 'config', valid: false, issues: [{ level: 'ERROR', path: 'lifecycle', message: "Unknown hook 'change.nope'." }], durationMs: 0 },
+    ],
+    summary: { totals: { items: 1, passed: 0, failed: 1 }, byType: {} },
+    version: '1.0',
+    root: { path: projectRoot, source: 'nearest' },
+  });
+  process.env.VALIDATE_EXIT_CODE = '1';
+
+  const runtime = await startServer();
+
+  try {
+    await apiJson(runtime.baseUrl, '/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: projectRoot }),
+    });
+
+    const result = await apiJson(runtime.baseUrl, '/api/validate', { method: 'POST' });
+    assert.equal(result.response.status, 200);
+    assert.equal(result.body.status, 'failed');
+    const [item] = result.body.items;
+    assert.equal(item.type, 'config');
+    assert.equal(item.name, 'lifecycle');
+    assert.equal(item.status, 'failed');
+    assert.equal(item.line, 8);
+    assert.equal(realpathSync(item.filePath), realpathSync(configPath));
+    assert.equal(result.body.failedItems[0].line, 8);
+    assert.equal(result.body.issueItems[0].filePath, item.filePath);
+  } finally {
+    delete process.env.VALIDATE_OUTPUT;
+    delete process.env.VALIDATE_EXIT_CODE;
+    await runtime.close();
+  }
 });
 
 test('validate returns passed result when CLI reports all items valid', async () => {

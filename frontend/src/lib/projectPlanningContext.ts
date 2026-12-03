@@ -1,4 +1,4 @@
-import type { Project } from './types/api';
+import type { LifecycleActionsResult, LifecycleHookActions, Project } from './types/api';
 import { FIXED_LABELS } from './uiText';
 
 type PlanningContextNotice = {
@@ -90,4 +90,50 @@ export function getPlanningContextDisplayState(
     artifactRules: project.planningContext.artifactRules,
     workflowSchema: project.planningContext.workflowSchema,
   };
+}
+
+export type PlanningConfigKey = 'context' | 'rules' | 'schema' | 'lifecycle';
+
+/** Where a planning context "open in editor" action points: the config file and a 1-based line. */
+export interface PlanningConfigTarget {
+  path: string;
+  line: number;
+}
+
+/**
+ * The config file line for a planning context section: the line of its
+ * top-level key, or line 1 when the key is absent. For an invalid config,
+ * the first parse error's line (or 1) regardless of the key.
+ */
+export function getPlanningConfigTarget(
+  planningContext: Project['planningContext'] | null | undefined,
+  key: PlanningConfigKey | null,
+): PlanningConfigTarget | null {
+  if (!planningContext) {
+    return null;
+  }
+  if (isInvalidPlanningContext(planningContext)) {
+    return { path: planningContext.source.path, line: planningContext.firstErrorLine ?? 1 };
+  }
+  const line = key ? planningContext.keyLines?.[key] : undefined;
+  return { path: planningContext.source.path, line: line ?? 1 };
+}
+
+export type LifecycleSectionState =
+  | { kind: 'hidden' }
+  | { kind: 'empty'; target: PlanningConfigTarget }
+  | { kind: 'invalid'; target: PlanningConfigTarget; issues: string[] }
+  | { kind: 'list'; target: PlanningConfigTarget; hooks: LifecycleHookActions[] };
+
+/** How the Lifecycle Actions section renders a lookup result; hidden until one arrives or when unavailable. */
+export function getLifecycleSectionState(result: LifecycleActionsResult | null): LifecycleSectionState {
+  if (!result || result.status === 'unavailable') {
+    return { kind: 'hidden' };
+  }
+  const target = { path: result.configPath, line: result.line };
+  if (result.status === 'invalid') {
+    return { kind: 'invalid', target, issues: result.issues };
+  }
+  const hooks = result.hooks.filter((hook) => hook.actions.length > 0);
+  return hooks.length > 0 ? { kind: 'list', target, hooks } : { kind: 'empty', target };
 }

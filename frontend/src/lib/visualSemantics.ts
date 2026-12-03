@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   CircleHelp,
   Clock3,
+  FileCog,
   FileText,
   Folder,
   Info,
@@ -17,7 +18,7 @@ export type IconComponent = Component<{ class?: string }>;
 export type IconBoxVariant = 'info' | 'success' | 'muted' | 'warning' | 'danger';
 export type BadgeVariant = 'default' | 'secondary' | 'outline' | 'success' | 'warning' | 'info' | 'destructive';
 
-export type EntityKind = 'spec' | 'active-change' | 'archived-change' | 'project' | 'unknown';
+export type EntityKind = 'spec' | 'active-change' | 'archived-change' | 'project' | 'config' | 'unknown';
 
 export interface EntityVisualMeta {
   icon: IconComponent;
@@ -58,6 +59,14 @@ export const entityVisuals: Record<EntityKind, EntityVisualMeta> = {
     label: FIXED_LABELS.search.types.project,
     iconBoxVariant: 'warning',
     badgeVariant: 'secondary',
+    iconClass: 'text-warning',
+    muted: false,
+  },
+  config: {
+    icon: FileCog,
+    label: FIXED_LABELS.validation.typeLabels.config,
+    iconBoxVariant: 'warning',
+    badgeVariant: 'outline',
     iconClass: 'text-warning',
     muted: false,
   },

@@ -81,6 +81,7 @@ test('parseProject reads config.yaml planning context', async () => {
       },
     ],
     workflowSchema: 'review-workflow',
+    keyLines: { schema: 1, context: 3, rules: 6 },
   });
   assert.equal(result.data?.legacyProjectDoc, null);
   assert.equal(result.data?.migrationState, 'config-only');
@@ -148,6 +149,7 @@ test('parseProject returns degraded invalid planning context for malformed confi
     `schema: default-workflow\ncontext: "Broken "quote" content"\n`
   );
   assert.equal(result.data?.planningContext.parseErrors.length, result.errors.length);
+  assert.equal(result.data?.planningContext.firstErrorLine, 2);
   assert.match(result.data?.content ?? '', /## Parse Errors/);
   assert.match(result.data?.content ?? '', /## Raw config\.yaml/);
   assert.equal(result.data?.legacyProjectDoc?.description, 'Legacy context is still available.');
@@ -251,4 +253,42 @@ test('parseProject prefers config.yaml when both config.yaml and config.yml exis
   assert.deepEqual(result.errors, []);
   assert.equal(result.data?.path, join(openspecPath, 'config.yaml'));
   assert.equal(result.data?.pointerStoreId, 'yaml-store');
+});
+
+test('parseProject keeps the planning context when only the lifecycle block has duplicate keys', async () => {
+  const openspecPath = await createProjectFixture('lifecycle-duplicate-project', {
+    configYaml: `${createConfigYaml({ context: 'Lifecycle-tolerant context.' })}lifecycle:\n  actions:\n    notify:\n      title: One\n      title: Two\n      instructions: Tell the team.\n`,
+  });
+
+  const result = await parseProject(openspecPath);
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.data?.planningContext.status, 'parsed');
+  if (result.data?.planningContext.status === 'parsed') {
+    assert.equal(result.data.planningContext.aiContext, 'Lifecycle-tolerant context.');
+    assert.equal(result.data.planningContext.artifactRules.length, 1);
+    assert.equal(result.data.planningContext.keyLines.lifecycle, 8);
+  }
+});
+
+test('parseProject keeps the planning context when the lifecycle key repeats', async () => {
+  const openspecPath = await createProjectFixture('lifecycle-repeated-project', {
+    configYaml: `${createConfigYaml()}lifecycle: {}\nlifecycle: {}\n`,
+  });
+
+  const result = await parseProject(openspecPath);
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.data?.planningContext.status, 'parsed');
+});
+
+test('parseProject still marks a duplicate top-level schema invalid', async () => {
+  const openspecPath = await createProjectFixture('duplicate-schema-project', {
+    configYaml: `schema: one\nschema: two\nlifecycle: {}\n`,
+  });
+
+  const result = await parseProject(openspecPath);
+
+  assert.ok(result.errors.length > 0);
+  assert.equal(result.data?.planningContext.status, 'invalid');
 });

@@ -64,12 +64,13 @@ test('MarkdownRenderer file links follow the open-files-with preference', () => 
   }
 });
 
-test('MarkdownRenderer copies the path when no editor URL is available', async () => {
+test('MarkdownRenderer opens existing local files through the shared opener', async () => {
   const source = await readFile(new URL('./MarkdownRenderer.svelte', import.meta.url), 'utf8');
+  const shared = await readFile(new URL('../../localFileActions.ts', import.meta.url), 'utf8');
 
-  assert.match(source, /const url = buildEditorUrl\(/);
-  assert.match(source, /window\.location\.href = url;/);
-  assert.match(source, /copyToClipboard\(path, t\(m\.markdown_link_path_label\)\)/);
+  assert.match(source, /openLocalFile\(path, line\);/);
+  assert.match(shared, /window\.location\.href = url;/);
+  assert.match(shared, /copyToClipboard\(target, t\(m\.markdown_link_path_label\)\)/);
 });
 
 test('MarkdownRenderer feeds unknown paths to the path status store and copies missing paths with a warning', async () => {

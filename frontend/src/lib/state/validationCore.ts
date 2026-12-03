@@ -39,7 +39,7 @@ export interface ValidationDashboardSummaryOptions {
 
 export type ValidationTargetState = 'not-run' | 'passed' | 'info' | 'warning' | 'failed' | 'stale' | 'unknown';
 export type ValidationListIconState = Extract<ValidationTargetState, 'passed' | 'info' | 'warning' | 'failed'>;
-export type ValidationListIconKind = 'active-change' | 'archived-change' | 'spec' | 'project' | 'unknown';
+export type ValidationListIconKind = 'active-change' | 'archived-change' | 'spec' | 'project' | 'config' | 'unknown';
 
 export interface ValidationTarget {
   type: ValidationItemType;
@@ -58,7 +58,7 @@ export function deriveValidationListIconState(
   kind: ValidationListIconKind,
   state: ValidationTargetState,
 ): ValidationListIconState | null {
-  if (kind === 'archived-change' || kind === 'project' || kind === 'unknown') {
+  if (kind === 'archived-change' || kind === 'project' || kind === 'config' || kind === 'unknown') {
     return null;
   }
 

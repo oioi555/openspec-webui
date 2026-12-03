@@ -107,6 +107,7 @@ export const FIXED_LABELS = {
     parseErrors: 'Parse Errors',
     rawConfig: 'Raw config.yaml',
     workflowSchema: 'Workflow Schema',
+    lifecycleActions: 'Lifecycle Actions',
     other: 'Other',
     proposal: 'Proposal',
     badges: {
@@ -148,6 +149,7 @@ export const FIXED_LABELS = {
       spec: 'Spec',
       change: 'Change',
       project: 'Project',
+      config: 'Config',
       unknown: 'Other',
     },
     viewer: {
@@ -228,6 +230,8 @@ export function getValidationItemTypeLabel(type: ValidationItemType): string {
       return FIXED_LABELS.validation.typeLabels.change;
     case 'project':
       return FIXED_LABELS.validation.typeLabels.project;
+    case 'config':
+      return FIXED_LABELS.validation.typeLabels.config;
     case 'unknown':
       return FIXED_LABELS.validation.typeLabels.unknown;
   }

@@ -361,3 +361,22 @@ test('ValidationViewerStatus re-run button is disabled while validation is loadi
   assert.match(source, /FIXED_LABELS\.validation\.viewer\.rerunning/);
   assert.match(source, /FIXED_LABELS\.validation\.viewer\.rerun/);
 });
+
+test('validation panel opens config items in the editor instead of a tab', async () => {
+  const source = await readFile(new URL('../shared/explorer-section/validation-explorer-section.svelte', import.meta.url), 'utf8');
+  const visuals = await readFile(new URL('../../visualSemantics.ts', import.meta.url), 'utf8');
+
+  // Config items get their own entity kind and label rather than "unknown".
+  assert.match(source, /case 'config':\s*return 'config';/);
+  assert.match(visuals, /config: \{\s*icon: FileCog,\s*label: FIXED_LABELS\.validation\.typeLabels\.config,/);
+
+  // Selecting a config item opens its file at the item's line and returns before any tab opens.
+  const handleSelect = source.slice(source.indexOf('function handleSelect'), source.indexOf('function contextMenuItems'));
+  assert.match(handleSelect, /const filePath = configFilePath\(item\);\s*if \(filePath\) \{\s*openLocalFile\(filePath, item\.line \?\? 1\);\s*return;\s*\}/);
+  assert.ok(handleSelect.indexOf('openLocalFile(') < handleSelect.indexOf('validationStore.openItem('));
+
+  // The context menu offers the open action and Copy Path; the row stays interactive.
+  assert.match(source, /label: openLocalFileLabel\(\)/);
+  assert.match(source, /label: t\(m\.context_menu_copy_path\)/);
+  assert.match(source, /interactive=\{isNavigable\(item\) \|\| configFilePath\(item\) !== null\}/);
+});

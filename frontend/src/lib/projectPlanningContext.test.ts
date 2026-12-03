@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  getLifecycleSectionState,
+  getPlanningConfigTarget,
   getPlanningContextNotice,
   getPlanningContextDisplayState,
   isInvalidPlanningContext,
@@ -121,4 +123,53 @@ test('getPlanningContextDisplayState returns invalid fallback payload for malfor
   assert.equal(state.sourcePath, '/tmp/config.yaml');
   assert.equal(state.rawConfig, 'context: "Broken "quote" content"\n');
   assert.deepEqual(state.parseErrors, ['Unexpected scalar at node end at line 1, column 19']);
+});
+
+test('getPlanningConfigTarget points at the section key line, falling back to line 1', () => {
+  const parsed = {
+    source: { path: '/repo/openspec/config.yaml', type: 'config' as const },
+    status: 'parsed' as const,
+    aiContext: 'ctx',
+    artifactRules: [],
+    workflowSchema: '',
+    keyLines: { context: 3, rules: 12 },
+  };
+  assert.deepEqual(getPlanningConfigTarget(parsed, 'rules'), { path: '/repo/openspec/config.yaml', line: 12 });
+  assert.deepEqual(getPlanningConfigTarget(parsed, 'schema'), { path: '/repo/openspec/config.yaml', line: 1 });
+  assert.deepEqual(getPlanningConfigTarget({ ...parsed, keyLines: undefined }, 'context'), { path: '/repo/openspec/config.yaml', line: 1 });
+  assert.equal(getPlanningConfigTarget(null, 'context'), null);
+});
+
+test('getPlanningConfigTarget opens an invalid config at the first parse error', () => {
+  const invalid = {
+    source: { path: '/repo/openspec/config.yaml', type: 'config' as const },
+    status: 'invalid' as const,
+    rawConfig: 'x',
+    parseErrors: ['bad'],
+    firstErrorLine: 7,
+  };
+  assert.deepEqual(getPlanningConfigTarget(invalid, null), { path: '/repo/openspec/config.yaml', line: 7 });
+  assert.deepEqual(getPlanningConfigTarget({ ...invalid, firstErrorLine: null }, null), { path: '/repo/openspec/config.yaml', line: 1 });
+});
+
+test('getLifecycleSectionState covers hidden, empty, invalid, and list states', () => {
+  const target = { path: '/repo/openspec/config.yaml', line: 9 };
+  assert.deepEqual(getLifecycleSectionState(null), { kind: 'hidden' });
+  assert.deepEqual(getLifecycleSectionState({ status: 'unavailable' }), { kind: 'hidden' });
+  assert.deepEqual(
+    getLifecycleSectionState({ status: 'ok', configPath: target.path, line: 9, hooks: [] }),
+    { kind: 'empty', target },
+  );
+  assert.deepEqual(
+    getLifecycleSectionState({ status: 'invalid', configPath: target.path, line: 9, issues: ['Unknown hook.'] }),
+    { kind: 'invalid', target, issues: ['Unknown hook.'] },
+  );
+  const hooks = [
+    { hook: 'change.apply.before', actions: [{ id: 'notify', mode: 'suggest' as const, title: 'Notify', instructions: 'Tell.' }] },
+    { hook: 'change.archive.completed', actions: [{ id: 'notify', mode: 'auto' as const, title: 'Notify', instructions: 'Tell.' }] },
+  ];
+  assert.deepEqual(
+    getLifecycleSectionState({ status: 'ok', configPath: target.path, line: 9, hooks }),
+    { kind: 'list', target, hooks },
+  );
 });
