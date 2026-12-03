@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "source": {
-    "checkedAt": "2026-11-27",
-    "revision": "f1cd852f4edce22b8df9548a4df889172ca8ff25",
-    "url": "https://github.com/Fission-AI/OpenSpec/blob/v2.2.0/docs-lab/reference/supported-tools.md",
-    "version": "v2.2.0"
+    "checkedAt": "2026-12-03",
+    "revision": "1cd87c4e811dbfe6f3bd380fe111aafa2fee017e",
+    "url": "https://github.com/Fission-AI/OpenSpec/blob/@fission-ai/openspec@2.3.0/docs-lab/reference/supported-tools.md",
+    "version": "v2.3.0"
   },
   "tools": [
     {

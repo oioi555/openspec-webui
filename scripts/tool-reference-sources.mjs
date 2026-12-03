@@ -8,21 +8,41 @@ import { posix } from 'node:path';
 const OPENSPEC_REPO = 'Fission-AI/OpenSpec';
 const SKILLS_REPO = 'vercel-labs/skills';
 
+// OpenSpec tagged releases as `vX.Y.Z` up to 2.2.0 and as
+// `@fission-ai/openspec@X.Y.Z` from 2.3.0. Both name the same release line.
+const PACKAGE_TAG_PREFIX = '@fission-ai/openspec@';
+
+/**
+ * Parse a release tag in either upstream form. `ref` is the git tag itself
+ * (used in URLs); `version` is the `vX.Y.Z` label stored in the datasets.
+ */
 export function parseReleaseTag(tag) {
-  const match = /^v(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(String(tag ?? '').trim());
-  if (!match) throw new Error(`Release tag must look like vMAJOR.MINOR.PATCH: ${tag}`);
-  return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) };
+  const ref = String(tag ?? '').trim();
+  const bare = ref.startsWith(PACKAGE_TAG_PREFIX) ? ref.slice(PACKAGE_TAG_PREFIX.length) : ref.startsWith('v') ? ref.slice(1) : null;
+  const match = bare === null ? null : /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(bare);
+  if (!match) throw new Error(`Release tag must look like vMAJOR.MINOR.PATCH or ${PACKAGE_TAG_PREFIX}MAJOR.MINOR.PATCH: ${tag}`);
+  return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]), ref, version: `v${bare}` };
+}
+
+/** The `vX.Y.Z` label for a release tag in either form. */
+export function releaseVersion(tag) {
+  return parseReleaseTag(tag).version;
+}
+
+/** The GitHub release page for a release tag. */
+export function releaseNotesUrl(tag) {
+  return `https://github.com/${OPENSPEC_REPO}/releases/tag/${parseReleaseTag(tag).ref}`;
 }
 
 /** The official supported-tools page for a release line, chosen by semver major. */
 export function supportedToolsPage(tag) {
-  const { major } = parseReleaseTag(tag);
+  const { major, ref } = parseReleaseTag(tag);
   const path = major >= 2 ? 'docs-lab/reference/supported-tools.md' : 'docs/supported-tools.md';
   return {
     path,
     layout: major >= 2 ? 'skills-matrix' : 'tool-directory',
-    url: `https://github.com/${OPENSPEC_REPO}/blob/${tag}/${path}`,
-    rawUrl: `https://raw.githubusercontent.com/${OPENSPEC_REPO}/${tag}/${path}`,
+    url: `https://github.com/${OPENSPEC_REPO}/blob/${ref}/${path}`,
+    rawUrl: `https://raw.githubusercontent.com/${OPENSPEC_REPO}/${ref}/${path}`,
   };
 }
 
@@ -302,7 +322,7 @@ export function buildOfficialDatasetV2({ tag, revision, checkedAt, rows, toolIds
   return {
     dataset: {
       schemaVersion: 1,
-      source: { version: tag, revision, url: page.url, checkedAt },
+      source: { version: releaseVersion(tag), revision, url: page.url, checkedAt },
       tools,
     },
     notListedOnPage: toolIds.filter((tool) => !rowById.has(tool.id)).map((tool) => tool.id),
@@ -323,7 +343,7 @@ async function fetchJson(url, fetchImpl) {
 }
 
 async function tagCommit(repo, tag, fetchImpl) {
-  const commit = await fetchJson(`https://api.github.com/repos/${repo}/commits/${tag}`, fetchImpl);
+  const commit = await fetchJson(`https://api.github.com/repos/${repo}/commits/${encodeURIComponent(tag)}`, fetchImpl);
   if (typeof commit?.sha !== 'string') throw new Error(`${repo}@${tag}: commit not found`);
   return commit.sha;
 }
@@ -378,11 +398,11 @@ export async function prepareAnalysisInput({ tag, checkedAt, previousResearch = 
   input.skillScope ??= { available: false, openspecTag: tag };
 
   try {
-    const release = await fetchJson(`https://api.github.com/repos/${OPENSPEC_REPO}/releases/tags/${tag}`, fetchImpl);
+    const release = await fetchJson(`https://api.github.com/repos/${OPENSPEC_REPO}/releases/tags/${encodeURIComponent(tag)}`, fetchImpl);
     if (release?.tag_name !== tag) throw new Error('release tag mismatch');
     input.releaseNotes = {
       available: true,
-      url: `https://github.com/${OPENSPEC_REPO}/releases/tag/${tag}`,
+      url: releaseNotesUrl(tag),
       revision: revision ?? release.target_commitish,
       body: release.body ?? '',
       conflicts: [],

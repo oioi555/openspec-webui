@@ -18,6 +18,9 @@ import {
   readSkillsAgentTable,
   readSupportedToolsTable,
   supportedToolsPage,
+  parseReleaseTag,
+  releaseNotesUrl,
+  releaseVersion,
 } from './tool-reference-sources.mjs';
 import { analyzeToolReferenceUpdate, runCli, validateToolScopeSupport } from './update-tool-reference.mjs';
 
@@ -122,6 +125,18 @@ test('supported-tools page is selected by release line', () => {
   assert.equal(supportedToolsPage('v1.14.0').path, 'docs/supported-tools.md');
   assert.equal(supportedToolsPage('v1.14.0').url, 'https://github.com/Fission-AI/OpenSpec/blob/v1.14.0/docs/supported-tools.md');
   assert.throws(() => supportedToolsPage('latest'), /vMAJOR\.MINOR\.PATCH/);
+});
+
+test('package-scoped release tags (2.3.0 and later) keep a vX.Y.Z label', () => {
+  const tag = '@fission-ai/openspec@2.3.0';
+  assert.deepEqual(parseReleaseTag(tag), { major: 2, minor: 3, patch: 0, ref: tag, version: 'v2.3.0' });
+  assert.equal(releaseVersion('v2.2.0'), 'v2.2.0');
+  assert.equal(releaseVersion(tag), 'v2.3.0');
+  assert.equal(supportedToolsPage(tag).url, `https://github.com/Fission-AI/OpenSpec/blob/${tag}/docs-lab/reference/supported-tools.md`);
+  assert.equal(supportedToolsPage(tag).rawUrl, `https://raw.githubusercontent.com/Fission-AI/OpenSpec/${tag}/docs-lab/reference/supported-tools.md`);
+  assert.equal(releaseNotesUrl(tag), `https://github.com/Fission-AI/OpenSpec/releases/tag/${tag}`);
+  assert.throws(() => parseReleaseTag('@other/pkg@2.3.0'), /vMAJOR\.MINOR\.PATCH/);
+  assert.throws(() => parseReleaseTag('2.3.0'), /vMAJOR\.MINOR\.PATCH/);
 });
 
 test('captured 2.x skills matrix is read with the second table reader', async () => {

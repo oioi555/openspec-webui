@@ -52,7 +52,7 @@ OpenSpec WebUI is a local browser interface for projects that use OpenSpec. Your
 
 ### OpenSpec compatibility
 
-OpenSpec WebUI 2.x is built for **OpenSpec 2.x** (tested with 2.2.0), and OpenSpec 2.x is recommended.
+OpenSpec WebUI 2.x is built for **OpenSpec 2.x** (tested with 2.3.0), and OpenSpec 2.x is recommended.
 
 | Feature | OpenSpec 2.x | OpenSpec 1.x |
 | -------- | :----------: | :----------: |

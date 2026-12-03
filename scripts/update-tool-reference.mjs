@@ -18,6 +18,8 @@ import {
   diffToolScopeSupport,
   prepareAnalysisInput,
   releaseBundlesSkills,
+  releaseNotesUrl,
+  releaseVersion,
   supportedToolsPage,
 } from './tool-reference-sources.mjs';
 
@@ -115,8 +117,9 @@ function isReleaseNotesUrlForTarget(value, targetRelease) {
   if (!isNonEmptyString(value)) return false;
   try {
     const url = new URL(value);
+    const expected = new URL(releaseNotesUrl(targetRelease));
     return url.origin === 'https://github.com'
-      && url.pathname.replace(/\/$/, '') === `/Fission-AI/OpenSpec/releases/tag/${targetRelease}`;
+      && decodeURIComponent(url.pathname.replace(/\/$/, '')) === decodeURIComponent(expected.pathname);
   } catch {
     return false;
   }
@@ -163,7 +166,7 @@ export function analyzeToolReferenceUpdate(input, official, previous, previousSc
     && Boolean(documentationDataset)
     && documentation.url === page.url
     && isNonEmptyString(documentation.revision)
-    && documentationDataset?.source?.version === targetRelease
+    && documentationDataset?.source?.version === releaseVersion(targetRelease)
     && documentation.url === documentationDataset.source.url
     && documentation.revision === documentationDataset.source.revision;
   const releaseNotesAvailable = releaseNotes?.available === true
@@ -205,7 +208,7 @@ export function analyzeToolReferenceUpdate(input, official, previous, previousSc
   const scopeAvailable = scopeApplicable && isScopeInputAvailable(input.skillScope, targetRelease);
   const proposedScope = scopeAvailable && officialAvailable
     ? buildToolScopeSupport({
-      openspecTag: targetRelease,
+      openspecTag: releaseVersion(targetRelease),
       skillsVersion: input.skillScope.skillsVersion,
       toolIds: [...officialIds],
       agents: input.skillScope.agents,
