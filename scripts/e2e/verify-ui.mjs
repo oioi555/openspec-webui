@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'fs/promises';
 
 const APP_URL = 'http://127.0.0.1:3003/';
 const DEVTOOLS_LIST_URL = 'http://127.0.0.1:9222/json/list';
-const LIVE_REFRESH_SENTINEL = `- LIVE REFRESH SENTINEL ${Date.now()}`;
+const LIVE_REFRESH_SENTINEL = `LIVE REFRESH SENTINEL ${Date.now()}`;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -115,7 +115,7 @@ async function getPageWebSocketUrl() {
   return page.webSocketDebuggerUrl;
 }
 
-async function getActiveProjectDocPath() {
+async function getActiveProjectConfigPath() {
   const response = await fetch(new URL('/api/projects', APP_URL));
 
   if (!response.ok) {
@@ -129,7 +129,17 @@ async function getActiveProjectDocPath() {
     throw new Error('No active project available for live-refresh verification');
   }
 
-  return new URL(`./openspec/project.md`, `file://${activeProject.path.replace(/\/$/, '')}/`);
+  return new URL(`./openspec/config.yaml`, `file://${activeProject.path.replace(/\/$/, '')}/`);
+}
+
+/** Insert a line at the top of the `context: |` block so the Dashboard AI Context shows it. */
+function withContextSentinel(config, sentinel) {
+  const match = /^context:[ \t]*\|[-+]?[ \t]*\r?\n([ \t]+)/m.exec(config);
+  if (!match) {
+    throw new Error('Live-refresh check needs a `context: |` block in openspec/config.yaml');
+  }
+  const insertAt = match.index + match[0].length - match[1].length;
+  return `${config.slice(0, insertAt)}${match[1]}${sentinel}\n${match[1]}\n${config.slice(insertAt)}`;
 }
 
 function pageExpression(source) {
@@ -295,7 +305,7 @@ function getStateExpression() {
       drawerCloseVisible: Boolean(document.querySelector('[aria-label="Close explorer"]')),
       expandExplorerVisible: Boolean(document.querySelector('[aria-label="Expand explorer"]')),
       searchDialogVisible: Boolean(document.querySelector('input[placeholder="Search workspace..."]')),
-      projectDocIncludesSentinel: document.body.textContent?.includes('__SENTINEL__') ?? false,
+      planningContextIncludesSentinel: document.body.textContent?.includes('__SENTINEL__') ?? false,
       explorerProjectName: explorer?.querySelector('button')?.textContent?.trim() ?? null,
       selectorAriaLabel: projectSelectorButton?.getAttribute('aria-label') ?? null,
       activityBarWidth: activityBarRect?.width ?? null,
@@ -571,25 +581,25 @@ async function main() {
     await clickSelector(cdp, '[aria-label="Dashboard"]');
     results.push('responsive-drawer');
 
-    const projectDocPath = await getActiveProjectDocPath();
-    const originalProjectDoc = await readFile(projectDocPath, 'utf8');
+    const projectConfigPath = await getActiveProjectConfigPath();
+    const originalProjectConfig = await readFile(projectConfigPath, 'utf8');
     try {
-      await writeFile(projectDocPath, `${originalProjectDoc.trimEnd()}\n${LIVE_REFRESH_SENTINEL}\n`, 'utf8');
+      await writeFile(projectConfigPath, withContextSentinel(originalProjectConfig, LIVE_REFRESH_SENTINEL), 'utf8');
       await waitFor(
         cdp,
         pageExpression(() => document.body.textContent?.includes('__SENTINEL__') ?? false).replace('__SENTINEL__', LIVE_REFRESH_SENTINEL.replaceAll('\\', '\\\\').replaceAll("'", "\\'")),
-        'project doc sentinel appears',
+        'planning context sentinel appears',
         8000,
         250,
       );
     } finally {
-      await writeFile(projectDocPath, originalProjectDoc, 'utf8');
+      await writeFile(projectConfigPath, originalProjectConfig, 'utf8');
     }
 
     await waitFor(
       cdp,
       pageExpression(() => !document.body.textContent?.includes('__SENTINEL__')).replace('__SENTINEL__', LIVE_REFRESH_SENTINEL.replaceAll('\\', '\\\\').replaceAll("'", "\\'")),
-      'project doc sentinel disappears',
+      'planning context sentinel disappears',
       8000,
       250,
     );
