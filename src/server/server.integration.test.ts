@@ -218,7 +218,8 @@ if (process.argv[2] === 'lifecycle' && process.argv[3] === 'actions') {
     process.stderr.write("error: unknown command 'lifecycle'\\n");
     process.exit(1);
   }
-  process.stdout.write(process.env.LIFECYCLE_OUTPUT.replaceAll('__CWD__', cwd));
+  // Escape the cwd for a JSON string: Windows paths contain backslashes.
+  process.stdout.write(process.env.LIFECYCLE_OUTPUT.replaceAll('__CWD__', JSON.stringify(cwd).slice(1, -1)));
   process.exit(Number(process.env.LIFECYCLE_EXIT_CODE || '0'));
 }
 
