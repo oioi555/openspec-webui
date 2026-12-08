@@ -117,3 +117,31 @@ test('renderMarkdown marks missing local file links and never gives them an edit
   assert.match(html, /data-md-missing="true"/);
   assert.doesNotMatch(html, /vscode:/);
 });
+
+test('deltas rendered with capability prefixes keep same-named requirement ids distinct', async () => {
+  const { deltaHeadingIdPrefix, extractMarkdownHeadings } = await import('./markdown');
+  const delta = '## ADDED Requirements\n\n### Requirement: Shared name\nText.\n';
+  const searchHtml = renderMarkdown(delta, { headingIdPrefix: deltaHeadingIdPrefix('search') });
+  const nestedHtml = renderMarkdown(delta, { headingIdPrefix: deltaHeadingIdPrefix('identity/user-auth') });
+
+  assert.match(searchHtml, /id="md-search--requirement-shared-name"/);
+  assert.match(nestedHtml, /id="md-identity-user-auth--requirement-shared-name"/);
+
+  const headings = extractMarkdownHeadings(delta, deltaHeadingIdPrefix('search'));
+  assert.deepEqual(headings.map((heading) => heading.id), [
+    'md-search--added-requirements',
+    'md-search--requirement-shared-name',
+  ]);
+});
+
+test('extractMarkdownHeadings matches the ids renderMarkdown assigns, including duplicates', async () => {
+  const { extractMarkdownHeadings } = await import('./markdown');
+  const content = '# Title\n\n## Same\n\n## Same\n\n### A &amp; B `code`\n';
+  const html = renderMarkdown(content);
+  const headings = extractMarkdownHeadings(content);
+  for (const heading of headings) {
+    assert.ok(html.includes(`id="${heading.id}"`), heading.id);
+  }
+  assert.deepEqual(headings.map((heading) => heading.depth), [1, 2, 2, 3]);
+  assert.equal(headings[3].text, 'A & B code');
+});

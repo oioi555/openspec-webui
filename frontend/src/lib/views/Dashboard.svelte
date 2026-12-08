@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { Bookmark, ChevronDown, ChevronRight, LayoutDashboard, Calendar, CircleCheckBig, FileText, FolderPen, History, SquarePen, FlaskConical, Store, ExternalLink, FilePenLine, Copy } from '@lucide/svelte';
   import { Badge } from '$lib/components/ui/badge';
   import { Button } from '$lib/components/ui/button';
@@ -34,6 +34,9 @@
   import { layoutStore } from '$lib/state/layout.svelte.ts';
   import { searchStore } from '$lib/state/search.svelte.ts';
   import { tabStore } from '$lib/state/tabs.svelte.ts';
+  import { outlineStore } from '$lib/state/outline.svelte.ts';
+  import { projectListEntries } from '$lib/state/outlineCore';
+  import { DASHBOARD_OUTLINE_IDS, dashboardOutlineEntries, planningSubsectionId, type PlanningSubsection } from '$lib/outlineEntries';
   import { validationStore } from '$lib/state/validation.svelte.ts';
   import { StatusIndicator } from '$lib/components/shared/status-indicator';
   import MarkdownRenderer from '$lib/components/shared/MarkdownRenderer.svelte';
@@ -218,7 +221,7 @@
 
   async function openDocumentation() {
     await tick();
-    document.getElementById('project-documentation')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById(DASHBOARD_OUTLINE_IDS.planningContext)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function changeCommandsFor(change: TimestampedChange) {
@@ -397,6 +400,32 @@
     return FIXED_LABELS.dashboard.openProjectSelector;
   }
 
+
+  // Planning context subsections in the same branches the template renders.
+  let shownPlanningSubsections = $derived.by(() => {
+    const shown: PlanningSubsection[] = [];
+    if (parsedPlanningContext) {
+      shown.push('aiContext', 'artifactRules', 'workflowSchema');
+      if (lifecycleSection.kind !== 'hidden') shown.push('lifecycleActions');
+    } else if (invalidPlanningContext) {
+      shown.push('parseErrors', 'rawConfig');
+    }
+    if (legacyProjectDoc) shown.push('legacyProjectDoc');
+    return shown;
+  });
+
+  // Outline: one entry per dashboard card, in display order.
+  const dashboardTabId = untrack(() => tabStore.activeTab.id);
+  $effect(() => {
+    outlineStore.publish(dashboardTabId, {
+      entries: dashboardOutlineEntries({
+        hasRecentActivity: recentActivity.length > 0,
+        hasPlanningContext: Boolean(planningContext),
+        planningSubsections: shownPlanningSubsections,
+      }),
+      related: { kind: 'projects', projects: projectListEntries(projectStore.projects, projectStore.activeProjectId) },
+    });
+  });
 </script>
 
 <svelte:head>
@@ -619,7 +648,7 @@
   </div>
 
   <!-- Active Changes -->
-  <SurfaceCard shadow="sm">
+  <SurfaceCard id={DASHBOARD_OUTLINE_IDS.activeChanges} shadow="sm">
     <SectionHeader>
       <div class="space-y-2">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -728,7 +757,7 @@
   </SurfaceCard>
 
   {#if recentActivity.length > 0}
-    <SurfaceCard shadow="sm">
+    <SurfaceCard id={DASHBOARD_OUTLINE_IDS.recentActivity} shadow="sm">
       <SectionHeader compact={true}>
         <div class="space-y-2">
           <h2 class="flex items-center gap-2 text-lg font-semibold text-foreground">
@@ -798,7 +827,7 @@
 
   <!-- Planning Context -->
   {#if planningContext}
-    <SurfaceCard id="project-documentation" shadow="sm">
+    <SurfaceCard id={DASHBOARD_OUTLINE_IDS.planningContext} shadow="sm">
       <SectionHeader>
         <div class="flex flex-wrap items-start justify-between gap-3">
           <h2 class="flex items-center gap-2 text-lg font-semibold text-foreground">
@@ -839,7 +868,7 @@
         </div>
 
         {#if parsedPlanningContext}
-          <section class="space-y-3">
+          <section id={planningSubsectionId('aiContext')} class="space-y-3 scroll-mt-4">
             <div class="flex items-start justify-between gap-3">
               <div>
                 <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.aiContext}</h3>
@@ -868,7 +897,7 @@
             {/if}
           </section>
 
-          <section class="space-y-3">
+          <section id={planningSubsectionId('artifactRules')} class="space-y-3 scroll-mt-4">
             <div class="flex items-start justify-between gap-3">
               <div>
                 <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.artifactRules}</h3>
@@ -913,7 +942,7 @@
             {/if}
           </section>
 
-          <section class="space-y-3">
+          <section id={planningSubsectionId('workflowSchema')} class="space-y-3 scroll-mt-4">
             <div class="flex items-start justify-between gap-3">
               <div>
                 <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.workflowSchema}</h3>
@@ -937,7 +966,7 @@
           </section>
 
           {#if lifecycleSection.kind !== 'hidden'}
-            <section class="space-y-3" data-testid="lifecycle-actions">
+            <section id={planningSubsectionId('lifecycleActions')} class="space-y-3 scroll-mt-4" data-testid="lifecycle-actions">
               <div class="flex items-start justify-between gap-3">
                 <div>
                   <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.lifecycleActions}</h3>
@@ -997,7 +1026,7 @@
             </section>
           {/if}
         {:else if invalidPlanningContext}
-          <section class="space-y-3">
+          <section id={planningSubsectionId('parseErrors')} class="space-y-3 scroll-mt-4">
             <div class="flex items-start justify-between gap-3">
               <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.parseErrors}</h3>
               <Button
@@ -1021,7 +1050,7 @@
             </InsetPanel>
           </section>
 
-          <section class="space-y-3">
+          <section id={planningSubsectionId('rawConfig')} class="space-y-3 scroll-mt-4">
             <div>
               <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.rawConfig}</h3>
             </div>
@@ -1033,7 +1062,7 @@
         {/if}
 
         {#if legacyProjectDoc}
-          <section class="space-y-3">
+          <section id={planningSubsectionId('legacyProjectDoc')} class="space-y-3 scroll-mt-4">
             <InsetPanel class="overflow-hidden px-0 py-0">
               <Collapsible.Root
                 open={legacyProjectDocOpen}

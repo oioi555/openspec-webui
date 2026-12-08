@@ -631,3 +631,11 @@ test('Dashboard planning context sections open config.yaml at their key line', a
   assert.match(source, /openLocalFile\(target\.path, target\.line\)/);
   assert.match(source, /title=\{openConfigLabel\}/);
 });
+
+test('Dashboard cards carry outline ids and publish the outline', async () => {
+  const source = await dashboardSource;
+  assert.match(source, /<SurfaceCard id=\{DASHBOARD_OUTLINE_IDS\.activeChanges\}/);
+  assert.match(source, /<SurfaceCard id=\{DASHBOARD_OUTLINE_IDS\.recentActivity\}/);
+  assert.match(source, /<SurfaceCard id=\{DASHBOARD_OUTLINE_IDS\.planningContext\}/);
+  assert.match(source, /outlineStore\.publish\(dashboardTabId/);
+});

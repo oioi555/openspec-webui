@@ -6,7 +6,8 @@ test('layout state includes validate preset and section wiring', async () => {
   const source = await readFile(new URL('../../state/layout.svelte.ts', import.meta.url), 'utf8');
 
   assert.match(source, /ActivityPreset = 'home' \| 'archive' \| 'specs' \| 'search' \| 'validate'/);
-  assert.match(source, /ExplorerSection = 'active-changes' \| 'archive' \| 'specs' \| 'search' \| 'validate'/);
+  const coreSource = await readFile(new URL('../../state/layoutCore.ts', import.meta.url), 'utf8');
+  assert.match(coreSource, /ExplorerSection = 'active-changes' \| 'archive' \| 'specs' \| 'search' \| 'validate'/);
   assert.match(source, /validate: 'validate'/);
 });
 

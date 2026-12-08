@@ -20,7 +20,11 @@
     getChangeViewerContextLabel,
     validateSearchKeyword,
   } from '$lib/contextCopy';
-  import { changesRefreshTrigger } from '$lib/state/appData.svelte.ts';
+  import { changesRefreshTrigger, specs as specSummaries } from '$lib/state/appData.svelte.ts';
+  import { outlineStore } from '$lib/state/outline.svelte.ts';
+  import { affectedSpecEntries, deltaElementId, deltaOutlineEntries, documentOutlineEntries } from '$lib/outlineEntries';
+  import { deltaHeadingIdPrefix } from '$lib/markdown';
+  import type { FocusDeltaRequest } from '$lib/outlineNavigation';
   import { commandPreferencesStore } from '$lib/state/commandPreferences.svelte.ts';
   import type { SearchNavigationState } from '$lib/state/search.svelte.ts';
   import { searchStore, SEARCH_MIN_QUERY_LENGTH } from '$lib/state/search.svelte.ts';
@@ -57,6 +61,7 @@
     groupIndex?: number;
     fileIndex?: number;
     searchNavigation?: SearchNavigationState;
+    focusDelta?: FocusDeltaRequest;
   }
 
   interface RevisionRecord {
@@ -332,6 +337,54 @@
     activeGroupIndex = change?.fileGroups.length ?? 0;
     activeFileIndex = 0;
   }
+
+  /** Show the spec delta list with one delta expanded. */
+  async function revealDelta(index: number) {
+    if (!isDeltasActive) {
+      selectDeltas();
+    }
+    deltaOpenStates = { ...deltaOpenStates, [index]: true };
+    await tick();
+  }
+
+  // Publish this tab's outline: the shown file's headings, or the delta list.
+  $effect(() => {
+    if (!change || change.name !== changeName) {
+      return;
+    }
+    const current = change;
+    const entries = isDeltasActive
+      ? deltaOutlineEntries(current.specDeltas, revealDelta)
+      : isOtherActive || !activeFile?.content
+        ? []
+        : documentOutlineEntries(activeFile.content);
+    const specNames = new Set(specSummaries.value.map((spec) => spec.name));
+    outlineStore.publish(tabId, {
+      entries,
+      related: { kind: 'affected-specs', changeName: current.name, specs: affectedSpecEntries(current.specDeltas, specNames) },
+    });
+  });
+
+  // Show one capability's delta when another surface asked for it (History).
+  $effect(() => {
+    if (!change || loading || change.name !== changeName) {
+      return;
+    }
+    const viewerState = tabStore.getViewerState<ChangeViewerState>(tabId);
+    const focusDelta = viewerState?.focusDelta;
+    if (!focusDelta?.requestKey) {
+      return;
+    }
+    untrack(() => {
+      const { focusDelta: _ignored, ...rest } = viewerState ?? {};
+      tabStore.setViewerState(tabId, rest);
+      const index = change?.specDeltas.findIndex((delta) => delta.capability === focusDelta.capability) ?? -1;
+      if (index < 0) {
+        return;
+      }
+      void revealDelta(index).then(() => outlineStore.scrollTo(deltaElementId(focusDelta.capability), 'auto'));
+    });
+  });
 
   function selectOtherFiles() {
     if (!change) {
@@ -617,6 +670,7 @@
           <!-- Spec Deltas -->
           <div class="flex flex-col gap-3">
             {#each change.specDeltas as delta, i}
+              <div id={deltaElementId(delta.capability)} class="scroll-mt-4">
               <Collapsible.Root open={deltaOpenStates[i] ?? false} onOpenChange={(open) => (deltaOpenStates[i] = open)}>
                 <ContextMenu.Root onOpenChange={handleMenuOpenChange}>
                   <InteractiveCard tone="inset" radius="xl" class="h-full overflow-hidden text-left hover:translate-y-0 hover:shadow-sm hover:border-border/70">
@@ -650,7 +704,7 @@
                     </Collapsible.Trigger>
                     <Collapsible.Content>
                       <div class="border-t border-border/60 px-5 py-4">
-                        <MarkdownRenderer content={delta.content} highlightDiff={true} highlightQuery={highlightQuery} sourcePath={deltaSourcePath(delta.capability)} />
+                        <MarkdownRenderer content={delta.content} highlightDiff={true} highlightQuery={highlightQuery} sourcePath={deltaSourcePath(delta.capability)} headingIdPrefix={deltaHeadingIdPrefix(delta.capability)} />
                       </div>
                     </Collapsible.Content>
                   </InteractiveCard>
@@ -677,6 +731,7 @@
                   </ContextMenu.Content>
                 </ContextMenu.Root>
               </Collapsible.Root>
+              </div>
             {/each}
           </div>
         {:else if isOtherActive}

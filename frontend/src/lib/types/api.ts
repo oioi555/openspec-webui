@@ -1,6 +1,8 @@
 import type { InvocationFormId } from './commandTypes';
 
 export type {
+  DeltaOperationCounts,
+  SpecRelatedChange,
   OpenSpecToolDefinition,
   OpenSpecToolDefinitionSource,
   OpenSpecToolDeliveryDefinition,
@@ -146,6 +148,8 @@ export interface Spec {
   path: string;
   specContent: string;
   lastModified: string | null;
+  /** Changes whose spec deltas touch this capability (History). */
+  relatedChanges?: import('../../../../src/shared/types.ts').SpecRelatedChange[];
 }
 
 export interface SpecSummary {

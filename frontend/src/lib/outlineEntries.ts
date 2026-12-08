@@ -1,0 +1,122 @@
+import { countDeltaOperations } from '../../../src/shared/delta-counts.ts';
+import { deltaHeadingIdPrefix, extractMarkdownHeadings, type MarkdownHeading } from './markdown';
+import { slugifyHeading } from './markdownLinks';
+import { entriesFromHeadings, type AffectedSpecEntry, type OutlineEntry } from './state/outlineCore';
+import type { SpecDelta } from './types/api';
+import { FIXED_LABELS } from './uiText';
+
+const REQUIREMENT_PREFIX = /^Requirement:\s*/i;
+
+function shortenRequirement(heading: MarkdownHeading): MarkdownHeading {
+  return { ...heading, text: heading.text.replace(REQUIREMENT_PREFIX, '') };
+}
+
+/** Outline of a main spec: its `##` sections and `###` requirements, without the title or scenarios. */
+export function specOutlineEntries(content: string): OutlineEntry[] {
+  const headings = extractMarkdownHeadings(content)
+    .filter((heading) => heading.depth === 2 || heading.depth === 3)
+    .map(shortenRequirement);
+  return entriesFromHeadings(headings);
+}
+
+/** Outline of a change document: headings down to `###`. */
+export function documentOutlineEntries(content: string): OutlineEntry[] {
+  const headings = extractMarkdownHeadings(content)
+    .filter((heading) => heading.depth <= 3)
+    .map(shortenRequirement);
+  return entriesFromHeadings(headings);
+}
+
+/** DOM id of the element wrapping one capability's delta in the Change viewer. */
+export function deltaElementId(capability: string): string {
+  return `delta-${slugifyHeading(capability.replace(/\//g, '-'))}`;
+}
+
+/**
+ * Outline of the Change viewer's spec delta list: one entry per capability,
+ * with that delta's requirements below it. `reveal(index)` expands a delta.
+ */
+export function deltaOutlineEntries(
+  deltas: readonly SpecDelta[],
+  reveal: (index: number) => void | Promise<void>,
+): OutlineEntry[] {
+  return deltas.flatMap((delta, index) => {
+    const show = () => reveal(index);
+    const requirements = extractMarkdownHeadings(delta.content, deltaHeadingIdPrefix(delta.capability))
+      .filter((heading) => heading.depth === 3)
+      .map((heading) => ({
+        id: heading.id,
+        label: heading.text.replace(REQUIREMENT_PREFIX, ''),
+        level: 2,
+        reveal: show,
+      }));
+    return [{ id: deltaElementId(delta.capability), label: delta.capability, level: 1, reveal: show }, ...requirements];
+  });
+}
+
+/** Affected Specs of a change, sorted by capability path. */
+export function affectedSpecEntries(
+  deltas: readonly SpecDelta[],
+  existingSpecNames: ReadonlySet<string>,
+): AffectedSpecEntry[] {
+  return [...deltas]
+    .sort((a, b) => a.capability.localeCompare(b.capability))
+    .map((delta) => ({
+      capability: delta.capability,
+      counts: countDeltaOperations(delta.operations),
+      isNew: !existingSpecNames.has(delta.capability),
+      deltaEntryId: deltaElementId(delta.capability),
+    }));
+}
+
+/** DOM ids of the Dashboard cards listed in the outline. */
+export const DASHBOARD_OUTLINE_IDS = {
+  activeChanges: 'dashboard-active-changes',
+  recentActivity: 'dashboard-recent-activity',
+  planningContext: 'project-documentation',
+} as const;
+
+/** Subsections of the planning context card, in display order. */
+export const PLANNING_SUBSECTIONS = [
+  'aiContext',
+  'artifactRules',
+  'workflowSchema',
+  'lifecycleActions',
+  'parseErrors',
+  'rawConfig',
+  'legacyProjectDoc',
+] as const;
+
+export type PlanningSubsection = (typeof PLANNING_SUBSECTIONS)[number];
+
+/** DOM id of a planning context subsection. */
+export function planningSubsectionId(subsection: PlanningSubsection): string {
+  return `planning-${subsection.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+}
+
+/**
+ * Outline of the Dashboard: one entry per card, in display order, with the
+ * planning context subsections that are shown listed below their card.
+ */
+export function dashboardOutlineEntries(options: {
+  hasRecentActivity: boolean;
+  hasPlanningContext: boolean;
+  planningSubsections?: readonly PlanningSubsection[];
+}): OutlineEntry[] {
+  const entries: OutlineEntry[] = [
+    { id: DASHBOARD_OUTLINE_IDS.activeChanges, label: FIXED_LABELS.dashboard.activeChanges, level: 1 },
+  ];
+  if (options.hasRecentActivity) {
+    entries.push({ id: DASHBOARD_OUTLINE_IDS.recentActivity, label: FIXED_LABELS.dashboard.recentActivity, level: 1 });
+  }
+  if (options.hasPlanningContext) {
+    entries.push({ id: DASHBOARD_OUTLINE_IDS.planningContext, label: FIXED_LABELS.dashboard.planningContext, level: 1 });
+    const shown = new Set(options.planningSubsections ?? []);
+    for (const subsection of PLANNING_SUBSECTIONS) {
+      if (shown.has(subsection)) {
+        entries.push({ id: planningSubsectionId(subsection), label: FIXED_LABELS.dashboard[subsection], level: 2 });
+      }
+    }
+  }
+  return entries;
+}

@@ -18,9 +18,11 @@
     highlightQuery?: string;
     /** Absolute path of the rendered document; enables relative link resolution. */
     sourcePath?: string | null;
+    /** Heading id prefix; defaults to `md-`. */
+    headingIdPrefix?: string;
   }
 
-  let { content, highlightDiff = false, highlightQuery = '', sourcePath = null }: Props = $props();
+  let { content, highlightDiff = false, highlightQuery = '', sourcePath = null, headingIdPrefix = undefined }: Props = $props();
 
   let root = $state<HTMLDivElement | null>(null);
 
@@ -47,6 +49,7 @@
       openFilesWith: uiPreferencesStore.openFilesWith,
       customEditorTemplate: uiPreferencesStore.customEditorTemplate,
       missingFileTitle: t(m.markdown_link_missing_title, { path: '{path}' }),
+      headingIdPrefix,
     });
   });
 
@@ -105,6 +108,7 @@
       openChangeFile,
       scrollToId,
       openFile,
+      headingIdPrefix,
     });
 
     if (handled) {

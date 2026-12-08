@@ -29,6 +29,8 @@ export interface MarkdownLinkActionDeps {
   openChangeFile(changeName: string, route: string, filePath: string): void;
   /** Scroll to the element with this id inside the renderer root; return false if absent. */
   scrollToId(id: string): boolean;
+  /** Heading id prefix the renderer used; defaults to `md-`. */
+  headingIdPrefix?: string;
   openFile(path: string, line: number | null, missing: boolean): void;
 }
 
@@ -37,8 +39,8 @@ function isModifiedClick(event: MarkdownLinkClickEvent): boolean {
 }
 
 /** Candidate heading ids for a fragment, most exact first. */
-export function headingIdsForFragment(fragment: string): string[] {
-  const ids = [`${HEADING_ID_PREFIX}${fragment}`, `${HEADING_ID_PREFIX}${slugifyHeading(fragment)}`];
+export function headingIdsForFragment(fragment: string, prefix = HEADING_ID_PREFIX): string[] {
+  const ids = [`${prefix}${fragment}`, `${prefix}${slugifyHeading(fragment)}`];
   return [...new Set(ids)];
 }
 
@@ -55,7 +57,7 @@ export function handleMarkdownLinkClick(
     case 'anchor': {
       // Never let a fragment change the WebUI route.
       if (data.mdFragment) {
-        headingIdsForFragment(data.mdFragment).some((id) => deps.scrollToId(id));
+        headingIdsForFragment(data.mdFragment, deps.headingIdPrefix).some((id) => deps.scrollToId(id));
       }
       return true;
     }

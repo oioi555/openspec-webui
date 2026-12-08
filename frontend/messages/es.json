@@ -351,5 +351,21 @@
   "settings_open_files_custom_invalid": "Introduce una URL que empiece con un esquema (por ejemplo myeditor://) y contenga {pathToken}. No se permiten javascript:, data: ni vbscript:. Mientras tanto, los enlaces copian la ruta.",
   "settings_open_files_editor_note": "El editor debe estar instalado en la máquina que ejecuta este navegador, con su manejador de URL registrado. Las rutas provienen de la máquina que ejecuta el servidor de la WebUI.",
   "markdown_link_missing_title": "Archivo no encontrado: {path}",
-  "markdown_link_missing_toast": "Archivo no encontrado. Ruta copiada: {path}"
+  "markdown_link_missing_toast": "Archivo no encontrado. Ruta copiada: {path}",
+  "outline_title": "Esquema",
+  "outline_toggle": "Mostrar u ocultar el panel de esquema",
+  "outline_empty": "Este documento no tiene secciones",
+  "outline_history": "Historial",
+  "outline_history_planned": "Planificados",
+  "outline_history_archived": "Archivados",
+  "outline_history_empty": "Ningún change modifica esta spec todavía",
+  "outline_affected_specs": "Specs afectadas",
+  "outline_affected_specs_empty": "Este change no tiene deltas de spec",
+  "outline_new_capability": "Nueva",
+  "outline_op_added": "Añadidos",
+  "outline_op_modified": "Modificados",
+  "outline_op_removed": "Eliminados",
+  "outline_op_renamed": "Renombrados",
+  "outline_projects": "Proyectos",
+  "outline_project_active": "Activo"
 }

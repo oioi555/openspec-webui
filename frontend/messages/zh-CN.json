@@ -351,5 +351,21 @@
   "settings_open_files_custom_invalid": "请输入以协议开头（例如 myeditor://）并包含 {pathToken} 的 URL。不允许 javascript:、data: 和 vbscript:。在此之前，链接会复制路径。",
   "settings_open_files_editor_note": "编辑器必须安装在运行此浏览器的机器上，并已注册其 URL 处理程序。路径来自运行 WebUI 服务器的机器。",
   "markdown_link_missing_title": "未找到文件：{path}",
-  "markdown_link_missing_toast": "未找到文件。已复制路径：{path}"
+  "markdown_link_missing_toast": "未找到文件。已复制路径：{path}",
+  "outline_title": "大纲",
+  "outline_toggle": "显示或隐藏大纲面板",
+  "outline_empty": "此文档没有章节",
+  "outline_history": "历史",
+  "outline_history_planned": "计划中",
+  "outline_history_archived": "已归档",
+  "outline_history_empty": "尚无 change 涉及此 spec",
+  "outline_affected_specs": "受影响的 spec",
+  "outline_affected_specs_empty": "此 change 没有 spec 增量",
+  "outline_new_capability": "新增",
+  "outline_op_added": "新增",
+  "outline_op_modified": "修改",
+  "outline_op_removed": "移除",
+  "outline_op_renamed": "重命名",
+  "outline_projects": "项目",
+  "outline_project_active": "当前"
 }

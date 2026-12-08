@@ -351,5 +351,21 @@
   "settings_open_files_custom_invalid": "Saisissez une URL qui commence par un schéma (par exemple myeditor://) et contient {pathToken}. javascript:, data: et vbscript: ne sont pas autorisés. En attendant, les liens copient le chemin.",
   "settings_open_files_editor_note": "L’éditeur doit être installé sur la machine qui exécute ce navigateur, avec son gestionnaire d’URL enregistré. Les chemins proviennent de la machine qui exécute le serveur de la WebUI.",
   "markdown_link_missing_title": "Fichier introuvable : {path}",
-  "markdown_link_missing_toast": "Fichier introuvable. Chemin copié : {path}"
+  "markdown_link_missing_toast": "Fichier introuvable. Chemin copié : {path}",
+  "outline_title": "Plan",
+  "outline_toggle": "Afficher ou masquer le panneau Plan",
+  "outline_empty": "Aucune section dans ce document",
+  "outline_history": "Historique",
+  "outline_history_planned": "Prévus",
+  "outline_history_archived": "Archivés",
+  "outline_history_empty": "Aucun change ne touche encore cette spec",
+  "outline_affected_specs": "Specs concernées",
+  "outline_affected_specs_empty": "Ce change n'a aucun delta de spec",
+  "outline_new_capability": "Nouvelle",
+  "outline_op_added": "Ajoutés",
+  "outline_op_modified": "Modifiés",
+  "outline_op_removed": "Supprimés",
+  "outline_op_renamed": "Renommés",
+  "outline_projects": "Projets",
+  "outline_project_active": "Actif"
 }

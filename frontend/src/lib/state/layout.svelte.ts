@@ -1,12 +1,18 @@
+import {
+  clampExplorerWidth,
+  clampOutlineWidth,
+  LAYOUT_STORAGE_KEY,
+  parsePersistedLayout,
+  serializeLayout,
+  type ExplorerSection,
+  type PersistedLayout,
+} from './layoutCore';
+
+export type { ExplorerSection } from './layoutCore';
 export type ActivityPreset = 'home' | 'archive' | 'specs' | 'search' | 'validate';
-export type ExplorerSection = 'active-changes' | 'archive' | 'specs' | 'search' | 'validate';
 export type ResponsiveMode = 'narrow' | 'wide';
 export type LayoutOverlay = 'project-selector' | 'add-project' | null;
 
-const STORAGE_KEY = 'openspec-layout';
-const DEFAULT_EXPLORER_WIDTH = 280;
-const MIN_EXPLORER_WIDTH = 180;
-const MAX_EXPLORER_WIDTH = 600;
 export const DESKTOP_BREAKPOINT = 960;
 
 const PRESET_SECTION_MAP: Record<ActivityPreset, ExplorerSection> = {
@@ -25,32 +31,12 @@ const SECTION_PRESET_MAP: Record<ExplorerSection, ActivityPreset> = {
   validate: 'validate',
 };
 
-type PersistedLayoutState = {
-  explorerCollapsed?: unknown;
-  rememberedExplorerWidth?: unknown;
-  sectionCollapsed?: Partial<Record<ExplorerSection, unknown>>;
-};
-
-function clampWidth(width: number) {
-  return Math.min(Math.max(width, MIN_EXPLORER_WIDTH), MAX_EXPLORER_WIDTH);
-}
-
 function getResponsiveMode(width: number): ResponsiveMode {
   if (width <= DESKTOP_BREAKPOINT) {
     return 'narrow';
   }
 
   return 'wide';
-}
-
-function createDefaultSectionState() {
-  return {
-    'active-changes': false,
-    archive: false,
-    specs: true,
-    search: true,
-    validate: true,
-  } as Record<ExplorerSection, boolean>;
 }
 
 function createPresetSectionState(section: ExplorerSection) {
@@ -65,62 +51,25 @@ function createPresetSectionState(section: ExplorerSection) {
   } as Record<ExplorerSection, boolean>;
 }
 
-function loadPersistedState() {
-  const defaults = {
-    explorerCollapsed: false,
-    rememberedExplorerWidth: DEFAULT_EXPLORER_WIDTH,
-    sectionCollapsed: createDefaultSectionState(),
-  };
-
+function loadPersistedState(): PersistedLayout {
   if (typeof localStorage === 'undefined') {
-    return defaults;
+    return parsePersistedLayout(null);
   }
 
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (!stored) {
-      return defaults;
-    }
-
-    const parsed = JSON.parse(stored) as PersistedLayoutState;
-    const sectionCollapsed = createDefaultSectionState();
-
-    for (const section of Object.keys(sectionCollapsed) as ExplorerSection[]) {
-      if (typeof parsed.sectionCollapsed?.[section] === 'boolean') {
-        sectionCollapsed[section] = parsed.sectionCollapsed[section] as boolean;
-      }
-    }
-
-    return {
-      explorerCollapsed: typeof parsed.explorerCollapsed === 'boolean' ? parsed.explorerCollapsed : defaults.explorerCollapsed,
-      rememberedExplorerWidth: typeof parsed.rememberedExplorerWidth === 'number'
-        ? clampWidth(parsed.rememberedExplorerWidth)
-        : defaults.rememberedExplorerWidth,
-      sectionCollapsed,
-    };
+    return parsePersistedLayout(localStorage.getItem(LAYOUT_STORAGE_KEY));
   } catch {
-    return defaults;
+    return parsePersistedLayout(null);
   }
 }
 
-function savePersistedState(state: {
-  explorerCollapsed: boolean;
-  rememberedExplorerWidth: number;
-  sectionCollapsed: Record<ExplorerSection, boolean>;
-}) {
+function savePersistedState(layout: PersistedLayout) {
   if (typeof localStorage === 'undefined') {
     return;
   }
 
   try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        explorerCollapsed: state.explorerCollapsed,
-        rememberedExplorerWidth: state.rememberedExplorerWidth,
-        sectionCollapsed: state.sectionCollapsed,
-      })
-    );
+    localStorage.setItem(LAYOUT_STORAGE_KEY, serializeLayout(layout));
   } catch {
     // Ignore storage errors.
   }
@@ -139,6 +88,10 @@ function createLayoutStore() {
     sectionCollapsed: persistedState.sectionCollapsed,
     responsiveMode: initialResponsiveMode,
     narrowDrawerOpen: false,
+    outlineCollapsed: persistedState.outlineCollapsed,
+    outlineWidth: persistedState.outlineWidth,
+    outlineOverlayOpen: false,
+    viewportWidth: typeof window === 'undefined' ? 1280 : window.innerWidth,
     overlay: null as LayoutOverlay,
   });
 
@@ -148,15 +101,19 @@ function createLayoutStore() {
     savePersistedState({
       explorerCollapsed: state.explorerCollapsed,
       rememberedExplorerWidth: state.rememberedExplorerWidth,
+      outlineCollapsed: state.outlineCollapsed,
+      outlineWidth: state.outlineWidth,
       sectionCollapsed: state.sectionCollapsed,
     });
   }
 
   function applyResponsiveMode(width = typeof window === 'undefined' ? 1280 : window.innerWidth) {
     state.responsiveMode = getResponsiveMode(width);
+    state.viewportWidth = width;
 
     if (state.responsiveMode !== 'narrow') {
       state.narrowDrawerOpen = false;
+      state.outlineOverlayOpen = false;
     }
   }
 
@@ -217,6 +174,22 @@ function createLayoutStore() {
       return state.overlay;
     },
 
+    get outlineCollapsed() {
+      return state.outlineCollapsed;
+    },
+
+    get outlineWidth() {
+      return state.outlineWidth;
+    },
+
+    get outlineOverlayOpen() {
+      return state.outlineOverlayOpen;
+    },
+
+    get viewportWidth() {
+      return state.viewportWidth;
+    },
+
     initialize,
 
     setExplorerCollapsed(collapsed: boolean) {
@@ -234,7 +207,7 @@ function createLayoutStore() {
     },
 
     setExplorerWidth(width: number) {
-      const clampedWidth = clampWidth(width);
+      const clampedWidth = clampExplorerWidth(width);
       state.explorerWidth = clampedWidth;
       state.rememberedExplorerWidth = clampedWidth;
       state.explorerCollapsed = false;
@@ -287,6 +260,29 @@ function createLayoutStore() {
 
     toggleNarrowDrawer() {
       this.setNarrowDrawerOpen(!state.narrowDrawerOpen);
+    },
+
+    setOutlineCollapsed(collapsed: boolean) {
+      state.outlineCollapsed = collapsed;
+      persist();
+    },
+
+    setOutlineWidth(width: number) {
+      state.outlineWidth = clampOutlineWidth(width);
+      persist();
+    },
+
+    setOutlineOverlayOpen(open: boolean) {
+      state.outlineOverlayOpen = state.responsiveMode === 'narrow' ? open : false;
+    },
+
+    /** The Outline Panel toggle: collapses/reopens on desktop, opens the overlay when narrow. */
+    toggleOutline() {
+      if (state.responsiveMode === 'narrow') {
+        this.setOutlineOverlayOpen(!state.outlineOverlayOpen);
+      } else {
+        this.setOutlineCollapsed(!state.outlineCollapsed);
+      }
     },
 
     openOverlay(overlay: Exclude<LayoutOverlay, null>) {

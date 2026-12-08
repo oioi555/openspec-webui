@@ -5,6 +5,7 @@ import {
   createSlugger,
   HEADING_ID_PREFIX,
   resolveMarkdownLink,
+  slugifyHeading,
   type MarkdownLinkContext,
   type OpenFilesWith,
 } from './markdownLinks';
@@ -36,6 +37,8 @@ export interface RenderMarkdownOptions {
   customEditorTemplate?: string;
   /** Tooltip for links whose target does not exist; `{path}` is replaced. */
   missingFileTitle?: string;
+  /** Prefix for heading ids; defaults to `md-`. Use distinct prefixes for documents shown side by side. */
+  headingIdPrefix?: string;
 }
 
 function renderAttributes(attributes: Record<string, string | null | undefined>): string {
@@ -114,6 +117,7 @@ function renderLink(token: Tokens.Link, inner: string, options: RenderMarkdownOp
  */
 export function renderMarkdown(content: string, options: RenderMarkdownOptions = {}): string {
   const slug = createSlugger();
+  const idPrefix = options.headingIdPrefix ?? HEADING_ID_PREFIX;
   const instance = new Marked({
     gfm: true,
     breaks: true,
@@ -121,7 +125,7 @@ export function renderMarkdown(content: string, options: RenderMarkdownOptions =
       heading({ tokens, depth }) {
         const inner = this.parser.parseInline(tokens);
         const text = this.parser.parseInline(tokens, this.parser.textRenderer);
-        return `<h${depth} id="${escapeAttribute(HEADING_ID_PREFIX + slug(text))}">${inner}</h${depth}>\n`;
+        return `<h${depth} id="${escapeAttribute(idPrefix + slug(text))}">${inner}</h${depth}>\n`;
       },
       link(token) {
         return renderLink(token, this.parser.parseInline(token.tokens), options);
@@ -130,6 +134,49 @@ export function renderMarkdown(content: string, options: RenderMarkdownOptions =
   });
 
   return instance.parse(content, { async: false }) as string;
+}
+
+export interface MarkdownHeading {
+  /** The id `renderMarkdown` gives this heading with the same prefix. */
+  id: string;
+  text: string;
+  depth: number;
+}
+
+/**
+ * List the headings of a markdown document with the ids `renderMarkdown`
+ * assigns them, without rendering the document.
+ */
+export function extractMarkdownHeadings(content: string, headingIdPrefix = HEADING_ID_PREFIX): MarkdownHeading[] {
+  const slug = createSlugger();
+  const headings: MarkdownHeading[] = [];
+  const instance = new Marked({
+    gfm: true,
+    breaks: true,
+    renderer: {
+      heading({ tokens, depth }) {
+        const text = this.parser.parseInline(tokens, this.parser.textRenderer);
+        headings.push({ id: headingIdPrefix + slug(text), text: decodeEntities(text), depth });
+        return '';
+      },
+    },
+  });
+  instance.parse(content, { async: false });
+  return headings;
+}
+
+function decodeEntities(text: string): string {
+  return text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+/** Heading id prefix for one capability's delta among several on a page. */
+export function deltaHeadingIdPrefix(capability: string): string {
+  return `${HEADING_ID_PREFIX}${slugifyHeading(capability.replace(/\//g, '-'))}--`;
 }
 
 /**

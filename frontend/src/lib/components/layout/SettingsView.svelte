@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { CircleHelp, CircleOff, Copy, ExternalLink, FlaskConical, Info, Languages, ListChecks, Monitor, Moon, Network, RefreshCw, Search, Settings, Sun, Wrench } from '@lucide/svelte';
+  import { untrack } from 'svelte';
+  import { CircleHelp, CircleOff, Copy, ExternalLink, Info, Monitor, Moon, Network, RefreshCw, Search, Sun } from '@lucide/svelte';
   import { toolReferenceStore } from '$lib/state/toolReference.svelte.ts';
   import {
     PROJECT_UPDATE_COMMAND,
@@ -53,6 +54,7 @@
   } from '$lib/types/commandTypes';
   import { commandPreferencesStore } from '$lib/state/commandPreferences.svelte.ts';
   import { tabStore } from '$lib/state/tabs.svelte.ts';
+  import { outlineStore } from '$lib/state/outline.svelte.ts';
   import { themeStore, type Theme } from '$lib/state/theme.svelte.ts';
   import { uiPreferencesStore } from '$lib/state/uiPreferences.svelte.ts';
   import { validationPreferencesStore } from '$lib/state/validationPreferences.svelte.ts';
@@ -78,37 +80,30 @@
   let sections = $derived([
     {
       id: 'general' as const,
-      label: t(m.settings_section_general),
-      icon: Settings
+      label: t(m.settings_section_general)
     },
     {
       id: 'language' as const,
-      label: t(m.settings_section_language),
-      icon: Languages
+      label: t(m.settings_section_language)
     },
     {
       id: 'tools' as const,
-      label: t(m.settings_section_tools),
-      icon: Wrench
+      label: t(m.settings_section_tools)
     },
     {
       id: 'commands' as const,
-      label: t(m.settings_section_commands),
-      icon: ListChecks
+      label: t(m.settings_section_commands)
     },
     {
       id: 'validation' as const,
-      label: t(m.settings_section_validation),
-      icon: FlaskConical
+      label: t(m.settings_section_validation)
     },
     {
       id: 'versions' as const,
-      label: t(m.settings_section_versions),
-      icon: Info
+      label: t(m.settings_section_versions)
     }
   ]);
 
-  let activeSection = $state<Section>('general');
   let contentEl: HTMLDivElement | undefined = $state();
   let toolReferenceOpen = $state(false);
   const toolReference = $derived(toolReferenceStore.reference);
@@ -386,29 +381,12 @@
     await projectVersionStatusStore.manualRefresh();
   }
 
-  // Track active section via IntersectionObserver
+  // Settings sections are navigated from the Outline Panel.
+  const settingsTabId = untrack(() => tabStore.activeTab.id);
   $effect(() => {
-    if (!contentEl) return;
-
-    const sectionEls = contentEl.querySelectorAll('[data-settings-section]');
-
-    const obs = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const id = (entry.target as HTMLElement).dataset.settingsSection as Section;
-            if (id) activeSection = id;
-          }
-        }
-      },
-      { root: contentEl, rootMargin: '0px 0px -70% 0px', threshold: 0 }
-    );
-
-    for (const el of sectionEls) {
-      obs.observe(el);
-    }
-
-    return () => obs.disconnect();
+    outlineStore.publish(settingsTabId, {
+      entries: sections.map((section) => ({ id: SECTION_IDS[section.id], label: section.label, level: 1 })),
+    });
   });
 
   // Scroll to requested section once per request key
@@ -416,49 +394,17 @@
     if (!contentEl || !requestKey) return;
 
     const section = initialSection;
-    const target = contentEl.querySelector(`#${SECTION_IDS[section]}`) as HTMLElement | null;
-    if (target) {
-      activeSection = section;
+    untrack(() => {
       requestAnimationFrame(() => {
-        target.scrollIntoView({ behavior: 'auto', block: 'start' });
-        tabStore.setViewerState(tabStore.activeTab.id, { initialSection: section });
+        outlineStore.scrollTo(SECTION_IDS[section], 'auto');
+        tabStore.setViewerState(settingsTabId, { initialSection: section });
       });
-    }
+    });
   });
-
-  function scrollToSection(sectionId: Section) {
-    activeSection = sectionId;
-    if (!contentEl) return;
-    const target = contentEl.querySelector(`#${SECTION_IDS[sectionId]}`) as HTMLElement | null;
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }
 </script>
 
-<div class="flex h-full min-h-0 flex-col lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]">
-  <aside class="shrink-0 overflow-x-auto border-b border-border px-4 py-4 lg:min-h-0 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-5 lg:py-5">
-    <nav class="flex gap-2 lg:flex-col">
-      {#each sections as section}
-        {@const SectionIcon = section.icon}
-        <button
-          type="button"
-          class={`flex shrink-0 items-center gap-3 rounded-md border px-4 py-3 text-left transition-colors ${activeSection === section.id
-            ? 'border-primary bg-primary/10 text-foreground'
-            : 'border-transparent bg-secondary/50 text-card-foreground hover:border-primary/20 hover:bg-primary/5 hover:text-foreground'}`}
-          aria-current={activeSection === section.id ? 'page' : undefined}
-          onclick={() => scrollToSection(section.id)}
-        >
-          <SectionIcon class="mt-0.5 h-5 w-5 shrink-0" />
-          <div class="min-w-0 flex-1">
-            <div class="whitespace-nowrap font-medium">{section.label}</div>
-          </div>
-        </button>
-      {/each}
-    </nav>
-  </aside>
-
-  <div bind:this={contentEl} class="min-h-0 min-w-0 flex-1 space-y-6 overflow-y-auto px-4 py-5 lg:px-6">
+<div>
+  <div bind:this={contentEl} class="min-w-0 space-y-6">
     <!-- general section -->
     <SurfaceCard id="settings-general" data-settings-section="general">
       <SectionHeader>

@@ -351,5 +351,21 @@
   "settings_open_files_custom_invalid": "Gib eine URL ein, die mit einem Schema beginnt (zum Beispiel myeditor://) und {pathToken} enthält. javascript:, data: und vbscript: sind nicht erlaubt. Bis dahin kopieren Links den Pfad.",
   "settings_open_files_editor_note": "Der Editor muss auf dem Rechner installiert sein, auf dem dieser Browser läuft, und seinen URL-Handler registriert haben. Die Pfade stammen von dem Rechner, auf dem der WebUI-Server läuft.",
   "markdown_link_missing_title": "Datei nicht gefunden: {path}",
-  "markdown_link_missing_toast": "Datei nicht gefunden. Pfad kopiert: {path}"
+  "markdown_link_missing_toast": "Datei nicht gefunden. Pfad kopiert: {path}",
+  "outline_title": "Gliederung",
+  "outline_toggle": "Gliederungsbereich ein-/ausblenden",
+  "outline_empty": "Keine Abschnitte in diesem Dokument",
+  "outline_history": "Verlauf",
+  "outline_history_planned": "Geplant",
+  "outline_history_archived": "Archiviert",
+  "outline_history_empty": "Noch keine Changes betreffen diese Spec",
+  "outline_affected_specs": "Betroffene Specs",
+  "outline_affected_specs_empty": "Dieser Change hat keine Spec-Deltas",
+  "outline_new_capability": "Neu",
+  "outline_op_added": "Hinzugefügt",
+  "outline_op_modified": "Geändert",
+  "outline_op_removed": "Entfernt",
+  "outline_op_renamed": "Umbenannt",
+  "outline_projects": "Projekte",
+  "outline_project_active": "Aktiv"
 }

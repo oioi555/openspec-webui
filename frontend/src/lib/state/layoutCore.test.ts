@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  createDefaultLayout,
+  getOutlineMaxWidth,
+  MAX_OUTLINE_WIDTH,
+  MIN_OUTLINE_WIDTH,
+  parsePersistedLayout,
+  serializeLayout,
+} from './layoutCore';
+
+test('parsePersistedLayout falls back to an open 240px Outline Panel for older stored layouts', () => {
+  const layout = parsePersistedLayout(JSON.stringify({ explorerCollapsed: true, rememberedExplorerWidth: 300 }));
+  assert.equal(layout.explorerCollapsed, true);
+  assert.equal(layout.rememberedExplorerWidth, 300);
+  assert.equal(layout.outlineCollapsed, false);
+  assert.equal(layout.outlineWidth, 240);
+});
+
+test('parsePersistedLayout clamps the stored Outline Panel width', () => {
+  assert.equal(parsePersistedLayout(JSON.stringify({ outlineWidth: 10 })).outlineWidth, MIN_OUTLINE_WIDTH);
+  assert.equal(parsePersistedLayout(JSON.stringify({ outlineWidth: 9000 })).outlineWidth, MAX_OUTLINE_WIDTH);
+});
+
+test('parsePersistedLayout returns defaults for missing or malformed data', () => {
+  assert.deepEqual(parsePersistedLayout(null), createDefaultLayout());
+  assert.deepEqual(parsePersistedLayout('{not json'), createDefaultLayout());
+});
+
+test('serializeLayout round-trips the Outline Panel state', () => {
+  const layout = { ...createDefaultLayout(), outlineCollapsed: true, outlineWidth: 320 };
+  assert.deepEqual(parsePersistedLayout(serializeLayout(layout)), layout);
+});
+
+test('getOutlineMaxWidth keeps the Main Viewer at 300px and the panel at least 180px', () => {
+  // 48 activity bar + 280 explorer + 300 main = 628 → 1028 leaves 400
+  assert.equal(getOutlineMaxWidth(1028, 280), 400);
+  assert.equal(getOutlineMaxWidth(900, 280), 272);
+  assert.equal(getOutlineMaxWidth(700, 280), MIN_OUTLINE_WIDTH);
+  assert.equal(getOutlineMaxWidth(3000, 0), MAX_OUTLINE_WIDTH);
+});

@@ -351,5 +351,21 @@
   "settings_open_files_custom_invalid": "Enter a URL that starts with a scheme (for example myeditor://) and contains {pathToken}. javascript:, data: and vbscript: are not allowed. Until then, links copy the path.",
   "settings_open_files_editor_note": "The editor must be installed on the machine running this browser, with its URL handler registered. Paths come from the machine running the WebUI server.",
   "markdown_link_missing_title": "File not found: {path}",
-  "markdown_link_missing_toast": "File not found. Path copied: {path}"
+  "markdown_link_missing_toast": "File not found. Path copied: {path}",
+  "outline_title": "Outline",
+  "outline_toggle": "Toggle outline panel",
+  "outline_empty": "No sections in this document",
+  "outline_history": "History",
+  "outline_history_planned": "Planned",
+  "outline_history_archived": "Archived",
+  "outline_history_empty": "No changes touch this spec yet",
+  "outline_affected_specs": "Affected specs",
+  "outline_affected_specs_empty": "This change has no spec deltas",
+  "outline_new_capability": "New",
+  "outline_op_added": "Added",
+  "outline_op_modified": "Modified",
+  "outline_op_removed": "Removed",
+  "outline_op_renamed": "Renamed",
+  "outline_projects": "Projects",
+  "outline_project_active": "Active"
 }

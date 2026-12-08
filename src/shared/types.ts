@@ -459,3 +459,18 @@ export interface ValidationErrorContext {
   exitCode: number | null;
   stderr: string;
 }
+
+export type DeltaOperationCounts = Partial<Record<DeltaOperation['type'], number>>;
+
+/** A change whose spec deltas touch a capability, as listed in the spec's History. */
+export interface SpecRelatedChange {
+  /** Change directory name (archived changes keep their date prefix). */
+  name: string;
+  /** Name without the archive date prefix. */
+  displayName: string;
+  isArchived: boolean;
+  archivedDate: string | null;
+  lastModified: string | null;
+  /** Non-zero requirement operation counts in the delta for the capability. */
+  counts: DeltaOperationCounts;
+}

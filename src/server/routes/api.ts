@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { OpenSpecData } from '../../parser/index.js';
 import { parseSpec, parseChangeByName, searchOpenSpec } from '../../parser/index.js';
+import { buildSpecRelatedChanges } from '../../parser/spec-relations.js';
 import {
   normalizePointerStoreId,
   normalizeReferenceStoreIds,
@@ -378,7 +379,12 @@ export async function registerApiRoutes(
       return reply.status(404).send({ error: result.errors[0] || 'Spec not found' });
     }
 
-    return { spec: result.data };
+    return {
+      spec: {
+        ...result.data,
+        relatedChanges: buildSpecRelatedChanges(result.data.name, context.data.changes),
+      },
+    };
   });
 
   // Get all changes

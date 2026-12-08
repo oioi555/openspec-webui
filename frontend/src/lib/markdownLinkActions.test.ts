@@ -99,3 +99,23 @@ test('MarkdownRenderer wires clicks through the delegated handler scoped to its 
   assert.match(source, /root\?\.querySelector/);
   assert.match(source, /tabStore\.open\(/);
 });
+
+test('anchor links inside prefixed content resolve against that prefix', () => {
+  assert.deepEqual(headingIdsForFragment('why', 'md-search--'), ['md-search--why']);
+  const scrolled: string[] = [];
+  handleMarkdownLinkClick(
+    { mdLink: 'anchor', mdFragment: 'Why' },
+    { button: 0, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false },
+    {
+      openRoute: () => {},
+      openChangeFile: () => {},
+      scrollToId: (id) => {
+        scrolled.push(id);
+        return false;
+      },
+      openFile: () => {},
+      headingIdPrefix: 'md-search--',
+    } as MarkdownLinkActionDeps,
+  );
+  assert.deepEqual(scrolled, ['md-search--Why', 'md-search--why']);
+});

@@ -2718,3 +2718,50 @@ test('POST /api/path-status reports existence only for paths inside the active p
     await runtime.close();
   }
 });
+
+test('GET /api/specs/:name returns the changes whose deltas touch the capability', async () => {
+  const configHome = await createTempDir('openspec-webui-server-config-');
+  process.env.XDG_CONFIG_HOME = configHome;
+  const projectRoot = await createProjectFixture('relations-project');
+  const archivedDelta = join(
+    projectRoot,
+    'openspec',
+    'changes',
+    'archive',
+    '2024-12-01-initial-setup',
+    'specs',
+    'authentication'
+  );
+  await mkdir(archivedDelta, { recursive: true });
+  await writeFile(
+    join(archivedDelta, 'spec.md'),
+    '## REMOVED Requirements\n\n### Requirement: Legacy login\n**Reason**: gone\n**Migration**: none\n',
+    'utf8'
+  );
+  await installFakeOpenSpecCommand({ readyProjectRoots: new Set([projectRoot]) });
+
+  const runtime = await startServer();
+
+  try {
+    await apiJson(runtime.baseUrl, '/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: projectRoot }),
+    });
+
+    const result = await apiJson(runtime.baseUrl, '/api/specs/authentication');
+    assert.equal(result.response.status, 200);
+    const related = result.body.spec.relatedChanges as Array<Record<string, unknown>>;
+    assert.deepEqual(
+      related.map((entry) => [entry.name, entry.displayName, entry.isArchived, entry.archivedDate]),
+      [
+        ['add-login-feature', 'add-login-feature', false, null],
+        ['2024-12-01-initial-setup', 'initial-setup', true, '2024-12-01'],
+      ]
+    );
+    assert.deepEqual(related[1].counts, { removed: 1 });
+    assert.ok(Object.keys(related[0].counts as object).length > 0);
+  } finally {
+    await runtime.close();
+  }
+});

@@ -178,7 +178,7 @@ test('tabs.svelte.ts keeps browser history handling compatible with non-routable
   assert.match(source, /normalizePath\(tabInput\.path, \{ preserveSettings: tabInput\.type === 'settings' \}\)/);
 });
 
-test('SettingsView.svelte includes six section anchors, IntersectionObserver, smooth scroll, and responsive layout', async () => {
+test('SettingsView.svelte keeps six section anchors and navigates them from the Outline Panel', async () => {
   const source = await readFile(new URL('./SettingsView.svelte', import.meta.url), 'utf8');
 
   // Six section ids
@@ -189,22 +189,15 @@ test('SettingsView.svelte includes six section anchors, IntersectionObserver, sm
   assert.match(source, /id="settings-validation"/);
   assert.match(source, /id="settings-versions"/);
 
-  // data-settings-section anchors for IntersectionObserver
-  assert.match(source, /data-settings-section="general"/);
-  assert.match(source, /data-settings-section="language"/);
-  assert.match(source, /data-settings-section="tools"/);
-  assert.match(source, /data-settings-section="commands"/);
-  assert.match(source, /data-settings-section="validation"/);
-  assert.match(source, /data-settings-section="versions"/);
+  // Sections are published to the Outline Panel instead of an in-view navigation
+  assert.match(source, /outlineStore\.publish\(settingsTabId/);
+  assert.doesNotMatch(source, /<aside/);
+  assert.doesNotMatch(source, /<nav/);
+  assert.doesNotMatch(source, /IntersectionObserver/);
+  assert.doesNotMatch(source, /lg:grid-cols-\[14rem_minmax\(0,1fr\)\]/);
 
-  // IntersectionObserver usage
-  assert.match(source, /IntersectionObserver/);
-
-  // scrollIntoView with smooth behavior
-  assert.match(source, /scrollIntoView\(\s*\{\s*behavior:\s*'smooth'/);
-
-  // Responsive two-column layout class
-  assert.match(source, /lg:grid-cols-\[14rem_minmax\(0,1fr\)\]/);
+  // Opening at a section scrolls through the outline store, which marks it current
+  assert.match(source, /outlineStore\.scrollTo\(SECTION_IDS\[section\], 'auto'\)/);
 });
 
 test('SettingsView.svelte preserves existing settings control wiring across all sections', async () => {
@@ -255,7 +248,6 @@ test('SettingsView and shared settings surfaces use restrained solid radii', asy
     'utf8',
   );
 
-  assert.match(source, /items-center gap-3 rounded-md border px-4 py-3 text-left/);
   assert.match(source, /rounded-md border border-border bg-secondary\/50 p-4/);
   assert.match(source, /divide-y divide-border overflow-hidden rounded-md border border-border bg-secondary\/50/);
   assert.match(source, /rounded-sm border border-border bg-background px-3 py-2/);

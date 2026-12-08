@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Pin, X, LayoutDashboard, Clipboard, ClipboardCopy, Settings } from '@lucide/svelte';
+  import { Pin, X, LayoutDashboard, Clipboard, ClipboardCopy, Settings, PanelRight, PanelRightClose } from '@lucide/svelte';
+  import { layoutStore } from '$lib/state/layout.svelte.ts';
   import * as ContextMenu from '$lib/components/ui/context-menu';
   import * as ScrollArea from '$lib/components/ui/scroll-area';
   import { t } from '$lib/i18n';
@@ -114,8 +115,8 @@
   }
 </script>
 
-<div class="border-b border-border bg-card">
-  <ScrollArea.Root class="w-full" orientation="horizontal" viewportClass="h-full" onwheel={handleWheel}>
+<div class="flex border-b border-border bg-card">
+  <ScrollArea.Root class="min-w-0 flex-1" orientation="horizontal" viewportClass="h-full" onwheel={handleWheel}>
     <!--
       h-12 = 48px tab bar height (taller for tab-like appearance)
       items-end = push tab items to the bottom, creating the "tab" visual
@@ -229,4 +230,22 @@
       {/if}
     </div>
   </ScrollArea.Root>
+
+  <div class="flex shrink-0 items-center px-2">
+    <button
+      type="button"
+      class="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+      aria-label={t(m.outline_toggle)}
+      title={t(m.outline_toggle)}
+      aria-pressed={layoutStore.responsiveMode === 'narrow' ? layoutStore.outlineOverlayOpen : !layoutStore.outlineCollapsed}
+      data-testid="outline-toggle"
+      onclick={() => layoutStore.toggleOutline()}
+    >
+      {#if layoutStore.responsiveMode !== 'narrow' && !layoutStore.outlineCollapsed}
+        <PanelRightClose class="h-4 w-4" />
+      {:else}
+        <PanelRight class="h-4 w-4" />
+      {/if}
+    </button>
+  </div>
 </div>

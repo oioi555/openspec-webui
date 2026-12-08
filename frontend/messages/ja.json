@@ -351,5 +351,21 @@
   "settings_open_files_custom_invalid": "スキームで始まり（例: myeditor://）、{pathToken} を含む URL を入力してください。javascript:、data:、vbscript: は使えません。有効になるまでリンクはパスをコピーします。",
   "settings_open_files_editor_note": "エディタはこのブラウザを実行しているマシンにインストールされ、URL ハンドラが登録されている必要があります。パスは WebUI サーバーを実行しているマシンのものです。",
   "markdown_link_missing_title": "ファイルが見つかりません: {path}",
-  "markdown_link_missing_toast": "ファイルが見つかりません。パスをコピーしました: {path}"
+  "markdown_link_missing_toast": "ファイルが見つかりません。パスをコピーしました: {path}",
+  "outline_title": "アウトライン",
+  "outline_toggle": "アウトラインパネルの表示切替",
+  "outline_empty": "このドキュメントには見出しがありません",
+  "outline_history": "履歴",
+  "outline_history_planned": "予定",
+  "outline_history_archived": "アーカイブ済み",
+  "outline_history_empty": "このspecを変更したchangeはまだありません",
+  "outline_affected_specs": "影響するspec",
+  "outline_affected_specs_empty": "このchangeにはspecの差分がありません",
+  "outline_new_capability": "新規",
+  "outline_op_added": "追加",
+  "outline_op_modified": "変更",
+  "outline_op_removed": "削除",
+  "outline_op_renamed": "名前変更",
+  "outline_projects": "プロジェクト",
+  "outline_project_active": "表示中"
 }

@@ -18,7 +18,9 @@
     getSpecViewerContextLabel,
     validateSearchKeyword,
   } from '$lib/contextCopy';
-  import { specsRefreshTrigger } from '$lib/state/appData.svelte.ts';
+  import { changesRefreshTrigger, specsRefreshTrigger } from '$lib/state/appData.svelte.ts';
+  import { outlineStore } from '$lib/state/outline.svelte.ts';
+  import { specOutlineEntries } from '$lib/outlineEntries';
   import type { SearchNavigationState } from '$lib/state/search.svelte.ts';
   import { searchStore, SEARCH_MIN_QUERY_LENGTH } from '$lib/state/search.svelte.ts';
   import { tabStore } from '$lib/state/tabs.svelte.ts';
@@ -123,7 +125,19 @@
   }
 
   $effect(() => {
-    const refreshTrigger = specsRefreshTrigger.value;
+    if (!spec || spec.name !== specName) {
+      return;
+    }
+    outlineStore.publish(tabId, {
+      entries: specOutlineEntries(spec.specContent),
+      related: { kind: 'spec-history', capability: spec.name, changes: spec.relatedChanges ?? [] },
+    });
+  });
+
+  $effect(() => {
+    // Adding or archiving a delta in a change changes this spec's History
+    // without touching spec.md, so change refreshes reload it too.
+    const refreshTrigger = specsRefreshTrigger.value + changesRefreshTrigger.value;
 
     if (!specName) {
       return;
