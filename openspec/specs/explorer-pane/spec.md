@@ -98,7 +98,7 @@ The system SHALL allow each Explorer Pane section to be collapsed and expanded i
 - **THEN** the ACTIVE CHANGES and ARCHIVE sections are both expanded
 
 ### Requirement: Activity Bar selection applies explorer focus presets
-The system SHALL synchronize Activity Bar selection with Explorer Pane expansion presets: Home SHALL expand both ACTIVE CHANGES and ARCHIVE, Archive SHALL expand ARCHIVE and collapse ACTIVE CHANGES, and Specs, Search, and Validate SHALL show the Specs, Search, and Validation panels. Manual section toggles inside the Explorer Pane SHALL remain allowed until the next Activity Bar preset change.
+The system SHALL synchronize Activity Bar selection with Explorer Pane expansion presets: Home SHALL expand both ACTIVE CHANGES and ARCHIVE, Archive SHALL expand ARCHIVE and collapse ACTIVE CHANGES, and Projects, Specs, Search, and Validate SHALL show the Projects, Specs, Search, and Validation panels. Manual section toggles inside the Explorer Pane SHALL remain allowed until the next Activity Bar preset change.
 
 #### Scenario: Home preset expands active changes browsing
 - **WHEN** the operator clicks the Home icon in the Activity Bar
@@ -109,6 +109,10 @@ The system SHALL synchronize Activity Bar selection with Explorer Pane expansion
 - **WHEN** the operator clicks the Archive icon in the Activity Bar
 - **THEN** the ARCHIVE section is expanded
 - **AND** the ACTIVE CHANGES section is collapsed
+
+#### Scenario: Projects preset shows Projects panel
+- **WHEN** the operator clicks the Projects icon in the Activity Bar
+- **THEN** the Explorer Pane switches to the Projects panel
 
 #### Scenario: Specs preset expands only spec browsing
 - **WHEN** the operator clicks the Specs icon in the Activity Bar
@@ -123,9 +127,13 @@ The system SHALL synchronize Activity Bar selection with Explorer Pane expansion
 - **THEN** the Explorer Pane switches to the Validation panel
 
 #### Scenario: Opening a tab does not switch panels
-- **WHEN** a spec tab or a change tab becomes active while the Specs, Search, or Validation panel is shown
+- **WHEN** a spec tab or a change tab becomes active while the Projects, Specs, Search, or Validation panel is shown
 - **THEN** the Explorer Pane keeps showing that panel
 - **AND** a spec tab becoming active while the default section group is shown does not switch to the Specs panel
+
+#### Scenario: Switching projects keeps the Projects panel
+- **WHEN** the operator switches projects from the Projects panel and the Main Viewer returns to the Dashboard
+- **THEN** the Explorer Pane keeps showing the Projects panel
 
 #### Scenario: Activity Bar can restore a collapsed pane
 - **WHEN** the Explorer Pane is collapsed and the operator clicks the Home icon in the Activity Bar
@@ -158,39 +166,21 @@ The system SHALL allow the operator to resize the Explorer Pane width by draggin
 - **THEN** the pane width changes following the cursor
 - **AND** the width stays within the 180px-600px range
 
-### Requirement: Explorer Pane renders current-project footer content
-When the Explorer Pane is visible, the system SHALL render current-project footer content at the bottom of the pane: a folder icon, a "Current Project" label, and an interactive card with the active project name and a `folder-pen` button that opens the project selector. The footer SHALL NOT render a project avatar or project appearance editor affordance. In narrow layout, the drawer SHALL open to the right of the Activity Bar so the rail remains visible.
-
-#### Scenario: Explorer Pane shows project footer content
-- **WHEN** the Explorer Pane is visible with an active project
-- **THEN** the bottom section of the pane displays a folder icon and "Current Project" label
-- **AND** below the label, an interactive card shows the active project name with a `folder-pen` icon
-
-#### Scenario: ExplorerPane selector card opens selector
-- **WHEN** the operator clicks the interactive project card in the current-project footer
-- **THEN** the project selector opens
-- **AND** the collapse state of the Explorer Pane does not change
-
-#### Scenario: Narrow drawer keeps the Activity Bar visible
-- **WHEN** the application is in narrow layout (viewport width 960px or less) and the operator opens the Explorer drawer
-- **THEN** the drawer appears to the right of the 48px Activity Bar
-- **AND** the Activity Bar remains visible and interactive
-
 ### Requirement: Explorer Pane is collapsible
-The system SHALL allow the operator to collapse the entire Explorer Pane by clicking the currently active Activity Bar section icon or the dedicated Explorer toggle control. When collapsed, the Activity Bar icon for the current section SHALL still be highlighted, the Explorer toggle SHALL remain visible at the bottom of the Activity Bar, and the Main Viewer SHALL expand to fill the space. The system SHALL NOT render an independent expand button when the Explorer Pane is collapsed.
+The system SHALL allow the operator to collapse the entire Explorer Pane by clicking the currently active Activity Bar section icon or the dedicated Explorer toggle control. When collapsed, the Activity Bar icon for the current section SHALL still be highlighted, the Explorer toggle SHALL remain visible at the top of the Activity Bar, and the Main Viewer SHALL expand to fill the space. The system SHALL NOT render an independent expand button when the Explorer Pane is collapsed.
 
 #### Scenario: Collapse entire Explorer Pane via Activity Bar toggle
 - **WHEN** the operator clicks the currently active icon in the Activity Bar while the Explorer Pane is expanded
 - **THEN** the Explorer Pane collapses to zero width
 - **AND** the Main Viewer expands to fill the space
 - **AND** the active Activity Bar icon remains highlighted
-- **AND** the Explorer toggle remains visible at the bottom of the Activity Bar
+- **AND** the Explorer toggle remains visible at the top of the Activity Bar
 
 #### Scenario: Expand collapsed Explorer Pane via Activity Bar
 - **WHEN** the operator clicks any Activity Bar section icon while the Explorer Pane is collapsed
 - **THEN** the Explorer Pane expands back to its previous width
 - **AND** the corresponding section is expanded and focused
-- **AND** the current-project footer content is rendered again
+- **AND** the current-project header is rendered again
 
 #### Scenario: No independent expand button when collapsed
 - **WHEN** the Explorer Pane is collapsed
@@ -226,12 +216,12 @@ The system SHALL scroll the focused explorer section header to the top of the ex
 - **AND** the new reactive scroll does not produce a double-scroll
 
 ### Requirement: Explorer Pane renders a persistent Search panel
-The system SHALL render Search as a dedicated Explorer Pane panel separate from the Active Changes and Archive section group, shown alone above the project selector footer when active. It SHALL follow the Explorer visual language with a larger fixed header, search input, and persistent result list, and SHALL show result counts, loading state, short-query guidance, empty results, and a clear control as appropriate. State explanations SHALL render in the list area, not as header prose.
+The system SHALL render Search as a dedicated Explorer Pane panel separate from the Active Changes and Archive section group, shown alone below the current-project header when active. It SHALL follow the Explorer visual language with a larger fixed header, search input, and persistent result list, and SHALL show result counts, loading state, short-query guidance, empty results, and a clear control as appropriate. State explanations SHALL render in the list area, not as header prose.
 
 #### Scenario: Search panel initial state
 - **WHEN** the Explorer Pane is switched to Search and no search query has been entered
 - **THEN** the Search panel displays a prominent Search header
-- **AND** only the Search panel is shown above the existing project selector footer, following the Explorer visual language
+- **AND** only the Search panel is shown below the current-project header, following the Explorer visual language
 - **AND** it displays a search input
 - **AND** the list area displays a localized placeholder explaining the search scope and minimum-query guidance
 
@@ -259,7 +249,7 @@ The system SHALL render Search as a dedicated Explorer Pane panel separate from 
 - **AND** only the result list scrolls
 
 ### Requirement: Explorer Pane renders a persistent Validation panel
-The system SHALL render Validation as a dedicated Explorer Pane panel separate from the section group, shown alone above the project selector footer when active. Its title row SHALL show the Validation title and a compact action opening Settings to the Validation section, and SHALL NOT show the result status badge. Before a result exists, explanation and a prominent Run Validate action SHALL live in the list placeholder; after one, a compact reload action and count filters SHALL appear.
+The system SHALL render Validation as a dedicated Explorer Pane panel separate from the section group, shown alone below the current-project header when active. Its title row SHALL show the Validation title and a compact action opening Settings to the Validation section, and SHALL NOT show the result status badge. Before a result exists, explanation and a prominent Run Validate action SHALL live in the list placeholder; after one, a compact reload action and count filters SHALL appear.
 
 #### Scenario: Validation panel initial state
 - **WHEN** the Explorer Pane is switched to Validation and no validation result exists
@@ -273,7 +263,7 @@ The system SHALL render Validation as a dedicated Explorer Pane panel separate f
 
 #### Scenario: Validation panel layout constraints
 - **WHEN** the Validation panel is shown
-- **THEN** only the Validation panel is shown above the existing project selector footer, using a compact header
+- **THEN** only the Validation panel is shown below the current-project header, using a compact header
 - **AND** it shows last-run metadata, loading and error states, validation status, and a persistent validation item list
 - **AND** persistent validation preferences are kept out of the Explorer header
 - **AND** summary counts are not duplicated between the header and the result list
@@ -343,3 +333,25 @@ The Validation panel SHALL remain visible after a validation item opens a Main V
 - **WHEN** the operator selects a navigable validation item and its document becomes the active Main Viewer tab
 - **THEN** the Validation panel stays visible
 - **AND** that item's row renders the selected state
+
+### Requirement: Explorer Pane renders a current-project header
+When the Explorer Pane is visible, the system SHALL render a header row at the top of the pane, at the tab bar's height, that names the active project and shows its task progress. The header SHALL join the Activity Bar's top control into one band without a divider. Choosing the header SHALL open the Projects panel. The pane SHALL NOT render a current-project footer, project avatar, or appearance editor. In narrow layout, the drawer SHALL open to the right of the Activity Bar.
+
+#### Scenario: Header names the active project
+- **WHEN** the Explorer Pane is visible with an active project
+- **THEN** the top of the pane shows the active project's name and its task progress
+- **AND** the header has the same height as the tab bar and lines up with the Activity Bar's top control as one band
+
+#### Scenario: Choosing the header opens the Projects panel
+- **WHEN** the operator chooses the current-project header
+- **THEN** the Explorer Pane shows the Projects panel
+- **AND** the Projects icon in the Activity Bar is highlighted
+
+#### Scenario: No current-project footer
+- **WHEN** the Explorer Pane is visible
+- **THEN** no current-project footer is rendered at the bottom of the pane
+
+#### Scenario: Narrow drawer keeps the Activity Bar visible
+- **WHEN** the application is in narrow layout (viewport width 960px or less) and the operator opens the Explorer drawer
+- **THEN** the drawer appears to the right of the 48px Activity Bar with the current-project header at its top
+- **AND** the Activity Bar remains visible and interactive

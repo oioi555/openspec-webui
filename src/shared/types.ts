@@ -109,6 +109,26 @@ export interface TaskProgress {
   percentage: number;
 }
 
+/** Progress of one project's active changes; archived changes never count. */
+export interface ProjectProgress {
+  /** False when the project's OpenSpec directory cannot be read. */
+  available: boolean;
+  activeChanges: number;
+  /** Tasks summed across the active changes. */
+  taskProgress: TaskProgress;
+  /** Newest `lastModified` among the active changes, or null without any. */
+  lastActivity: string | null;
+}
+
+/** Live progress summary of one registered project. */
+export interface ProjectProgressSummary extends ProjectProgress {
+  projectId: string;
+}
+
+export interface ProjectSummariesResponse {
+  summaries: ProjectProgressSummary[];
+}
+
 export interface ChangeFile {
   name: string;              // Display name (filename without extension)
   path: string;              // Relative path from change root
@@ -388,6 +408,12 @@ export interface WSConnectionInitMessage {
   activeProjectId: string | null;
 }
 
+/** Every registered project's progress, broadcast to all clients when it changes. */
+export interface WSProjectSummariesMessage {
+  type: 'projects:summaries';
+  summaries: ProjectProgressSummary[];
+}
+
 export type WSIncomingMessage = WSProjectBindMessage;
 
 export type WSOutgoingMessage =
@@ -395,7 +421,8 @@ export type WSOutgoingMessage =
   | WSFileChangedMessage
   | WSErrorMessage
   | WSProjectBoundMessage
-  | WSConnectionInitMessage;
+  | WSConnectionInitMessage
+  | WSProjectSummariesMessage;
 
 export type WSMessage =
   | WSIncomingMessage

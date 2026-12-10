@@ -16,12 +16,12 @@ OpenSpec WebUI is a local browser interface for projects that use OpenSpec. Your
 
 ### Review OpenSpec projects
 
-- Multi-project support — add, switch, and remove projects from the UI
+- Projects panel — add, switch, and remove projects from the Explorer, with each project's active changes and task progress updating live, so parallel work stays visible
 - Browse `config.yaml`, specs, active changes, and archived changes from the browser
 - Review proposals, designs, tasks, and supplemental change files with Markdown preview
 - Follow Markdown links: specs and changes open in the app, and local files open in your editor (VS Code, Grok Build, Devin Desktop, Zed, and more)
 - Search across all OpenSpec content
-- Outline panel on the right: jump between sections of any tab, see which changes touched a spec (History), and which specs a change affects
+- Outline panel on the right: jump between sections of any tab, see which changes touched a spec (History), which specs a change affects, and the active project's setup on the Dashboard (OpenSpec skills, tools, Store)
 - Live refresh when files change
 - Group supplemental change files by folder/tab
 

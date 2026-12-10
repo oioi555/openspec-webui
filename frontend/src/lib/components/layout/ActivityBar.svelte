@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Archive, FileText, FlaskConical, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Search, Settings } from '@lucide/svelte';
+  import { Archive, FileText, FlaskConical, Folders, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Search, Settings } from '@lucide/svelte';
   import * as Tooltip from '$lib/components/ui/tooltip';
   import { archivedChanges, project } from '$lib/state/appData.svelte.ts';
   import { projectStore } from '$lib/state/projects.svelte.ts';
@@ -11,6 +11,7 @@
   import { t } from '$lib/i18n';
   import * as m from '$lib/paraglide/messages.js';
   import { FIXED_LABELS } from '$lib/uiText';
+  import { cn } from '$lib/utils';
   import {
     activitySectionFromPath,
     isActivityBarExplorerOpen,
@@ -165,91 +166,23 @@
   );
 </script>
 
-<aside class="relative z-60 flex h-full w-12 shrink-0 flex-col items-center border-r border-border bg-secondary/70 py-2">
-  <div class="mt-1 flex flex-col gap-3">
+<aside class="relative z-60 flex h-full w-12 shrink-0 flex-col">
+  <!--
+    Top cell at the tab bar's height. It joins the Explorer Pane's current-project
+    header (or the tab bar when the Explorer is collapsed) into one band, so the
+    left panel's toggle sits at the top like the Outline Panel's.
+  -->
+  <div
+    class={cn(
+      // 49px = the tab bar's 48px row plus its 1px bottom border.
+      'flex h-[49px] shrink-0 items-center justify-center border-b border-border bg-card',
+      !projectStore.activeProjectId && 'border-r',
+    )}
+    data-testid="activity-bar-top"
+  >
     <Tooltip.Root>
       <Tooltip.Trigger
-        class={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('home')}`}
-        aria-label={FIXED_LABELS.common.dashboard}
-        onclick={() => openPreset('home')}
-      >
-        <LayoutDashboard class="h-5 w-5" />
-      </Tooltip.Trigger>
-      <Tooltip.Content side="right">{FIXED_LABELS.common.dashboard}</Tooltip.Content>
-    </Tooltip.Root>
-
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        class={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('archive')}`}
-        aria-label={FIXED_LABELS.common.archive}
-        onclick={() => openPreset('archive')}
-      >
-        <Archive class="h-5 w-5" />
-      </Tooltip.Trigger>
-      <Tooltip.Content side="right">{FIXED_LABELS.common.archive}</Tooltip.Content>
-    </Tooltip.Root>
-
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        class={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('specs')}`}
-        aria-label={FIXED_LABELS.common.specs}
-        onclick={() => openPreset('specs')}
-      >
-        <FileText class="h-5 w-5" />
-      </Tooltip.Trigger>
-      <Tooltip.Content side="right">{FIXED_LABELS.common.specs}</Tooltip.Content>
-    </Tooltip.Root>
-
-    <div class="px-2">
-      <hr class="border-foreground/30" />
-    </div>
-    
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        class={`relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('search')}`}
-        aria-label={FIXED_LABELS.common.search}
-        onclick={openSearch}
-      >
-        <Search class="h-5 w-5" />
-        {#if searchHighlightActive}
-          <span class="absolute right-1 top-1 inline-flex size-2 rounded-full border border-warning-border bg-warning-bg" aria-hidden="true"></span>
-        {/if}
-      </Tooltip.Trigger>
-      <Tooltip.Content side="right">{FIXED_LABELS.common.search}</Tooltip.Content>
-    </Tooltip.Root>
-
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        class={`relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('validate')}`}
-        aria-label={t(m.validation_activity_label)}
-        onclick={openValidate}
-      >
-        <FlaskConical class="h-5 w-5" />
-        {#if validationStore.failedCount > 0}
-          <span class="absolute bottom-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-4 text-white">
-            {Math.min(validationStore.failedCount, 99)}
-          </span>
-        {/if}
-      </Tooltip.Trigger>
-      <Tooltip.Content side="right">{t(m.validation_activity_label)}</Tooltip.Content>
-    </Tooltip.Root>
-  </div>
-
-  <div class="mt-auto flex flex-col gap-3">
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        class={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('settings')}`}
-        aria-label={FIXED_LABELS.common.settings}
-        onclick={() => tabStore.openSettings()}
-      >
-        <Settings class="h-5 w-5" />
-      </Tooltip.Trigger>
-      <Tooltip.Content side="right">{FIXED_LABELS.common.settings}</Tooltip.Content>
-    </Tooltip.Root>
-
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        class={`flex h-10 w-10 items-center justify-center rounded-lg bg-transparent transition-colors ${projectStore.activeProjectId ? `${explorerOpen ? 'text-foreground' : 'text-muted-foreground'} hover:text-foreground` : 'text-muted-foreground/70'}`}
+        class={`flex h-10 w-10 items-center justify-center rounded-lg bg-transparent transition-colors ${projectStore.activeProjectId ? `${explorerOpen ? 'text-foreground' : 'text-muted-foreground'} hover:bg-secondary hover:text-foreground` : 'text-muted-foreground/70'}`}
         aria-label={topControlLabel}
         aria-disabled={!projectStore.activeProjectId}
         onclick={toggleExplorer}
@@ -269,5 +202,105 @@
         <span>{topControlLabel}</span>
       </Tooltip.Content>
     </Tooltip.Root>
+  </div>
+
+  <div class="flex min-h-0 flex-1 flex-col items-center border-r border-border bg-secondary/70 py-2">
+    <div class="mt-1 flex flex-col gap-3">
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          class={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('projects')}`}
+          aria-label={t(m.projects_panel_title)}
+          data-testid="activity-projects"
+          onclick={() => openPreset('projects')}
+        >
+          <Folders class="h-5 w-5" />
+        </Tooltip.Trigger>
+        <Tooltip.Content side="right">{t(m.projects_panel_title)}</Tooltip.Content>
+      </Tooltip.Root>
+
+      <div class="px-2">
+        <hr class="border-foreground/30" />
+      </div>
+
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          class={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('home')}`}
+          aria-label={FIXED_LABELS.common.dashboard}
+          onclick={() => openPreset('home')}
+        >
+          <LayoutDashboard class="h-5 w-5" />
+        </Tooltip.Trigger>
+        <Tooltip.Content side="right">{FIXED_LABELS.common.dashboard}</Tooltip.Content>
+      </Tooltip.Root>
+
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          class={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('archive')}`}
+          aria-label={FIXED_LABELS.common.archive}
+          onclick={() => openPreset('archive')}
+        >
+          <Archive class="h-5 w-5" />
+        </Tooltip.Trigger>
+        <Tooltip.Content side="right">{FIXED_LABELS.common.archive}</Tooltip.Content>
+      </Tooltip.Root>
+
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          class={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('specs')}`}
+          aria-label={FIXED_LABELS.common.specs}
+          onclick={() => openPreset('specs')}
+        >
+          <FileText class="h-5 w-5" />
+        </Tooltip.Trigger>
+        <Tooltip.Content side="right">{FIXED_LABELS.common.specs}</Tooltip.Content>
+      </Tooltip.Root>
+
+      <div class="px-2">
+        <hr class="border-foreground/30" />
+      </div>
+
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          class={`relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('search')}`}
+          aria-label={FIXED_LABELS.common.search}
+          onclick={openSearch}
+        >
+          <Search class="h-5 w-5" />
+          {#if searchHighlightActive}
+            <span class="absolute right-1 top-1 inline-flex size-2 rounded-full border border-warning-border bg-warning-bg" aria-hidden="true"></span>
+          {/if}
+        </Tooltip.Trigger>
+        <Tooltip.Content side="right">{FIXED_LABELS.common.search}</Tooltip.Content>
+      </Tooltip.Root>
+
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          class={`relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('validate')}`}
+          aria-label={t(m.validation_activity_label)}
+          onclick={openValidate}
+        >
+          <FlaskConical class="h-5 w-5" />
+          {#if validationStore.failedCount > 0}
+            <span class="absolute bottom-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-4 text-white">
+              {Math.min(validationStore.failedCount, 99)}
+            </span>
+          {/if}
+        </Tooltip.Trigger>
+        <Tooltip.Content side="right">{t(m.validation_activity_label)}</Tooltip.Content>
+      </Tooltip.Root>
+    </div>
+
+    <div class="mt-auto flex flex-col gap-3">
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          class={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('settings')}`}
+          aria-label={FIXED_LABELS.common.settings}
+          onclick={() => tabStore.openSettings()}
+        >
+          <Settings class="h-5 w-5" />
+        </Tooltip.Trigger>
+        <Tooltip.Content side="right">{FIXED_LABELS.common.settings}</Tooltip.Content>
+      </Tooltip.Root>
+    </div>
   </div>
 </aside>

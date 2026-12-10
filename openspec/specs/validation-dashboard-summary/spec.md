@@ -6,7 +6,7 @@ Displays validation status summary on the Dashboard.
 ## Requirements
 
 ### Requirement: Dashboard displays validation summary card
-The system SHALL display a Validation summary card in the Dashboard's top summary card area. The card SHALL show the latest validation health for the active project using the validation state introduced by the Validation panel capability. The card SHALL support at least not-run/unknown, running, passed, and failed states without implying that a project has passed validation before a validation result exists.
+The system SHALL display a Validation summary card in the Dashboard's top summary card area. The card SHALL show the latest validation health for the active project using the validation state introduced by the Validation panel capability. It SHALL support at least not-run/unknown, running, passed, warning, and failed states without implying that a project has passed validation before a validation result exists.
 
 #### Scenario: Validation has not run
 - **WHEN** the Dashboard renders before validation has been run for the active project
@@ -20,6 +20,7 @@ The system SHALL display a Validation summary card in the Dashboard's top summar
 
 #### Scenario: Validation passed
 - **WHEN** the latest validation result for the active project passed
+- **AND** it contains no warning items
 - **THEN** the Validation card shows a passing status
 - **AND** it shows zero failed items or an equivalent pass indicator
 
@@ -27,6 +28,10 @@ The system SHALL display a Validation summary card in the Dashboard's top summar
 - **WHEN** the latest validation result for the active project contains failed items
 - **THEN** the Validation card shows a failed status
 - **AND** it displays the failed item count
+
+#### Scenario: Validation passed with warnings
+- **WHEN** the latest validation result has no failed items and has one or more warning items
+- **THEN** the Validation card shows a warning status with the warning item count
 
 ### Requirement: Dashboard validation card opens Validation panel
 Activating the Dashboard Validation card SHALL open the Validation panel in the Explorer Pane using the existing Validate Activity/Explorer preset. The card SHALL NOT open a standalone validation route or create a Main Viewer validation tab.

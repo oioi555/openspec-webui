@@ -15,7 +15,6 @@ import type { ChangeSummary, Project, SpecSummary, Stats } from '$lib/types/api'
 import { wsClient, type WSDataRefreshMessage, type WSMessage } from '$lib/websocket';
 
 import { commandPreferencesStore } from './commandPreferences.svelte.ts';
-import { layoutStore } from './layout.svelte.ts';
 import { projectStore } from './projects.svelte.ts';
 import { shouldRestoreProjectBinding } from './projectsCore';
 import { handleProjectBoundMessage, handleProjectContextMessage } from './projectSync';
@@ -170,8 +169,6 @@ async function reinitializeProjectScopedState(
     announcedActiveProjectId,
     currentActiveProjectId,
     shouldIgnoreRefreshUntilBound: state.ignoreRefreshUntilBound,
-    overlay: layoutStore.overlay,
-    closeOverlay: () => layoutStore.closeOverlay(),
     prepareProjectScopedRefresh: clearLoadedWorkspaceState,
     clearProjectScopedSearchState,
     clearProjectScopedValidationState: () => validationStore.reset(announcedActiveProjectId),
@@ -275,7 +272,6 @@ async function handleConnectionInit(announcedActiveProjectId: string | null) {
 
 async function handleProjectBound(activeProjectId: string | null) {
   await handleProjectBoundMessage({
-    overlay: layoutStore.overlay,
     activeProjectId,
     wasIgnoringRefreshUntilBound: state.ignoreRefreshUntilBound,
     stopIgnoringRefreshUntilBound,
@@ -285,7 +281,6 @@ async function handleProjectBound(activeProjectId: string | null) {
     completeProjectBound: (projectId) => {
       projectStore.completeProjectBound(projectId);
     },
-    closeOverlay: () => layoutStore.closeOverlay(),
     prepareProjectScopedRefresh: clearLoadedWorkspaceState,
     clearProjectScopedSearchState,
     clearProjectScopedValidationState: () => validationStore.reset(activeProjectId),

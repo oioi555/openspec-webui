@@ -49,13 +49,3 @@ test('selectOutline ignores content published by another tab', async () => {
   assert.deepEqual(selectOutline(contents, 'spec:a').entries.map((entry) => entry.id), ['x']);
   assert.deepEqual(selectOutline(contents, 'spec:b').entries, []);
 });
-
-test('projectListEntries orders by last opened and marks the active project', async () => {
-  const { projectListEntries } = await import('./outlineCore');
-  const project = (id: string, lastOpenedAt: number) => ({
-    id, label: id, path: `/repo/${id}`, addedAt: 0, lastOpenedAt, pointerStoreId: null, referenceStoreIds: [],
-  });
-  const entries = projectListEntries([project('old', 1), project('new', 3), project('mid', 2)], 'mid');
-  assert.deepEqual(entries.map((entry) => [entry.id, entry.isActive]), [['new', false], ['mid', true], ['old', false]]);
-  assert.deepEqual(projectListEntries([], null), []);
-});

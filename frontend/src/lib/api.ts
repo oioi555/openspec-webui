@@ -17,6 +17,7 @@ import {
   type Project,
   type ProjectListResponse,
   type ProjectSelectionResponse,
+  type ProjectSummariesResponse,
   type ProjectVersionStatusEntry,
   type ProjectVersionStatusResponse,
   type ProjectVersionUpdateStatus,
@@ -59,6 +60,8 @@ export type {
   ProjectEntry,
   ProjectListResponse,
   ProjectSelectionResponse,
+  ProjectProgressSummary,
+  ProjectSummariesResponse,
   ProjectVersionStatusEntry,
   ProjectVersionStatusResponse,
   ProjectVersionUpdateStatus,
@@ -474,6 +477,11 @@ export async function getVersionStatus(): Promise<VersionStatusResponse> {
 
 export async function refreshVersionStatus(): Promise<VersionStatusResponse> {
   return fetchApi<VersionStatusResponse>('/version-status/refresh', { method: 'POST' });
+}
+
+/** Live progress of every registered project (registry-global, no project header). */
+export async function getProjectSummaries(): Promise<ProjectSummariesResponse> {
+  return fetchApi<ProjectSummariesResponse>('/project-summaries');
 }
 
 export async function getProjectVersionStatus(): Promise<ProjectVersionStatusResponse> {

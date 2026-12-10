@@ -8,7 +8,7 @@ export interface ValidationState {
   latestRunAt: string | null;
 }
 
-export type ValidationDashboardState = 'not-run' | 'running' | 'passed' | 'failed' | 'unknown';
+export type ValidationDashboardState = 'not-run' | 'running' | 'passed' | 'warning' | 'failed' | 'unknown';
 export type ValidationDashboardIconVariant = 'info' | 'success' | 'muted' | 'warning' | 'danger';
 
 export interface ValidationDashboardCopy {
@@ -20,6 +20,8 @@ export interface ValidationDashboardCopy {
   passedDescription: (lastRun: string | null) => string;
   failedPrimaryValue: (failedCount: number) => string;
   failedDescription: (failedCount: number, lastRun: string | null) => string;
+  warningPrimaryValue: (warningCount: number) => string;
+  warningDescription: (lastRun: string | null) => string;
   unknownPrimaryValue: string;
   unknownDescription: (error: string | null) => string;
 }
@@ -182,6 +184,18 @@ export function deriveValidationDashboardSummary(
       description: copy.failedDescription(failedCount, lastRun),
       failedCount,
       iconVariant: 'danger',
+    };
+  }
+
+  // Warnings do not fail the run, but the summary must not look all clear.
+  const warningCount = state.result.summary.statusCounts.warning;
+  if (warningCount > 0) {
+    return {
+      state: 'warning',
+      primaryValue: copy.warningPrimaryValue(warningCount),
+      description: copy.warningDescription(lastRun),
+      failedCount: 0,
+      iconVariant: 'warning',
     };
   }
 

@@ -37,7 +37,6 @@ export const FIXED_LABELS = {
   activityBar: {
     collapseExplorer: 'Collapse explorer',
     expandExplorer: 'Expand explorer',
-    openProjectSelector: 'Open project selector',
   },
   layout: {
     explorer: 'Explorer',
@@ -57,14 +56,6 @@ export const FIXED_LABELS = {
       project: 'Project',
       spec: 'Spec',
     },
-  },
-  projectSelector: {
-    title: 'Project Selector',
-    yourProjects: 'Your Projects',
-    switching: 'Switching...',
-    addNewProject: 'Add New Project',
-    removeConfirm: 'Remove?',
-    removeProject: 'Remove project',
   },
   addProject: {
     title: 'Add Project',
@@ -92,7 +83,6 @@ export const FIXED_LABELS = {
     update: 'Update',
   },
   dashboard: {
-    openProjectSelector: 'Open project selector',
     activeChanges: 'Active Changes',
     tasks: 'Tasks',
     recentActivity: 'Recent Activity',

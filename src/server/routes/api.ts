@@ -23,6 +23,7 @@ import {
 import type { VersionSnapshotService } from '../version-status.js';
 import type { ProjectVersionStatusService } from '../project-version-status.js';
 import type { StoreDiscoveryService } from '../store-discovery.js';
+import type { ProjectSummaryService } from '../project-summaries.js';
 import { readFile } from 'fs/promises';
 import { parseConfigYaml, readConfigKeyLine, resolveRootConfigPath } from '../../parser/config-yaml.js';
 import { readLifecycleActions } from '../lifecycle-actions.js';
@@ -59,7 +60,11 @@ interface RegisterApiRoutesOptions {
   versionSnapshotService: Pick<VersionSnapshotService, 'getSnapshot' | 'refresh'>;
   projectVersionStatusService: Pick<ProjectVersionStatusService, 'getSnapshot' | 'refresh'>;
   storeDiscoveryService: StoreDiscoveryService;
+  /** Registry-global progress summaries; the route answers with none when absent. */
+  projectSummaryService?: Pick<ProjectSummaryService, 'getSummaries'>;
   onProjectRemoved?: (removedProjectId: string, nextProjectId: string | null) => Promise<void> | void;
+  /** Called after a project is added or removed, e.g. to re-sync summaries. */
+  onProjectsChanged?: () => Promise<void> | void;
   /** Optional home / Claude config seams for global skill detection (tests). */
   toolDetection?: Pick<ToolIntegrationDetectionDependencies, 'homeDir' | 'claudeConfigDir'>;
 }
@@ -163,7 +168,24 @@ export async function registerApiRoutes(
   fastify: FastifyInstance,
   options: RegisterApiRoutesOptions
 ) {
-  const { registry, versionSnapshotService, projectVersionStatusService, storeDiscoveryService, onProjectRemoved, toolDetection } = options;
+  const {
+    registry,
+    versionSnapshotService,
+    projectVersionStatusService,
+    storeDiscoveryService,
+    projectSummaryService,
+    onProjectRemoved,
+    onProjectsChanged,
+    toolDetection,
+  } = options;
+
+  async function notifyProjectsChanged() {
+    try {
+      await onProjectsChanged?.();
+    } catch (error) {
+      console.warn('Failed to sync project summaries:', error);
+    }
+  }
 
   function readProjectIdHeader(request: FastifyRequest): string | null {
     const rawValue = request.headers['x-project-id'];
@@ -264,6 +286,11 @@ export async function registerApiRoutes(
     };
   });
 
+  // Live progress of every registered project (registry-global; no X-Project-Id)
+  fastify.get('/api/project-summaries', async () => ({
+    summaries: projectSummaryService ? await projectSummaryService.getSummaries() : [],
+  }));
+
   // Read-only Store discovery (machine-global; does not require X-Project-Id)
   fastify.get('/api/stores', async () => {
     const result = await storeDiscoveryService.listStores();
@@ -282,6 +309,7 @@ export async function registerApiRoutes(
 
     try {
       const result = await registry.addProject(projectPath);
+      await notifyProjectsChanged();
       const relationships = await deriveProjectRelationshipFacts(result.entry.path);
 
       return reply.status(result.status === 'created' ? 201 : 200).send({
@@ -302,6 +330,7 @@ export async function registerApiRoutes(
       const result = await registry.removeProject(request.params.id);
 
       await onProjectRemoved?.(result.removed.id, result.activeProjectId);
+      await notifyProjectsChanged();
 
       return {
         removedProjectId: result.removed.id,
@@ -448,7 +477,12 @@ export async function registerApiRoutes(
   // Registry-global per-project version status. Unlike the project-scoped
   // routes above, these never resolve the active-project header/context: they
   // reflect every registered project and work without an X-Project-Id header.
-  fastify.get('/api/project-version-status', async () => projectVersionStatusService.getSnapshot());
+  fastify.get('/api/project-version-status', async () => {
+    // The UI reads this once per page load, so a load right after startup must
+    // wait for the first check (refresh() joins the running one).
+    const snapshot = projectVersionStatusService.getSnapshot();
+    return snapshot.checkedAt === null ? projectVersionStatusService.refresh() : snapshot;
+  });
   fastify.post('/api/project-version-status/refresh', async () => projectVersionStatusService.refresh());
 
   // Search

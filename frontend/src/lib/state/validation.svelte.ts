@@ -78,6 +78,11 @@ export const validationStore = {
           lastRun
             ? t(m.dashboard_validation_last_run_description, { lastRun })
             : t(m.dashboard_validation_failed_description),
+        warningPrimaryValue: (warningCount) => t(m.dashboard_validation_warning_value, { count: warningCount }),
+        warningDescription: (lastRun) =>
+          lastRun
+            ? t(m.dashboard_validation_last_run_description, { lastRun })
+            : t(m.dashboard_validation_warning_description),
         unknownPrimaryValue: t(m.dashboard_validation_unknown_value),
         unknownDescription: () => t(m.dashboard_validation_unknown_description),
       },

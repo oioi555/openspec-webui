@@ -1,6 +1,4 @@
 export interface ProjectSyncActions {
-  overlay: string | null;
-  closeOverlay: () => void;
   prepareProjectScopedRefresh?: () => void;
   clearProjectScopedSearchState: () => void;
   clearProjectScopedValidationState?: () => void;
@@ -25,10 +23,6 @@ export interface ProjectBoundActions extends ProjectSyncActions {
 }
 
 export async function reinitializeProjectScopedState(actions: ProjectSyncActions): Promise<void> {
-  if (actions.overlay === 'project-selector') {
-    actions.closeOverlay();
-  }
-
   actions.prepareProjectScopedRefresh?.();
   actions.clearProjectScopedSearchState();
   actions.clearProjectScopedValidationState?.();

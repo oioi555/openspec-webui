@@ -2,6 +2,9 @@ import type { InvocationFormId } from './commandTypes';
 
 export type {
   DeltaOperationCounts,
+  ProjectProgress,
+  ProjectProgressSummary,
+  ProjectSummariesResponse,
   SpecRelatedChange,
   OpenSpecToolDefinition,
   OpenSpecToolDefinitionSource,
@@ -411,6 +414,8 @@ export interface ProjectVersionStatusEntry {
   status: ProjectVersionUpdateStatus;
   /** 2.x only: number of project files `openspec update` would change. */
   changedFiles?: number;
+  /** Which OpenSpec skills the project uses; absent when none were detected. */
+  skillsScope?: 'project' | 'shared';
 }
 
 export interface ProjectVersionStatusResponse {

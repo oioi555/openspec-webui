@@ -1,4 +1,4 @@
-import type { DeltaOperationCounts, ProjectEntry, SpecRelatedChange } from '../types/api';
+import type { DeltaOperationCounts, SpecRelatedChange } from '../types/api';
 
 /** One entry of the Outline Panel; `id` is the DOM id of the section's element. */
 export interface OutlineEntry {
@@ -19,17 +19,11 @@ export interface AffectedSpecEntry {
   deltaEntryId: string;
 }
 
-export interface ProjectListEntry {
-  id: string;
-  label: string;
-  path: string;
-  isActive: boolean;
-}
-
 export type OutlineRelated =
   | { kind: 'spec-history'; capability: string; changes: SpecRelatedChange[] }
   | { kind: 'affected-specs'; changeName: string; specs: AffectedSpecEntry[] }
-  | { kind: 'projects'; projects: ProjectListEntry[] };
+  /** The Dashboard's Project Status; the panel reads the shared stores itself. */
+  | { kind: 'project-status' };
 
 export interface OutlineContent {
   entries: OutlineEntry[];
@@ -87,16 +81,4 @@ const EMPTY_OUTLINE: OutlineContent = { entries: [] };
 /** The outline to show: only what the active tab itself published. */
 export function selectOutline(contents: Record<string, OutlineContent>, activeTabId: string): OutlineContent {
   return contents[activeTabId] ?? EMPTY_OUTLINE;
-}
-
-/** Registered projects for the Dashboard's Projects list, most recently opened first. */
-export function projectListEntries(projects: readonly ProjectEntry[], activeProjectId: string | null): ProjectListEntry[] {
-  return [...projects]
-    .sort((a, b) => b.lastOpenedAt - a.lastOpenedAt)
-    .map((project) => ({
-      id: project.id,
-      label: project.label,
-      path: project.path,
-      isActive: project.id === activeProjectId,
-    }));
 }

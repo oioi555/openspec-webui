@@ -8,7 +8,6 @@ import {
 } from './projectSync';
 
 function createActions(options: {
-  overlay?: string | null;
   currentActiveProjectId?: string | null;
   announcedActiveProjectId?: string | null;
   messageType?: 'project:bound' | 'connection:init';
@@ -19,10 +18,6 @@ function createActions(options: {
   return {
     calls,
     actions: {
-      overlay: options.overlay ?? null,
-      closeOverlay: () => {
-        calls.push('closeOverlay');
-      },
       prepareProjectScopedRefresh: () => {
         calls.push('prepareProjectScopedRefresh');
       },
@@ -49,16 +44,14 @@ function createActions(options: {
   };
 }
 
-test('project bound reinitialization closes the selector, resets tabs to Dashboard, and refreshes availability', async () => {
+test('project bound reinitialization resets tabs to Dashboard and refreshes availability', async () => {
   const { actions, calls } = createActions({
-    overlay: 'project-selector',
     messageType: 'project:bound',
   });
 
   await reinitializeProjectScopedState(actions);
 
   assert.deepEqual(calls, [
-    'closeOverlay',
     'prepareProjectScopedRefresh',
     'clearProjectScopedSearchState',
     'clearProjectScopedValidationState',
@@ -119,7 +112,6 @@ test('project:bound completes pending bind only after project-scoped refresh fin
   const calls: string[] = [];
 
   await handleProjectBoundMessage({
-    overlay: 'project-selector',
     activeProjectId: 'project-a',
     wasIgnoringRefreshUntilBound: true,
     stopIgnoringRefreshUntilBound: () => {
@@ -130,9 +122,6 @@ test('project:bound completes pending bind only after project-scoped refresh fin
     },
     completeProjectBound: () => {
       calls.push('completeProjectBound');
-    },
-    closeOverlay: () => {
-      calls.push('closeOverlay');
     },
     prepareProjectScopedRefresh: () => {
       calls.push('prepareProjectScopedRefresh');
@@ -157,7 +146,6 @@ test('project:bound completes pending bind only after project-scoped refresh fin
   assert.deepEqual(calls, [
     'applyProjectBound',
     'stopIgnoringRefreshUntilBound',
-    'closeOverlay',
     'prepareProjectScopedRefresh',
     'clearProjectScopedSearchState',
     'clearProjectScopedValidationState',
@@ -173,16 +161,12 @@ test('project:bound still completes pending bind when refresh fails', async () =
 
   await assert.rejects(() =>
     handleProjectBoundMessage({
-      overlay: null,
       activeProjectId: 'project-a',
       applyProjectBound: () => {
         calls.push('applyProjectBound');
       },
       completeProjectBound: () => {
         calls.push('completeProjectBound');
-      },
-      closeOverlay: () => {
-        calls.push('closeOverlay');
       },
       prepareProjectScopedRefresh: () => {
         calls.push('prepareProjectScopedRefresh');

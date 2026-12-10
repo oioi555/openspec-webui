@@ -1,21 +1,23 @@
 import {
   clampExplorerWidth,
   clampOutlineWidth,
+  isStickyActivityPreset,
   LAYOUT_STORAGE_KEY,
   parsePersistedLayout,
   serializeLayout,
+  type ActivityPreset,
   type ExplorerSection,
   type PersistedLayout,
 } from './layoutCore';
 
-export type { ExplorerSection } from './layoutCore';
-export type ActivityPreset = 'home' | 'archive' | 'specs' | 'search' | 'validate';
+export type { ActivityPreset, ExplorerSection } from './layoutCore';
 export type ResponsiveMode = 'narrow' | 'wide';
-export type LayoutOverlay = 'project-selector' | 'add-project' | null;
+export type LayoutOverlay = 'add-project' | null;
 
 export const DESKTOP_BREAKPOINT = 960;
 
 const PRESET_SECTION_MAP: Record<ActivityPreset, ExplorerSection> = {
+  projects: 'projects',
   home: 'active-changes',
   archive: 'archive',
   specs: 'specs',
@@ -26,6 +28,7 @@ const PRESET_SECTION_MAP: Record<ActivityPreset, ExplorerSection> = {
 const SECTION_PRESET_MAP: Record<ExplorerSection, ActivityPreset> = {
   'active-changes': 'home',
   archive: 'archive',
+  projects: 'projects',
   specs: 'specs',
   search: 'search',
   validate: 'validate',
@@ -45,6 +48,7 @@ function createPresetSectionState(section: ExplorerSection) {
     // The default group holds only Active Changes and Archive, so the Home
     // preset keeps Archive open below Active Changes.
     archive: section !== 'archive' && section !== 'active-changes',
+    projects: section !== 'projects',
     specs: section !== 'specs',
     search: section !== 'search',
     validate: section !== 'validate',
@@ -232,7 +236,7 @@ function createLayoutStore() {
     },
 
     syncActivityPreset(preset: ActivityPreset) {
-      if (state.activityPreset === 'specs' || state.activityPreset === 'search' || state.activityPreset === 'validate') {
+      if (isStickyActivityPreset(state.activityPreset)) {
         return;
       }
 

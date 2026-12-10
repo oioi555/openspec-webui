@@ -79,15 +79,38 @@ test('Main viewer hands its scroll container to the outline store', async () => 
   assert.match(source, /bind:this=\{scrollRoot\}/);
 });
 
-test('Dashboard publishes Projects, and choosing one switches immediately unless it is active', async () => {
+test('Dashboard publishes Project Status, whose rows open the place to act', async () => {
   const dashboard = await read('../../views/Dashboard.svelte');
-  assert.match(dashboard, /related: \{ kind: 'projects', projects: projectListEntries\(projectStore\.projects, projectStore\.activeProjectId\) \}/);
+  assert.match(dashboard, /related: \{ kind: 'project-status' \}/);
   assert.match(dashboard, /<section id=\{planningSubsectionId\('aiContext'\)\}/);
   assert.match(dashboard, /planningSubsections: shownPlanningSubsections/);
 
   const panel = await read('./OutlinePanel.svelte');
-  assert.match(panel, /data-testid="outline-projects"/);
-  assert.match(panel, /if \(project\.isActive \|\| switchingProjectId \|\| projectStore\.loading\) \{\s*return;\s*\}/);
-  assert.match(panel, /await projectStore\.bindProject\(project\.id\);/);
-  assert.match(panel, /t\(m\.outline_project_active\)/);
+  assert.match(panel, /\{:else if related\.kind === 'project-status'\}\s*<ProjectStatusSection \{onNavigate\} \/>/);
+  assert.doesNotMatch(panel, /outline-projects|selectProject|projectStore/);
+
+  const status = await read('./ProjectStatusSection.svelte');
+  // Validation already has its own Dashboard card.
+  assert.doesNotMatch(status, /validationStore/);
+  // WebUI and CLI versions are machine-wide, so they stay out of the project's section.
+  assert.doesNotMatch(status, /versionStatusStore\.snapshot\.tools|project_status_versions/);
+  assert.match(status, /deriveSkillsStatus\(projectVersionStatusStore\.snapshot, activePath\)/);
+  assert.match(status, /commandPreferencesStore\.availability/);
+  assert.match(status, /resolveStoreRelationship\(/);
+  assert.match(status, /onclick=\{\(\) => openSettings\('versions'\)\}/);
+  assert.match(status, /onclick=\{\(\) => openSettings\('tools'\)\}/);
+  assert.match(status, /tabStore\.openSettings\(\{ initialSection: section \}\)/);
+  // The Store row appears only with a relationship, and unknown states stay visible.
+  assert.match(status, /\{#if store\}/);
+  assert.match(status, /t\(m\.project_status_unknown\)/);
+});
+
+test('the band pieces match the tab bar height: its 48px row plus the 1px border', async () => {
+  const tabBar = await read('./TabBar.svelte');
+  assert.match(tabBar, /<div class="flex border-b border-border bg-card">/);
+  assert.match(tabBar, /<div class="flex min-w-full h-12 items-end pl-2" role="tablist">/);
+
+  assert.match(await read('./OutlinePanel.svelte'), /<div class="flex h-\[49px\] shrink-0 items-center gap-2 border-b border-border bg-card px-3">/);
+  assert.match(await read('./ActivityBar.svelte'), /'flex h-\[49px\] shrink-0 items-center justify-center border-b border-border bg-card'/);
+  assert.match(await read('./ExplorerPane.svelte'), /class="group flex h-\[49px\] w-full shrink-0 items-center gap-2 border-b border-border bg-card/);
 });

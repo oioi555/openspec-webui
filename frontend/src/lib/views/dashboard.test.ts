@@ -639,3 +639,12 @@ test('Dashboard cards carry outline ids and publish the outline', async () => {
   assert.match(source, /<SurfaceCard id=\{DASHBOARD_OUTLINE_IDS\.planningContext\}/);
   assert.match(source, /outlineStore\.publish\(dashboardTabId/);
 });
+
+test('Dashboard header button opens the Projects panel and the outline shows Project Status', async () => {
+  const source = await dashboardSource;
+
+  assert.match(source, /aria-label=\{t\(m\.projects_panel_open\)\}/);
+  assert.match(source, /onclick=\{\(\) => layoutStore\.setActivityPreset\('projects'\)\}\s*>\s*<Folders class="h-4 w-4" \/>/);
+  assert.match(source, /related: \{ kind: 'project-status' \}/);
+  assert.doesNotMatch(source, /projectListEntries|openProjectSelector|FolderPen/);
+});

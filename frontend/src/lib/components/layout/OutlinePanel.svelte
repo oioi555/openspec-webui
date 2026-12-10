@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Calendar, FileStack, Folder, FolderOpen, FolderTree, History, LayoutDashboard, ListTree, Settings } from '@lucide/svelte';
-  import { toast } from 'svelte-sonner';
+  import { Activity, Calendar, FileStack, History, LayoutDashboard, ListTree, Settings } from '@lucide/svelte';
   import { Badge } from '$lib/components/ui/badge';
   import { IconBox } from '$lib/components/shared/icon-box';
   import { ExplorerSection } from '$lib/components/shared/explorer-section';
@@ -9,13 +8,13 @@
   import * as m from '$lib/paraglide/messages.js';
   import { openChangeAtDelta, openSpecTab } from '$lib/outlineNavigation';
   import { archivedChanges as archivedChangeSummaries } from '$lib/state/appData.svelte.ts';
-  import { outlineStore, type AffectedSpecEntry, type OutlineEntry, type ProjectListEntry } from '$lib/state/outline.svelte.ts';
-  import { projectStore } from '$lib/state/projects.svelte.ts';
+  import { outlineStore, type AffectedSpecEntry, type OutlineEntry } from '$lib/state/outline.svelte.ts';
   import { tabStore } from '$lib/state/tabs.svelte.ts';
   import type { SpecRelatedChange } from '$lib/types/api';
   import { FIXED_LABELS } from '$lib/uiText';
   import { cn, formatChangeName, formatDate, isArchivedChangeName } from '$lib/utils';
   import OutlineOperationCounts from './OutlineOperationCounts.svelte';
+  import ProjectStatusSection from './ProjectStatusSection.svelte';
 
   interface Props {
     /** Called after an entry was chosen, e.g. to close the narrow overlay. */
@@ -33,33 +32,31 @@
   let archivedChanges = $derived(
     related?.kind === 'spec-history' ? related.changes.filter((change) => change.isArchived) : [],
   );
+  // Project Status is a fixed set of rows, so it shows no count badge.
   let relatedCount = $derived(
     related?.kind === 'spec-history'
       ? related.changes.length
       : related?.kind === 'affected-specs'
         ? related.specs.length
-        : related?.kind === 'projects'
-          ? related.projects.length
-          : 0,
+        : undefined,
   );
   let relatedTitle = $derived(
     related?.kind === 'spec-history'
       ? t(m.outline_history)
       : related?.kind === 'affected-specs'
         ? t(m.outline_affected_specs)
-        : t(m.outline_projects),
+        : t(m.project_status_title),
   );
   let relatedIcon = $derived(
-    related?.kind === 'spec-history' ? History : related?.kind === 'affected-specs' ? FileStack : FolderTree,
+    related?.kind === 'spec-history' ? History : related?.kind === 'affected-specs' ? FileStack : Activity,
   );
   let relatedEmptyMessage = $derived(
     related?.kind === 'spec-history'
       ? t(m.outline_history_empty)
       : related?.kind === 'affected-specs'
         ? t(m.outline_affected_specs_empty)
-        : t(m.project_selector_no_projects),
+        : undefined,
   );
-  let switchingProjectId = $state<string | null>(null);
 
   let outlineOpen = $state(true);
   let relatedOpen = $state(true);
@@ -105,22 +102,6 @@
     }
   }
 
-  /** Switch to another registered project immediately; the active one is a no-op. */
-  async function selectProject(project: ProjectListEntry) {
-    if (project.isActive || switchingProjectId || projectStore.loading) {
-      return;
-    }
-    onNavigate?.();
-    switchingProjectId = project.id;
-    try {
-      await projectStore.bindProject(project.id);
-    } catch {
-      toast.error(projectStore.error ?? t(m.error_failed_to_switch_project));
-    } finally {
-      switchingProjectId = null;
-    }
-  }
-
   function historyDate(change: SpecRelatedChange) {
     return change.archivedDate ?? formatDate(change.lastModified);
   }
@@ -138,7 +119,7 @@
         <TypeIndicator kind={change.isArchived ? 'archived-change' : 'active-change'} format="icon-box" size="sm" />
         <span class="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{change.displayName}</span>
       </span>
-      <span class="flex w-full min-w-0 items-center gap-2 pl-8 text-xs">
+      <span class="flex w-full min-w-0 items-center gap-2 text-xs">
         {#if historyDate(change)}
           <span class="inline-flex min-w-0 items-center gap-1">
             <Calendar class="h-3 w-3 shrink-0" />
@@ -152,8 +133,8 @@
 {/snippet}
 
 <aside class={cn('flex h-full min-h-0 flex-col bg-card', className)} aria-label={t(m.outline_title)} data-testid="outline-panel">
-  <!-- Document identity, aligned with the 48px tab bar -->
-  <div class="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
+  <!-- Document identity at the tab bar's height: its 48px row plus the 1px bottom border -->
+  <div class="flex h-[49px] shrink-0 items-center gap-2 border-b border-border bg-card px-3">
     {#if documentKind}
       <TypeIndicator kind={documentKind} format="icon-box" size="sm" />
     {:else}
@@ -237,32 +218,8 @@
                 {/each}
               </ul>
             {/if}
-          {:else if related.kind === 'projects'}
-            <ul data-testid="outline-projects">
-              {#each related.projects as project (project.id)}
-                <li>
-                  <button
-                    type="button"
-                    class={cn(rowClass, project.isActive && 'cursor-default bg-primary/10 hover:bg-primary/10')}
-                    title={project.path}
-                    aria-current={project.isActive ? 'true' : undefined}
-                    disabled={switchingProjectId !== null && switchingProjectId !== project.id}
-                    onclick={() => selectProject(project)}
-                  >
-                    <span class="flex w-full min-w-0 items-center gap-2">
-                      <IconBox icon={project.isActive ? FolderOpen : Folder} variant={project.isActive ? 'info' : 'muted'} size="sm" />
-                      <span class="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{project.label}</span>
-                      {#if project.isActive}
-                        <Badge variant="secondary" class="shrink-0 px-1.5 py-0 text-[10px]">{t(m.outline_project_active)}</Badge>
-                      {:else if switchingProjectId === project.id}
-                        <span class="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent"></span>
-                      {/if}
-                    </span>
-                    <span class="block w-full min-w-0 truncate pl-8 text-xs">{project.path}</span>
-                  </button>
-                </li>
-              {/each}
-            </ul>
+          {:else if related.kind === 'project-status'}
+            <ProjectStatusSection {onNavigate} />
           {:else}
             <ul data-testid="outline-affected-specs">
               {#each related.specs as spec (spec.capability)}
@@ -275,7 +232,7 @@
                         <Badge variant="secondary" class="shrink-0 px-1.5 py-0 text-[10px]">{t(m.outline_new_capability)}</Badge>
                       {/if}
                     </span>
-                    <span class="flex w-full min-w-0 items-center pl-8">
+                    <span class="flex w-full min-w-0 items-center">
                       <OutlineOperationCounts counts={spec.counts} />
                     </span>
                   </button>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { Bookmark, ChevronDown, ChevronRight, LayoutDashboard, Calendar, CircleCheckBig, FileText, FolderPen, History, SquarePen, FlaskConical, Store, ExternalLink, FilePenLine, Copy } from '@lucide/svelte';
+  import { Bookmark, ChevronDown, ChevronRight, LayoutDashboard, Calendar, CircleCheckBig, FileText, Folders, History, SquarePen, FlaskConical, Store, ExternalLink, FilePenLine, Copy } from '@lucide/svelte';
   import { Badge } from '$lib/components/ui/badge';
   import { Button } from '$lib/components/ui/button';
   import { Callout } from '$lib/components/shared/callout';
@@ -35,7 +35,6 @@
   import { searchStore } from '$lib/state/search.svelte.ts';
   import { tabStore } from '$lib/state/tabs.svelte.ts';
   import { outlineStore } from '$lib/state/outline.svelte.ts';
-  import { projectListEntries } from '$lib/state/outlineCore';
   import { DASHBOARD_OUTLINE_IDS, dashboardOutlineEntries, planningSubsectionId, type PlanningSubsection } from '$lib/outlineEntries';
   import { validationStore } from '$lib/state/validation.svelte.ts';
   import { StatusIndicator } from '$lib/components/shared/status-indicator';
@@ -396,10 +395,6 @@
     }
   }
 
-  function getProjectSelectorAriaLabel() {
-    return FIXED_LABELS.dashboard.openProjectSelector;
-  }
-
 
   // Planning context subsections in the same branches the template renders.
   let shownPlanningSubsections = $derived.by(() => {
@@ -423,7 +418,8 @@
         hasPlanningContext: Boolean(planningContext),
         planningSubsections: shownPlanningSubsections,
       }),
-      related: { kind: 'projects', projects: projectListEntries(projectStore.projects, projectStore.activeProjectId) },
+      // Project Status reads the shared stores itself, so it needs no payload.
+      related: { kind: 'project-status' },
     });
   });
 </script>
@@ -446,11 +442,11 @@
           variant="ghost"
           size="icon"
           class="ml-auto size-7 shrink-0 text-muted-foreground hover:text-foreground"
-          aria-label={getProjectSelectorAriaLabel()}
-          title={getProjectSelectorAriaLabel()}
-          onclick={() => layoutStore.openOverlay('project-selector')}
+          aria-label={t(m.projects_panel_open)}
+          title={t(m.projects_panel_open)}
+          onclick={() => layoutStore.setActivityPreset('projects')}
         >
-          <FolderPen class="h-4 w-4" />
+          <Folders class="h-4 w-4" />
         </Button>
       </h1>
       <VersionBadge />

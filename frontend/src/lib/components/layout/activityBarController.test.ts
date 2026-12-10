@@ -161,14 +161,40 @@ test('spec tabs do not move the highlight to Specs', () => {
   assert.equal(activitySectionFromPath('/specs', []), 'home');
 });
 
-test('preset sync leaves the Specs, Search, and Validation panels in place', async () => {
+test('preset sync leaves the Projects, Specs, Search, and Validation panels in place', async () => {
   const layoutSource = await readFile(new URL('../../state/layout.svelte.ts', import.meta.url), 'utf8');
   const dashboardSource = await readFile(new URL('../../views/Dashboard.svelte', import.meta.url), 'utf8');
 
+  // Which presets are sticky is covered by layoutCore.test.ts.
   assert.match(
     layoutSource,
-    /syncActivityPreset\(preset: ActivityPreset\) \{\s*if \(state\.activityPreset === 'specs' \|\| state\.activityPreset === 'search' \|\| state\.activityPreset === 'validate'\) \{\s*return;/
+    /syncActivityPreset\(preset: ActivityPreset\) \{\s*if \(isStickyActivityPreset\(state\.activityPreset\)\) \{\s*return;/
   );
   assert.doesNotMatch(dashboardSource, /focusSection\('specs'\)/);
   assert.match(dashboardSource, /function focusSpecsSection\(\) \{\s*layoutStore\.setActivityPreset\('specs'\);/);
+});
+
+test('ActivityBar puts the Explorer toggle in a 48px top cell and Projects first', async () => {
+  const source = await readFile(new URL('./ActivityBar.svelte', import.meta.url), 'utf8');
+  const top = source.slice(source.indexOf('data-testid="activity-bar-top"'), source.indexOf('data-testid="activity-projects"'));
+
+  // The top cell has the tab bar's height and look, and holds the toggle or the app icon.
+  assert.match(source, /'flex h-\[49px\] shrink-0 items-center justify-center border-b border-border bg-card'/);
+  assert.match(top, /onclick=\{toggleExplorer\}/);
+  assert.match(top, /<PanelLeftClose class="h-5 w-5" \/>/);
+  assert.match(top, /src="\/app-icon\.svg"/);
+  // The right border runs below the band only, so the cell joins the Explorer header.
+  assert.match(source, /<div class="flex min-h-0 flex-1 flex-col items-center border-r border-border bg-secondary\/70 py-2">/);
+
+  // Projects comes first, then a separator, then Dashboard.
+  const projects = source.indexOf("onclick={() => openPreset('projects')}");
+  const dashboard = source.indexOf("onclick={() => openPreset('home')}");
+  assert.ok(projects > 0 && projects < dashboard);
+  assert.match(source.slice(projects, dashboard), /<hr class="border-foreground\/30" \/>/);
+  assert.match(source, /<Tooltip\.Content side="right">\{t\(m\.projects_panel_title\)\}<\/Tooltip\.Content>/);
+
+  // Settings is the only control left at the bottom.
+  const bottom = source.slice(source.indexOf('<div class="mt-auto flex flex-col gap-3">'));
+  assert.match(bottom, /tabStore\.openSettings\(\)/);
+  assert.doesNotMatch(bottom, /toggleExplorer/);
 });

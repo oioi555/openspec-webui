@@ -2,7 +2,7 @@ import { tick } from 'svelte';
 import { tabStore } from './tabs.svelte.ts';
 import { pickCurrentEntry, selectOutline, type OutlineContent, type OutlineEntry } from './outlineCore';
 
-export type { OutlineEntry, OutlineRelated, AffectedSpecEntry, OutlineContent, ProjectListEntry } from './outlineCore';
+export type { OutlineEntry, OutlineRelated, AffectedSpecEntry, OutlineContent } from './outlineCore';
 
 function createOutlineStore() {
   const state = $state({

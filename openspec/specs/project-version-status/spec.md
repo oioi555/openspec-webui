@@ -52,7 +52,7 @@ The system SHALL compare each project's detected generation version against the 
 - **THEN** the system reports every project's status as unknown
 
 ### Requirement: Expose per-project version status through the API
-The system SHALL expose the version status of each registered project through the API. Each project entry SHALL include the path, generation version, current CLI version, and update status. The status SHALL be recomputed on server startup and on an explicit manual refresh request. Any per-project detection failure SHALL NOT fail the API response as a whole and SHALL be represented as `unknown` for the affected project.
+The system SHALL expose the version status of each registered project through the API. Each project entry SHALL include the path, generation version, current CLI version, and update status. The status SHALL be recomputed on server startup and on an explicit manual refresh request. A request made before the startup computation finishes SHALL wait for it. Any per-project detection failure SHALL NOT fail the API response as a whole and SHALL be represented as `unknown` for the affected project.
 
 #### Scenario: Retrieve status for registered projects
 - **WHEN** the client requests the per-project version status
@@ -75,6 +75,10 @@ The system SHALL expose the version status of each registered project through th
 - **AND** no projects are registered
 - **THEN** the response contains an empty project list and the current CLI version
 
+#### Scenario: Request during startup waits for the first computation
+- **WHEN** a client requests the per-project version status before the startup computation finished
+- **THEN** the response arrives after the computation and includes each registered project's status
+
 ### Requirement: Derive 2.x project status from the OpenSpec dry run
 For an OpenSpec CLI of major version 2 or later, the system SHALL derive each registered project's status from a read-only `openspec update --dry-run --json` run in that project: `update-available` with the file count when changes are listed, else `legacy-cleanup` when a `legacy-artifacts` note is present, else `up-to-date`. A failed or unparseable run SHALL yield `unknown` for that project only. Runs SHALL happen at startup and on manual refresh with bounded concurrency.
 
@@ -96,3 +100,14 @@ For a 2.x CLI, the system SHALL report one machine-wide skill status. It SHALL b
 #### Scenario: Machine skills are stale
 - **WHEN** a dry run carries the `global-skills` note
 - **THEN** the machine-wide status is `update-available`
+
+### Requirement: Report which skills each project uses
+The system SHALL include in each project's version status whether the project uses its own OpenSpec skills (`project`) or the machine's shared ones (`shared`), based on the detected tool integrations, and SHALL omit it when neither is detected or the detection fails.
+
+#### Scenario: Own skills take precedence
+- **WHEN** a project holds its own OpenSpec skills and shared skills are also installed
+- **THEN** its skills scope is `project`
+
+#### Scenario: Shared skills only
+- **WHEN** a project holds no OpenSpec skills and shared skills are installed
+- **THEN** its skills scope is `shared`

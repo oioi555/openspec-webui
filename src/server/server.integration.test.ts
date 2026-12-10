@@ -356,6 +356,12 @@ async function readRegistry(configHome: string) {
   };
 }
 
+/**
+ * Registry-global summary pushes reach every client at their own pace, so the
+ * ordered recorder skips them; tests that need them use createSummaryListener.
+ */
+const RECORDER_IGNORED_TYPES = new Set(['projects:summaries']);
+
 function createWsRecorder(ws: WebSocket) {
   const queue: unknown[] = [];
   const waiters: Array<{
@@ -367,6 +373,9 @@ function createWsRecorder(ws: WebSocket) {
 
   ws.addEventListener('message', (event) => {
     const message = JSON.parse(String(event.data));
+    if (RECORDER_IGNORED_TYPES.has((message as { type?: string }).type ?? '')) {
+      return;
+    }
     const waiter = waiters.shift();
     if (waiter) {
       clearTimeout(waiter.timer);
@@ -2502,6 +2511,39 @@ test('GET /api/project-version-status reports detected generation versions, base
   }
 });
 
+test('GET /api/project-version-status waits for the first check after startup', async () => {
+  const configHome = await createTempDir('openspec-webui-pvs-startup-cfg-');
+  process.env.XDG_CONFIG_HOME = configHome;
+  const nonProjectRoot = await createTempDir('openspec-webui-pvs-startup-cwd-');
+  const ready = await createReadyVersionSnapshotService('1.3.1');
+  let loaded = false;
+  const runtime = await startServer({
+    cwd: nonProjectRoot,
+    versionSnapshotService: {
+      ...ready,
+      getSnapshot: () => {
+        const snapshot = ready.getSnapshot();
+        if (!loaded) snapshot.tools.openspec.currentVersion = null;
+        return snapshot;
+      },
+      refresh: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        loaded = true;
+        return ready.getSnapshot();
+      },
+    },
+  });
+
+  try {
+    const result = await apiJson(runtime.baseUrl, '/api/project-version-status');
+    assert.equal(result.response.status, 200);
+    assert.equal(typeof result.body.checkedAt, 'string');
+    assert.equal(result.body.currentCliVersion, '1.3.1');
+  } finally {
+    await runtime.close();
+  }
+});
+
 test('GET /api/project-version-status derives 2.x statuses and machine skills from the update dry run', async () => {
   const configHome = await createTempDir('openspec-webui-pvs-v2-cfg-');
   process.env.XDG_CONFIG_HOME = configHome;
@@ -2762,6 +2804,128 @@ test('GET /api/specs/:name returns the changes whose deltas touch the capability
     assert.deepEqual(related[1].counts, { removed: 1 });
     assert.ok(Object.keys(related[0].counts as object).length > 0);
   } finally {
+    await runtime.close();
+  }
+});
+
+type SummaryPayload = {
+  projectId: string;
+  available: boolean;
+  activeChanges: number;
+  taskProgress: { done: number; total: number; percentage: number };
+  lastActivity: string | null;
+};
+
+/** Collects `projects:summaries` pushes, which the ordered recorder skips. */
+function createSummaryListener(ws: WebSocket) {
+  const received: SummaryPayload[][] = [];
+  const listeners = new Set<() => void>();
+  ws.addEventListener('message', (event) => {
+    const message = JSON.parse(String(event.data)) as { type?: string; summaries?: SummaryPayload[] };
+    if (message.type === 'projects:summaries' && message.summaries) {
+      received.push(message.summaries);
+      for (const listener of listeners) listener();
+    }
+  });
+  return {
+    waitFor(predicate: (summaries: SummaryPayload[]) => boolean, timeoutMs = 8_000): Promise<SummaryPayload[]> {
+      const match = received.find(predicate);
+      if (match) {
+        return Promise.resolve(match);
+      }
+      return new Promise((resolvePromise, reject) => {
+        const timer = setTimeout(() => {
+          listeners.delete(check);
+          reject(new Error(`Timed out waiting for a matching projects:summaries push after ${timeoutMs}ms`));
+        }, timeoutMs);
+        const check = () => {
+          const found = received.find(predicate);
+          if (found) {
+            clearTimeout(timer);
+            listeners.delete(check);
+            resolvePromise(found);
+          }
+        };
+        listeners.add(check);
+      });
+    },
+  };
+}
+
+async function addProject(baseUrl: string, path: string): Promise<string> {
+  const result = await apiJson(baseUrl, '/api/projects', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path }),
+  });
+  assert.ok(result.response.status === 200 || result.response.status === 201);
+  return result.body.project.id as string;
+}
+
+test('project summaries API lists every registered project without a project header', async () => {
+  process.env.XDG_CONFIG_HOME = await createTempDir('openspec-webui-server-config-');
+  const alphaRoot = await createProjectFixture('alpha-project');
+  const betaRoot = await createProjectFixture('beta-project');
+  const runtime = await startServer();
+
+  try {
+    let result = await apiJson(runtime.baseUrl, '/api/project-summaries');
+    assert.equal(result.response.status, 200);
+    assert.deepEqual(result.body.summaries, []);
+
+    const alphaId = await addProject(runtime.baseUrl, alphaRoot);
+    const betaId = await addProject(runtime.baseUrl, betaRoot);
+
+    result = await apiJson(runtime.baseUrl, '/api/project-summaries');
+    const summaries = result.body.summaries as SummaryPayload[];
+    assert.deepEqual(summaries.map((summary) => summary.projectId), [alphaId, betaId]);
+    for (const summary of summaries) {
+      assert.equal(summary.available, true);
+      assert.equal(summary.activeChanges, 1, 'the archived fixture change is not counted');
+      assert.ok(summary.taskProgress.total > 0);
+    }
+
+    const removed = await apiJson(runtime.baseUrl, `/api/projects/${betaId}`, { method: 'DELETE' });
+    assert.equal(removed.response.status, 200);
+    result = await apiJson(runtime.baseUrl, '/api/project-summaries');
+    assert.deepEqual((result.body.summaries as SummaryPayload[]).map((summary) => summary.projectId), [alphaId]);
+  } finally {
+    await runtime.close();
+  }
+});
+
+test('a task checked in one project is pushed to a client bound to another project', async () => {
+  process.env.XDG_CONFIG_HOME = await createTempDir('openspec-webui-server-config-');
+  const alphaRoot = await createProjectFixture('alpha-project');
+  const betaRoot = await createProjectFixture('beta-project');
+  const runtime = await startServer();
+  let client: Awaited<ReturnType<typeof openWsClient>> | undefined;
+
+  try {
+    const alphaId = await addProject(runtime.baseUrl, alphaRoot);
+    const betaId = await addProject(runtime.baseUrl, betaRoot);
+
+    client = await openWsClient(runtime.baseUrl);
+    const summaries = createSummaryListener(client.ws);
+    await client.recorder.nextMessage(); // connection:init
+    sendWsJson(client.ws, { type: 'project:bind', projectId: alphaId });
+    assertProjectBoundMessage(await client.recorder.nextMessage(), alphaId, 'Alpha Project');
+
+    const before = (await apiJson(runtime.baseUrl, '/api/project-summaries')).body.summaries as SummaryPayload[];
+    const betaBefore = before.find((summary) => summary.projectId === betaId);
+    assert.ok(betaBefore);
+
+    const tasksPath = join(betaRoot, 'openspec', 'changes', 'add-login-feature', 'tasks.md');
+    const tasks = await readFile(tasksPath, 'utf8');
+    assert.ok(tasks.includes('- [ ]'), 'fixture has an open task');
+    await writeFile(tasksPath, tasks.replace('- [ ]', '- [x]'), 'utf8');
+
+    const pushed = await summaries.waitFor((list) =>
+      list.find((summary) => summary.projectId === betaId)?.taskProgress.done === betaBefore.taskProgress.done + 1
+    );
+    assert.equal(pushed.find((summary) => summary.projectId === alphaId)?.activeChanges, 1);
+  } finally {
+    client?.ws.close();
     await runtime.close();
   }
 });

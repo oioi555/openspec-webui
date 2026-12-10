@@ -46,6 +46,9 @@ export function normalizeProjectVersionStatusEntry(value: unknown): ProjectVersi
   if (typeof candidate.changedFiles === 'number' && Number.isInteger(candidate.changedFiles) && candidate.changedFiles >= 0) {
     entry.changedFiles = candidate.changedFiles;
   }
+  if (candidate.skillsScope === 'project' || candidate.skillsScope === 'shared') {
+    entry.skillsScope = candidate.skillsScope;
+  }
   return entry;
 }
 

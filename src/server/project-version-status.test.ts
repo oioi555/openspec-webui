@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createProjectVersionStatusService, parseUpdateDryRunOutput, type UpdateDryRunResult } from './project-version-status.js';
+import { createProjectVersionStatusService, detectSkillsScope, parseUpdateDryRunOutput, type UpdateDryRunResult } from './project-version-status.js';
 import type { ProjectEntry } from './project-registry.js';
 import { detectProjectGenerationVersion } from './skill-scanner.js';
 import type { VersionSnapshot, VersionSnapshotService } from './version-status.js';
@@ -104,6 +104,7 @@ function createService(options: {
   versionSnapshotService: FakeVersionSnapshotService;
   detectGenerationVersion?: (projectRoot: string) => Promise<string | null>;
   runUpdateDryRun?: (projectRoot: string) => Promise<UpdateDryRunResult | null>;
+  detectSkillsScope?: (projectRoot: string) => Promise<'project' | 'shared' | null>;
   now?: () => Date;
 }) {
   return createProjectVersionStatusService({
@@ -116,11 +117,41 @@ function createService(options: {
         (async () => {
           throw new Error('dry run must not be used for this CLI version');
         }),
+      detectSkillsScope: options.detectSkillsScope ?? (async () => null),
       versionSnapshotService: options.versionSnapshotService,
       now: options.now ?? (() => new Date(FIXED_NOW)),
     },
   });
 }
+
+test('detectSkillsScope prefers the project\'s own skills over the shared ones', async () => {
+  const home = await makeProjectRoot();
+  const own = await makeProjectRoot();
+  const sharing = await makeProjectRoot();
+  const deps = { homeDir: home, env: {} };
+  assert.equal(await detectSkillsScope(sharing, deps), null);
+
+  await write(home, '.agents/skills/openspec-propose/SKILL.md', skillMarkdown('2.3.0'));
+  await write(own, '.agents/skills/openspec-propose/SKILL.md', skillMarkdown('2.3.0'));
+  assert.equal(await detectSkillsScope(sharing, deps), 'shared');
+  assert.equal(await detectSkillsScope(own, deps), 'project');
+});
+
+test('entries carry the skills scope, and a failed detection leaves it out', async () => {
+  const roots = [await makeProjectRoot(), await makeProjectRoot()];
+  for (const current of ['1.8.0', '2.3.0']) {
+    const service = createService({
+      projects: roots.map(makeProjectEntry),
+      versionSnapshotService: makeVersionSnapshotService({ current }),
+      runUpdateDryRun: async () => ({ changedFiles: 0, notes: [] }),
+      detectSkillsScope: async (root) => {
+        if (root === roots[1]) throw new Error('boom');
+        return 'shared';
+      },
+    });
+    assert.deepEqual((await service.refresh()).projects.map((entry) => entry.skillsScope), ['shared', undefined]);
+  }
+});
 
 test('reports up-to-date when generation equals the current CLI version', async () => {
   const root = await makeProjectRoot();

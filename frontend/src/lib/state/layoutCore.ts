@@ -1,4 +1,15 @@
-export type ExplorerSection = 'active-changes' | 'archive' | 'specs' | 'search' | 'validate';
+export type ExplorerSection = 'active-changes' | 'archive' | 'projects' | 'specs' | 'search' | 'validate';
+export type ActivityPreset = 'projects' | 'home' | 'archive' | 'specs' | 'search' | 'validate';
+
+/**
+ * Explorer panels that stay open when the active tab changes, so opening a
+ * document or switching projects (which resets the tabs) keeps the panel.
+ */
+export const STICKY_ACTIVITY_PRESETS: readonly ActivityPreset[] = ['projects', 'specs', 'search', 'validate'];
+
+export function isStickyActivityPreset(preset: ActivityPreset): boolean {
+  return STICKY_ACTIVITY_PRESETS.includes(preset);
+}
 
 export const LAYOUT_STORAGE_KEY = 'openspec-layout';
 export const DEFAULT_EXPLORER_WIDTH = 280;
@@ -47,6 +58,7 @@ export function createDefaultSectionState(): Record<ExplorerSection, boolean> {
   return {
     'active-changes': false,
     archive: false,
+    projects: true,
     specs: true,
     search: true,
     validate: true,

@@ -14,8 +14,9 @@ import { registerApiRoutes } from './routes/api.js';
 import type { ToolIntegrationDetectionDependencies } from './tool-integration-detection.js';
 import { createProjectRegistry, ProjectRegistryError } from './project-registry.js';
 import { createVersionSnapshotService, type VersionSnapshotService } from './version-status.js';
-import { createProjectVersionStatusService } from './project-version-status.js';
+import { createProjectVersionStatusService, detectSkillsScope } from './project-version-status.js';
 import { createStoreDiscoveryService, type StoreDiscoveryService } from './store-discovery.js';
+import { createProjectSummaryService } from './project-summaries.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -134,7 +135,15 @@ export async function createServer(options: ServerOptions): Promise<Server> {
     deps: {
       listProjects: () => projectRegistry.listProjects(),
       versionSnapshotService,
+      detectSkillsScope: (projectRoot) => detectSkillsScope(projectRoot, options.toolDetection),
     },
+  });
+
+  // Live progress of every registered project, without project sessions. Each
+  // project's active changes are watched; changes are pushed to every client.
+  const projectSummaryService = createProjectSummaryService({
+    listProjects: () => projectRegistry.listProjects(),
+    onUpdate: (summaries) => wsManager.broadcast({ type: 'projects:summaries', summaries }),
   });
 
   // Create Fastify instance
@@ -198,6 +207,8 @@ export async function createServer(options: ServerOptions): Promise<Server> {
     versionSnapshotService,
     projectVersionStatusService,
     storeDiscoveryService,
+    projectSummaryService,
+    onProjectsChanged: () => projectSummaryService.syncProjects(),
     ...(options.toolDetection ? { toolDetection: options.toolDetection } : {}),
     onProjectRemoved: async (removedProjectId, nextProjectId) => {
       for (const client of wsManager.getClientsBoundTo(removedProjectId)) {
@@ -264,6 +275,7 @@ export async function createServer(options: ServerOptions): Promise<Server> {
   return {
     url,
     close: async () => {
+      await projectSummaryService.close();
       await projectRegistry.close();
       await fastify.close();
     },

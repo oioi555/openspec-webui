@@ -25,6 +25,8 @@ const dashboardCopy = {
   failedPrimaryValue: (failedCount: number) => `${failedCount} failed`,
   failedDescription: (failedCount: number, lastRun: string | null) =>
     lastRun ? `${failedCount} items failed • ${lastRun}` : `${failedCount} items failed`,
+  warningPrimaryValue: (warningCount: number) => `${warningCount} warnings`,
+  warningDescription: (lastRun: string | null) => lastRun ?? 'Warnings found.',
   unknownPrimaryValue: 'Unknown',
   unknownDescription: (error: string | null) => error ? `Validation unavailable: ${error}` : 'Validation unavailable.',
 } as const;
@@ -266,6 +268,29 @@ test('validation dashboard summary derives not-run, running, passed, failed, and
     failedCount: 0,
     iconVariant: 'warning',
   });
+});
+
+test('validation dashboard summary shows warnings on a passed run and ignores info-only items', () => {
+  const base = createValidationResult('passed', '2026-05-08T00:00:00.000Z');
+  const summarize = (warning: number, info: number) =>
+    deriveValidationDashboardSummary(
+      {
+        loading: false,
+        result: { ...base, summary: { ...base.summary, statusCounts: { passed: 1, info, warning, failed: 0 } } },
+        error: null,
+        latestRunAt: base.runAt,
+      },
+      { copy: dashboardCopy, formatLastRun: () => 'just now' },
+    );
+
+  assert.deepEqual(summarize(2, 1), {
+    state: 'warning',
+    primaryValue: '2 warnings',
+    description: 'just now',
+    failedCount: 0,
+    iconVariant: 'warning',
+  });
+  assert.equal(summarize(0, 3).state, 'passed');
 });
 
 test('validation controller handles loading, success, failure, project change, and stale responses', async () => {

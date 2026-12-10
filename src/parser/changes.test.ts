@@ -125,6 +125,20 @@ test('parseChanges sorts archived changes by newest lastModified first', async (
   ]);
 });
 
+test('parseChanges skips the archive when includeArchived is false', async () => {
+  const { root } = await createChangeFixture('active-change');
+  const archivedPath = join(root, 'changes', 'archive', '2026-04-10-archived-change');
+  await mkdir(archivedPath, { recursive: true });
+  await writeFile(join(archivedPath, 'tasks.md'), '- [x] done\n');
+
+  const withArchive = await parseChanges(root);
+  const activeOnly = await parseChanges(root, { includeArchived: false });
+
+  assert.deepEqual(withArchive.data?.archived.map((change) => change.name), ['2026-04-10-archived-change']);
+  assert.deepEqual(activeOnly.data?.active.map((change) => change.name), ['active-change']);
+  assert.deepEqual(activeOnly.data?.archived, []);
+});
+
 // ---------------------------------------------------------------------------
 // Other Files – parser behaviour for non-standard change-directory files
 // ---------------------------------------------------------------------------

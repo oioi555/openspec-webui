@@ -6,7 +6,7 @@ Define the version status badge displayed in the dashboard header, providing at-
 ## Requirements
 
 ### Requirement: Dashboard header shows version status badge
-The system SHALL display a version status badge in the dashboard header, positioned to the right of the FolderPen button. The badge SHALL read from the existing `versionStatusStore` snapshot data.
+The system SHALL display a version status badge in the dashboard header, positioned to the right of the header's Projects button, which opens the Projects panel. The badge SHALL read from the existing `versionStatusStore` snapshot data.
 
 #### Scenario: All tools up-to-date
 - **WHEN** the version snapshot has loaded and no tool updates are available

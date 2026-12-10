@@ -10,6 +10,7 @@
   import { uiPreferencesStore } from '$lib/state/uiPreferences.svelte.ts';
   import { versionStatusStore } from '$lib/state/versionStatus.svelte.ts';
   import { projectVersionStatusStore } from '$lib/state/projectVersionStatus.svelte.ts';
+  import { projectSummariesStore } from '$lib/state/projectSummaries.svelte.ts';
   import AppLayout from '$lib/components/layout/AppLayout.svelte';
   import { Toaster } from '$lib/components/ui/sonner';
 
@@ -27,6 +28,7 @@
       void commandPreferencesStore.initialize();
       versionStatusStore.initialize();
       projectVersionStatusStore.initialize();
+      projectSummariesStore.initialize();
 
       void (async () => {
         await initializeData();
@@ -44,6 +46,7 @@
         themeStore.destroy();
         versionStatusStore.destroy();
         projectVersionStatusStore.destroy();
+        projectSummariesStore.destroy();
       };
     });
   });

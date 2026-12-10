@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   createDefaultLayout,
   getOutlineMaxWidth,
+  isStickyActivityPreset,
   MAX_OUTLINE_WIDTH,
   MIN_OUTLINE_WIDTH,
   parsePersistedLayout,
@@ -39,4 +40,23 @@ test('getOutlineMaxWidth keeps the Main Viewer at 300px and the panel at least 1
   assert.equal(getOutlineMaxWidth(900, 280), 272);
   assert.equal(getOutlineMaxWidth(700, 280), MIN_OUTLINE_WIDTH);
   assert.equal(getOutlineMaxWidth(3000, 0), MAX_OUTLINE_WIDTH);
+});
+
+test('the Projects, Specs, Search, and Validate panels stay open across tab changes', () => {
+  assert.equal(isStickyActivityPreset('projects'), true);
+  assert.equal(isStickyActivityPreset('specs'), true);
+  assert.equal(isStickyActivityPreset('search'), true);
+  assert.equal(isStickyActivityPreset('validate'), true);
+  assert.equal(isStickyActivityPreset('home'), false);
+  assert.equal(isStickyActivityPreset('archive'), false);
+});
+
+test('parsePersistedLayout gives stored layouts without a projects key the default', () => {
+  const layout = parsePersistedLayout(JSON.stringify({
+    sectionCollapsed: { 'active-changes': true, archive: false, specs: false, search: true, validate: true },
+  }));
+
+  assert.equal(layout.sectionCollapsed.projects, createDefaultLayout().sectionCollapsed.projects);
+  assert.equal(layout.sectionCollapsed['active-changes'], true);
+  assert.equal(layout.sectionCollapsed.specs, false);
 });

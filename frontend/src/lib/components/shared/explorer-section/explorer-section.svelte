@@ -11,7 +11,8 @@
 
   interface Props {
     title: string;
-    count: number;
+    /** Item count badge; omitted for sections with a fixed set of rows. */
+    count?: number;
     section?: ExplorerSection;
     open?: boolean;
     focused?: boolean;
@@ -129,11 +130,13 @@
 
         <span class="truncate text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{title}</span>
 
-        <span class="ml-auto">
-          <Badge variant="secondary" class="min-w-5 justify-center px-2 py-0.5 text-[11px] font-medium">
-            {count}
-          </Badge>
-        </span>
+        {#if count !== undefined}
+          <span class="ml-auto">
+            <Badge variant="secondary" class="min-w-5 justify-center px-2 py-0.5 text-[11px] font-medium">
+              {count}
+            </Badge>
+          </span>
+        {/if}
       </Collapsible.Trigger>
 
       {#if headerRight}

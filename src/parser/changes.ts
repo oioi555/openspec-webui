@@ -223,10 +223,19 @@ function groupChangeFiles(files: ChangeFile[]): FileGroup[] {
   return groups;
 }
 
+export interface ParseChangesOptions {
+  /** Parse `changes/archive/` too (default). Progress summaries skip it. */
+  includeArchived?: boolean;
+}
+
 /**
  * Parse all changes from the changes/ directory
  */
-export async function parseChanges(openspecPath: string): Promise<ParseResult<{ active: Change[]; archived: Change[] }>> {
+export async function parseChanges(
+  openspecPath: string,
+  options: ParseChangesOptions = {}
+): Promise<ParseResult<{ active: Change[]; archived: Change[] }>> {
+  const { includeArchived = true } = options;
   const errors: string[] = [];
   const warnings: string[] = [];
   const active: Change[] = [];
@@ -240,6 +249,9 @@ export async function parseChanges(openspecPath: string): Promise<ParseResult<{ 
     for (const entry of entries) {
       if (entry.isDirectory()) {
         if (entry.name === 'archive') {
+          if (!includeArchived) {
+            continue;
+          }
           // Parse archived changes
           const archiveResult = await parseArchivedChanges(join(changesPath, 'archive'));
           archived.push(...archiveResult.data);

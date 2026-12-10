@@ -6,7 +6,7 @@ Defines the official Store relationship model — Store roots, `store:` pointers
 ## Requirements
 
 ### Requirement: Dashboard routes pointer projects to their planning Store
-When the active project declares a `store:` pointer, the Dashboard SHALL show a single compact navigation line naming the pointer's planning Store and its state, with a direct action that opens that Store in one operation by activating its row in the unified Project Selector list. It SHALL NOT include explanatory description text, and the Dashboard SHALL NOT suggest initializing local specs. An unresolvable Store SHALL be shown as a non-blocking unavailable relationship.
+When the active project declares a `store:` pointer, the Dashboard SHALL show a single compact navigation line naming the pointer's planning Store and its state, with a direct action that opens that Store in one operation by activating its row in the unified Projects panel list. It SHALL NOT include explanatory description text, and the Dashboard SHALL NOT suggest initializing local specs. An unresolvable Store SHALL be shown as a non-blocking unavailable relationship.
 
 #### Scenario: Pointer card identifies the planning destination
 - **WHEN** the active project declares a `store:` pointer with a declared root source
@@ -16,7 +16,7 @@ When the active project declares a `store:` pointer, the Dashboard SHALL show a 
 
 #### Scenario: Direct action activates the planning Store row
 - **WHEN** the operator activates the planning-Store action on a pointer project's compact line
-- **THEN** the matching Store row/root activates in the unified Project Selector list in one operation
+- **THEN** the matching Store row/root activates in the unified Projects panel list in one operation
 - **AND** no new planning content is created locally
 - **AND** the action is labeled `Open planning Store` or a localized equivalent
 
@@ -31,7 +31,7 @@ When the active project declares a `store:` pointer, the Dashboard SHALL show a 
 - **AND** does not prompt local spec initialization or fabricate a local planning root
 
 ### Requirement: Dashboard preserves the local root for references projects
-When the active project declares `references:`, the Dashboard SHALL keep the project's own planning root and SHALL show the references as read-only context in a single compact navigation line that shows the entry count by default and expands on activation into the referenced Stores. Registered ones SHALL be navigable through their Project Selector rows; unresolvable ones SHALL be shown as non-blocking unavailable relationships. Entries SHALL be handled by `id` only.
+When the active project declares `references:`, the Dashboard SHALL keep the project's own planning root and SHALL show the references as read-only context in a single compact navigation line that shows the entry count by default and expands on activation into the referenced Stores. Registered ones SHALL be navigable through their Projects panel rows; unresolvable ones SHALL be shown as non-blocking unavailable relationships. Entries SHALL be handled by `id` only.
 
 #### Scenario: References card preserves the local planning root
 - **WHEN** the active project declares `references:`
@@ -46,7 +46,7 @@ When the active project declares `references:`, the Dashboard SHALL keep the pro
 
 #### Scenario: Registered referenced Store is navigable
 - **WHEN** a referenced Store is registered with the CLI
-- **THEN** the Dashboard can activate the referenced Store's row in the unified Project Selector list
+- **THEN** the Dashboard can activate the referenced Store's row in the unified Projects panel list
 - **AND** the current project's planning root is preserved
 
 #### Scenario: Unresolved reference is non-blocking with docs

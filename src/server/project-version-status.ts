@@ -1,10 +1,17 @@
 import { execOpenSpec } from './openspec-cli.js';
 import { createProjectRegistry, type ProjectEntry } from './project-registry.js';
 import { detectProjectGenerationVersion } from './skill-scanner.js';
+import {
+  detectToolIntegrations,
+  type IntegrationScope,
+  type ToolIntegrationDetectionDependencies,
+} from './tool-integration-detection.js';
 import { compareVersions, normalizeVersion } from './version-compare.js';
 import { createVersionSnapshotService, type VersionSnapshotService } from './version-status.js';
 
 export type ProjectVersionUpdateStatus = 'up-to-date' | 'update-available' | 'legacy-cleanup' | 'unknown';
+/** `shared` skills live in the home folder and serve every project without its own. */
+export type SkillsScope = 'project' | 'shared';
 export type MachineSkillsStatus = 'up-to-date' | 'update-available' | 'unknown';
 
 export interface ProjectVersionStatusEntry {
@@ -14,6 +21,8 @@ export interface ProjectVersionStatusEntry {
   status: ProjectVersionUpdateStatus;
   /** 2.x only: number of project files the dry run would change. */
   changedFiles?: number;
+  /** Which OpenSpec skills the project uses; absent when none were detected. */
+  skillsScope?: SkillsScope;
 }
 
 export interface ProjectVersionStatusSnapshot {
@@ -38,6 +47,7 @@ export interface ProjectVersionStatusDependencies {
   listProjects: () => readonly ProjectEntry[];
   detectGenerationVersion: (projectRoot: string) => Promise<string | null>;
   runUpdateDryRun: (projectRoot: string) => Promise<UpdateDryRunResult | null>;
+  detectSkillsScope: (projectRoot: string) => Promise<SkillsScope | null>;
   versionSnapshotService: Pick<VersionSnapshotService, 'getSnapshot' | 'refresh'>;
   now: () => Date;
 }
@@ -98,6 +108,21 @@ function runUpdateDryRunWithCli(projectRoot: string): Promise<UpdateDryRunResult
       }
     );
   });
+}
+
+/**
+ * Which skills a project uses. A project holding its own OpenSpec files uses
+ * those; the CLI updates either them or the shared ones, never both.
+ */
+export async function detectSkillsScope(
+  projectRoot: string,
+  dependencies?: ToolIntegrationDetectionDependencies
+): Promise<SkillsScope | null> {
+  const scopes = new Set<IntegrationScope>(
+    (await detectToolIntegrations(projectRoot, dependencies)).map((integration) => integration.scope)
+  );
+  if (scopes.has('project')) return 'project';
+  return scopes.has('global') ? 'shared' : null;
 }
 
 async function mapWithConcurrency<T, R>(
@@ -190,6 +215,7 @@ export function createProjectVersionStatusService(
       }),
     detectGenerationVersion: options.deps?.detectGenerationVersion ?? detectProjectGenerationVersion,
     runUpdateDryRun: options.deps?.runUpdateDryRun ?? runUpdateDryRunWithCli,
+    detectSkillsScope: options.deps?.detectSkillsScope ?? ((projectRoot) => detectSkillsScope(projectRoot)),
     versionSnapshotService:
       options.deps?.versionSnapshotService ??
       (() => {
@@ -228,6 +254,10 @@ export function createProjectVersionStatusService(
       currentCliVersion = null;
     }
 
+    const skillsScopes = await Promise.all(
+      projects.map((project) => deps.detectSkillsScope(project.path).catch(() => null))
+    );
+
     const major = cliMajor(currentCliVersion);
     if (major !== null && major >= 2) {
       const results = await mapWithConcurrency(projects, UPDATE_DRY_RUN_CONCURRENCY, async (project) => {
@@ -249,6 +279,8 @@ export function createProjectVersionStatusService(
             status: resolveDryRunStatus(result),
           };
           if (result) entry.changedFiles = result.changedFiles;
+          const skillsScope = skillsScopes[index];
+          if (skillsScope) entry.skillsScope = skillsScope;
           return entry;
         }),
         machineSkills: { status: resolveMachineSkillsStatus(results) },
@@ -257,7 +289,7 @@ export function createProjectVersionStatusService(
     }
 
     const entries = await Promise.all(
-      projects.map(async (project): Promise<ProjectVersionStatusEntry> => {
+      projects.map(async (project, index): Promise<ProjectVersionStatusEntry> => {
         let generationVersion: string | null = null;
         try {
           generationVersion = normalizeVersion(await deps.detectGenerationVersion(project.path));
@@ -270,6 +302,7 @@ export function createProjectVersionStatusService(
           generationVersion,
           currentVersion: currentCliVersion,
           status: resolveProjectStatus(generationVersion, currentCliVersion),
+          ...(skillsScopes[index] ? { skillsScope: skillsScopes[index] } : {}),
         };
       })
     );
