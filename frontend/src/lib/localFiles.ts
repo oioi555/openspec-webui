@@ -4,7 +4,7 @@
  * `localFileActions.ts` for the version bound to the app's stores.
  */
 
-import { buildEditorUrl, type OpenFilesWith } from './markdownLinks';
+import { buildEditorFolderUrl, buildEditorUrl, type OpenFilesWith } from './markdownLinks';
 
 export interface LocalFilePreferences {
   openFilesWith: OpenFilesWith;
@@ -41,4 +41,16 @@ export function openLocalFileWith(
   }
   deps.copyPath(path);
   return 'copy';
+}
+
+/** Open the folder `path` as a project in the editor. Returns false when no editor URL is available. */
+export function openLocalFolderWith(
+  path: string,
+  preferences: LocalFilePreferences,
+  navigate: (url: string) => void,
+): boolean {
+  const url = buildEditorFolderUrl(preferences.openFilesWith, path, preferences.customEditorTemplate);
+  if (!url) return false;
+  navigate(url);
+  return true;
 }

@@ -32,7 +32,7 @@ test('App layout shows the panel as a resizable right pane, or a right overlay t
 
 test('Outline Panel uses Explorer sections with empty states, closes before navigating, and groups History', async () => {
   const source = await read('./OutlinePanel.svelte');
-  assert.match(source, /<ExplorerSection\s+title=\{t\(m\.outline_title\)\}\s+count=\{outline\.entries\.length\}/);
+  assert.match(source, /<ExplorerSection\s+class="shrink-0"\s+title=\{t\(m\.outline_title\)\}\s+count=\{outline\.entries\.length\}/);
   assert.match(source, /emptyMessage=\{t\(m\.outline_empty\)\}/);
   assert.match(source, /function selectEntry\(entry: OutlineEntry\) \{\s*onNavigate\?\.\(\);\s*void outlineStore\.select\(entry\);/);
   assert.match(source, /aria-current=\{isCurrent \? 'location' : undefined\}/);
@@ -87,7 +87,7 @@ test('Dashboard publishes Project Status, whose rows open the place to act', asy
 
   const panel = await read('./OutlinePanel.svelte');
   assert.match(panel, /\{:else if related\.kind === 'project-status'\}\s*<ProjectStatusSection \{onNavigate\} \/>/);
-  assert.doesNotMatch(panel, /outline-projects|selectProject|projectStore/);
+  assert.doesNotMatch(panel, /outline-projects|selectProject/);
 
   const status = await read('./ProjectStatusSection.svelte');
   // Validation already has its own Dashboard card.
@@ -105,6 +105,29 @@ test('Dashboard publishes Project Status, whose rows open the place to act', asy
   assert.match(status, /t\(m\.project_status_unknown\)/);
 });
 
+test('Dashboard shows Git between the outline and Project Setup, polling only while open', async () => {
+  const panel = await read('./OutlinePanel.svelte');
+  assert.match(panel, /let showGit = \$derived\(related\?\.kind === 'project-status'\);/);
+  assert.match(panel, /\{#if git && git\.kind !== 'none'\}/);
+  assert.match(panel, /\{#if gitOpen\}\s*<GitSection \{git\} \{onNavigate\} \/>/);
+  const order = ['outline-entries', 'data-testid="outline-git"', 'outline-related'].map((id) => panel.indexOf(id));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.match(panel, /\{repository\.branch \?\? repository\.head\}/);
+
+  const section = await read('./GitSection.svelte');
+  assert.match(section, /onMount\(\(\) => gitStatusStore\.watch\(\)\)/);
+  assert.match(section, /t\(m\.git_unavailable\)/);
+  assert.match(section, /t\(m\.git_clean\)/);
+  assert.match(section, /\{#if commit\.unpushed\}/);
+  // Files open like any local file, except deleted ones.
+  assert.match(section, /\{#if file\.kind === 'deleted'\}\s*<div/);
+  assert.match(section, /openLocalFile\(gitFilePath\(root, path\)\)/);
+  // A long file list shrinks to the panel's height instead of scrolling the panel.
+  assert.match(section, /<ul class="min-h-0 overflow-y-auto py-1" data-testid="git-files">/);
+  assert.match(panel, /flex min-h-0 flex-1 flex-col divide-y divide-border\/70 overflow-y-auto/);
+  assert.match(panel, /class=\{gitShrinks \? 'flex min-h-\[22\.5rem\] flex-col' : 'shrink-0'\}/);
+});
+
 test('the band pieces match the tab bar height: its 48px row plus the 1px border', async () => {
   const tabBar = await read('./TabBar.svelte');
   assert.match(tabBar, /<div class="flex border-b border-border bg-card">/);
@@ -113,4 +136,11 @@ test('the band pieces match the tab bar height: its 48px row plus the 1px border
   assert.match(await read('./OutlinePanel.svelte'), /<div class="flex h-\[49px\] shrink-0 items-center gap-2 border-b border-border bg-card px-3">/);
   assert.match(await read('./ActivityBar.svelte'), /'flex h-\[49px\] shrink-0 items-center justify-center border-b border-border bg-card'/);
   assert.match(await read('./ExplorerPane.svelte'), /class="group flex h-\[49px\] w-full shrink-0 items-center gap-2 border-b border-border bg-card/);
+});
+
+test('Git header opens the project folder in the editor only when an editor is set', async () => {
+  const outlinePanel = await read('./OutlinePanel.svelte');
+  assert.match(outlinePanel, /activeProjectPath && localFileAction\(uiPreferencesStore\) === 'editor'/);
+  assert.match(outlinePanel, /data-testid="outline-git-open-project"/);
+  assert.match(outlinePanel, /onclick=\{\(\) => openLocalFolder\(root\)\}/);
 });

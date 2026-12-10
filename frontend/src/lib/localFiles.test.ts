@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { localFileAction, openLocalFileWith } from './localFiles';
+import { localFileAction, openLocalFileWith, openLocalFolderWith } from './localFiles';
 
 function recorder() {
   const calls: Array<[string, string]> = [];
@@ -41,4 +41,13 @@ test('localFileAction follows the preference', () => {
   assert.equal(localFileAction({ openFilesWith: 'copy', customEditorTemplate: '' }), 'copy');
   assert.equal(localFileAction({ openFilesWith: 'zed', customEditorTemplate: '' }), 'editor');
   assert.equal(localFileAction({ openFilesWith: 'custom', customEditorTemplate: '' }), 'copy');
+});
+
+test('openLocalFolderWith opens a folder without a line, or does nothing without an editor', () => {
+  const urls: string[] = [];
+  const navigate = (url: string) => urls.push(url);
+  assert.equal(openLocalFolderWith('/repo/my app', { openFilesWith: 'vscode', customEditorTemplate: '' }, navigate), true);
+  assert.equal(openLocalFolderWith('/repo', { openFilesWith: 'custom', customEditorTemplate: 'ed://open?f={path}&l={line}' }, navigate), true);
+  assert.equal(openLocalFolderWith('/repo', { openFilesWith: 'copy', customEditorTemplate: '' }, navigate), false);
+  assert.deepEqual(urls, ['vscode://file/repo/my%20app', 'ed://open?f=%2Frepo&l=1']);
 });

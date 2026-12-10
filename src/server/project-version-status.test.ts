@@ -128,7 +128,7 @@ test('detectSkillsScope prefers the project\'s own skills over the shared ones',
   const home = await makeProjectRoot();
   const own = await makeProjectRoot();
   const sharing = await makeProjectRoot();
-  const deps = { homeDir: home, env: {} };
+  const deps = { homeDir: home, env: {}, claudeConfigDir: undefined };
   assert.equal(await detectSkillsScope(sharing, deps), null);
 
   await write(home, '.agents/skills/openspec-propose/SKILL.md', skillMarkdown('2.3.0'));

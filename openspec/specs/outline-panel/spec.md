@@ -94,7 +94,7 @@ In the narrow layout the Outline Panel SHALL NOT occupy layout width. The same t
 - **AND** the overlay closes
 
 ### Requirement: Outline Panel shows a related section for the active tab
-Below the outline, the panel SHALL show a related section supplied by the active tab when the tab has one: the History list for a Spec tab and the Affected Specs list for a Change tab, as defined by `spec-change-relations`, and Project Setup for the Dashboard tab. The Settings tab SHALL show no related section.
+Below the outline, the panel SHALL show the related sections supplied by the active tab when the tab has any: the History list for a Spec tab and the Affected Specs list for a Change tab, as defined by `spec-change-relations`, and Git, as defined by `git-status`, followed by Project Setup for the Dashboard tab. The Settings tab SHALL show no related section.
 
 #### Scenario: Spec tab shows History
 - **WHEN** the operator activates a Spec tab
@@ -112,6 +112,12 @@ Below the outline, the panel SHALL show a related section supplied by the active
 #### Scenario: Settings shows outline only
 - **WHEN** the operator activates the Settings tab
 - **THEN** the Outline Panel shows no related section
+
+#### Scenario: Dashboard shows Git above Project Setup
+- **GIVEN** the active project is in a Git repository
+- **WHEN** the operator activates the Dashboard tab
+- **THEN** the Outline Panel shows the outline, Git, and Project Setup in that order
+- **AND** each can be collapsed on its own
 
 ### Requirement: Dashboard Project Setup summarizes the active project
 The Dashboard's Project Setup section SHALL show, for the active project, whether its OpenSpec skills are shared or its own and match the CLI, the detected tool integrations, and the Store relationship when the project has one. Choosing a row SHALL open the place to act on it: the Settings Versions section for skills, and the Settings Tools section for tools.

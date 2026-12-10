@@ -20,6 +20,7 @@ import {
   createStructuredApiError,
   type ProjectRegistry,
 } from '../project-registry.js';
+import { createGitStatusReader } from '../git-status.js';
 import type { VersionSnapshotService } from '../version-status.js';
 import type { ProjectVersionStatusService } from '../project-version-status.js';
 import type { StoreDiscoveryService } from '../store-discovery.js';
@@ -178,6 +179,8 @@ export async function registerApiRoutes(
     onProjectsChanged,
     toolDetection,
   } = options;
+
+  const gitStatusReader = createGitStatusReader();
 
   async function notifyProjectsChanged() {
     try {
@@ -500,6 +503,16 @@ export async function registerApiRoutes(
 
     const results = searchOpenSpec(context.data, q);
     return { results };
+  });
+
+  // Read-only Git state of the project's repository
+  fastify.get('/api/git-status', async (request, reply) => {
+    const context = await resolveProjectContext(request, reply);
+    if (!context) {
+      return reply;
+    }
+
+    return gitStatusReader.read(context.projectRoot);
   });
 
   // Report whether Markdown link targets exist (existence only, project-scoped)

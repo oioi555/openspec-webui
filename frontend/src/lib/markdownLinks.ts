@@ -420,6 +420,18 @@ export function buildEditorUrl(
   return `${EDITOR_PRESET_SCHEMES[openWith]}://file${encodePathSegments(path)}:${lineValue}`;
 }
 
+/**
+ * Editor URL that opens a folder as a project. Preset URLs carry no line, which
+ * VS Code-based editors would otherwise treat as part of a file path; a custom
+ * template gets line 1.
+ */
+export function buildEditorFolderUrl(openWith: OpenFilesWith, path: string, customTemplate = ''): string | null {
+  if (openWith === 'copy' || openWith === 'custom') {
+    return buildEditorUrl(openWith, path, 1, customTemplate);
+  }
+  return `${EDITOR_PRESET_SCHEMES[openWith]}://file${encodePathSegments(path)}`;
+}
+
 // ---------------------------------------------------------------------------
 // Heading slugs
 // ---------------------------------------------------------------------------

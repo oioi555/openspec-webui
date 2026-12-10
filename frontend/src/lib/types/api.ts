@@ -2,6 +2,10 @@ import type { InvocationFormId } from './commandTypes';
 
 export type {
   DeltaOperationCounts,
+  GitChangeKind,
+  GitCommit,
+  GitFileChange,
+  GitStatusResponse,
   ProjectProgress,
   ProjectProgressSummary,
   ProjectSummariesResponse,

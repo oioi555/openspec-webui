@@ -22,7 +22,7 @@ export interface AffectedSpecEntry {
 export type OutlineRelated =
   | { kind: 'spec-history'; capability: string; changes: SpecRelatedChange[] }
   | { kind: 'affected-specs'; changeName: string; specs: AffectedSpecEntry[] }
-  /** The Dashboard's Project Status; the panel reads the shared stores itself. */
+  /** The Dashboard's Git and Project Setup; the panel reads the shared stores itself. */
   | { kind: 'project-status' };
 
 export interface OutlineContent {

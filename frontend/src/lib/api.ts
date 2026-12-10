@@ -8,6 +8,7 @@ import {
   type CommandInventory,
   type CommandInventoryItem,
   type DetectedIntegration,
+  type GitStatusResponse,
   type SkillInventory,
   type SkillInventoryItem,
   type ToolInvocationOption,
@@ -482,6 +483,11 @@ export async function refreshVersionStatus(): Promise<VersionStatusResponse> {
 /** Live progress of every registered project (registry-global, no project header). */
 export async function getProjectSummaries(): Promise<ProjectSummariesResponse> {
   return fetchApi<ProjectSummariesResponse>('/project-summaries');
+}
+
+/** Git state of one project; explicit, so a switch cannot redirect the request. */
+export async function getGitStatus(projectId: string): Promise<GitStatusResponse> {
+  return fetchApi<GitStatusResponse>('/git-status', { headers: { 'X-Project-Id': projectId } });
 }
 
 export async function getProjectVersionStatus(): Promise<ProjectVersionStatusResponse> {

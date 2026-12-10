@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createServer as createTcpServer } from 'node:net';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -2861,6 +2862,29 @@ async function addProject(baseUrl: string, path: string): Promise<string> {
   assert.ok(result.response.status === 200 || result.response.status === 201);
   return result.body.project.id as string;
 }
+
+test('GET /api/git-status reports each project\'s own repository', async () => {
+  process.env.XDG_CONFIG_HOME = await createTempDir('openspec-webui-git-cfg-');
+  const withGit = await createProjectFixture('git-project');
+  const withoutGit = await createProjectFixture('plain-project');
+  execFileSync('git', ['init', '-q', '-b', 'trunk'], { cwd: withGit });
+  const runtime = await startServer();
+
+  try {
+    const read = async (id: string) =>
+      (await apiJson(runtime.baseUrl, '/api/git-status', { headers: { 'X-Project-Id': id } })).body;
+    const gitId = await addProject(runtime.baseUrl, withGit);
+    const plainId = await addProject(runtime.baseUrl, withoutGit);
+
+    const state = await read(gitId);
+    assert.equal(state.kind, 'repository');
+    assert.equal(state.branch, 'trunk');
+    assert.ok(state.fileCount > 0);
+    assert.deepEqual(await read(plainId), { kind: 'none' });
+  } finally {
+    await runtime.close();
+  }
+});
 
 test('project summaries API lists every registered project without a project header', async () => {
   process.env.XDG_CONFIG_HOME = await createTempDir('openspec-webui-server-config-');

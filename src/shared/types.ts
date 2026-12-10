@@ -358,6 +358,49 @@ export interface ToolCompatibilityReferenceResponse {
   scopeSupport: ToolScopeSupportData;
 }
 
+// Git state
+
+export type GitChangeKind = 'added' | 'modified' | 'deleted' | 'renamed' | 'conflicted' | 'untracked';
+
+export interface GitFileChange {
+  /** Relative to the repository root. */
+  path: string;
+  kind: GitChangeKind;
+}
+
+export interface GitCommit {
+  /** Abbreviated hash. */
+  hash: string;
+  subject: string;
+  /** Commit date, ISO 8601. */
+  date: string;
+  /** The branch has an upstream that lacks this commit. */
+  unpushed: boolean;
+}
+
+export type GitStatusResponse =
+  /** The project is not in a Git repository, or Git is not installed. */
+  | { kind: 'none' }
+  /** Git failed or did not answer in time. */
+  | { kind: 'unavailable' }
+  | {
+      kind: 'repository';
+      /** Absolute path of the repository root. */
+      root: string;
+      /** Null while HEAD is detached. */
+      branch: string | null;
+      /** Abbreviated hash of HEAD; null before the first commit. */
+      head: string | null;
+      upstream: string | null;
+      /** Null without an upstream, as of the last fetch. */
+      ahead: number | null;
+      behind: number | null;
+      commits: GitCommit[];
+      /** Uncommitted files, cut to a limit; `fileCount` is the full count. */
+      files: GitFileChange[];
+      fileCount: number;
+    };
+
 // WebSocket Event Types
 
 export type WSEntity = 'project' | 'specs' | 'changes' | 'all';

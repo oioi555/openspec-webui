@@ -24,6 +24,8 @@
     emptyIcon?: IconComponent;
     children?: Snippet;
     class?: string;
+    /** Extra classes for the collapsible body, e.g. to let it shrink. */
+    contentClass?: string;
     [key: string]: unknown;
   }
 
@@ -41,6 +43,7 @@
     emptyIcon = undefined,
     children,
     class: className = '',
+    contentClass = '',
     ...restProps
   }: Props = $props();
 
@@ -108,7 +111,7 @@
   <div
     bind:this={headerRef}
     class={cn(
-      'relative scroll-mt-3 bg-secondary/30 px-3 py-2 transition-colors hover:bg-secondary/50',
+      'relative shrink-0 scroll-mt-3 bg-secondary/30 px-3 py-2 transition-colors hover:bg-secondary/50',
       open && 'border-b border-border/70',
       focused && 'bg-primary/5'
     )}
@@ -165,7 +168,7 @@
     {/if}
   </div>
 
-  <Collapsible.Content class="bg-card">
+  <Collapsible.Content class={cn('bg-card', contentClass)}>
     {#if count === 0 && emptyMessage}
       <div class="border-b border-dashed border-border/50 bg-secondary/10">
         <EmptyState message={emptyMessage} icon={resolvedEmptyIcon} class="px-4 py-6" />
