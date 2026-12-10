@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sortPreferencesStore } from '$lib/state/sortPreferences.svelte.ts';
   import { tick, untrack } from 'svelte';
   import { Bookmark, ChevronDown, ChevronRight, LayoutDashboard, Calendar, CircleCheckBig, FileText, Folders, History, SquarePen, FlaskConical, Store, ExternalLink, FilePenLine, Copy } from '@lucide/svelte';
   import { Badge } from '$lib/components/ui/badge';
@@ -87,8 +88,8 @@
   const formatDashboardDate = formatDate;
   let legacyProjectDocOpen = $state(false);
   let referencesOpen = $state(false);
-  let activeChangesSortMode = $state<ExplorerSortMode>('date');
-  let recentActivitySortMode = $state<ExplorerSortMode>('date');
+  let activeChangesSortMode = $derived(sortPreferencesStore.get('dashboardActiveChanges'));
+  let recentActivitySortMode = $derived(sortPreferencesStore.get('dashboardRecentActivity'));
 
   function commandPreferencesSnapshot() {
     return {
@@ -662,7 +663,7 @@
 
         <div class="flex items-center justify-between gap-3">
           <p class="text-sm text-muted-foreground">{t(m.dashboard_active_changes_description)}</p>
-          <ExplorerSortControl value={activeChangesSortMode} onValueChange={(value) => (activeChangesSortMode = value)} ariaLabel={`${FIXED_LABELS.dashboard.activeChanges} ${FIXED_LABELS.explorer.sortBy}`} />
+          <ExplorerSortControl value={activeChangesSortMode} onValueChange={(value) => sortPreferencesStore.set('dashboardActiveChanges', value)} ariaLabel={`${FIXED_LABELS.dashboard.activeChanges} ${FIXED_LABELS.explorer.sortBy}`} />
         </div>
       </div>
     </SectionHeader>
@@ -762,7 +763,7 @@
           </h2>
           <div class="flex items-center justify-between gap-3">
             <p class="text-sm text-muted-foreground">{t(m.dashboard_recent_activity_description)}</p>
-            <ExplorerSortControl value={recentActivitySortMode} onValueChange={(value) => (recentActivitySortMode = value)} ariaLabel={`${FIXED_LABELS.dashboard.recentActivity} ${FIXED_LABELS.explorer.sortBy}`} />
+            <ExplorerSortControl value={recentActivitySortMode} onValueChange={(value) => sortPreferencesStore.set('dashboardRecentActivity', value)} ariaLabel={`${FIXED_LABELS.dashboard.recentActivity} ${FIXED_LABELS.explorer.sortBy}`} />
           </div>
         </div>
       </SectionHeader>

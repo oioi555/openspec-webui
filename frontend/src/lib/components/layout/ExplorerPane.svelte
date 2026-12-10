@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sortPreferencesStore } from '$lib/state/sortPreferences.svelte.ts';
   import { CircleCheckBig, Folders, SquarePen } from '@lucide/svelte';
   import {
     ActiveChangesExplorerSection,
@@ -51,8 +52,8 @@
     layoutStore.setActivityPreset('projects');
   }
 
-  let activeChangesSortMode = $state<ExplorerSortMode>('date');
-  let archiveSortMode = $state<ExplorerSortMode>('date');
+  let activeChangesSortMode = $derived(sortPreferencesStore.get('explorerActiveChanges'));
+  let archiveSortMode = $derived(sortPreferencesStore.get('explorerArchive'));
 
 </script>
 
@@ -96,11 +97,11 @@
   {/snippet}
 
   {#snippet activeChangesRight()}
-    <ExplorerSortControl value={activeChangesSortMode} onValueChange={(value) => (activeChangesSortMode = value)} ariaLabel={`${FIXED_LABELS.explorer.activeChanges} ${FIXED_LABELS.explorer.sortBy}`} />
+    <ExplorerSortControl value={activeChangesSortMode} onValueChange={(value) => sortPreferencesStore.set('explorerActiveChanges', value)} ariaLabel={`${FIXED_LABELS.explorer.activeChanges} ${FIXED_LABELS.explorer.sortBy}`} />
   {/snippet}
 
   {#snippet archiveRight()}
-    <ExplorerSortControl value={archiveSortMode} onValueChange={(value) => (archiveSortMode = value)} ariaLabel={`${FIXED_LABELS.explorer.archive} ${FIXED_LABELS.explorer.sortBy}`} />
+    <ExplorerSortControl value={archiveSortMode} onValueChange={(value) => sortPreferencesStore.set('explorerArchive', value)} ariaLabel={`${FIXED_LABELS.explorer.archive} ${FIXED_LABELS.explorer.sortBy}`} />
   {/snippet}
 
   {#if layoutStore.activityPreset === 'projects'}

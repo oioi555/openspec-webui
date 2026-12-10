@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sortPreferencesStore } from '$lib/state/sortPreferences.svelte.ts';
   import { onMount } from 'svelte';
   import {
     ArrowUpCircle,
@@ -47,7 +48,7 @@
 
   let { onItemSelected = () => {} }: Props = $props();
 
-  let sortMode = $state<ExplorerSortMode>('name');
+  let sortMode = $derived(sortPreferencesStore.get('projects'));
   let switchingKey = $state<string | null>(null);
   let confirmRemoveId = $state<string | null>(null);
   let removingId = $state<string | null>(null);
@@ -245,7 +246,7 @@
       <div class="shrink-0">
         <ExplorerSortControl
           value={sortMode}
-          onValueChange={(value) => (sortMode = value)}
+          onValueChange={(value) => sortPreferencesStore.set('projects', value)}
           ariaLabel={`${t(m.projects_panel_title)} ${FIXED_LABELS.explorer.sortBy}`}
         />
       </div>

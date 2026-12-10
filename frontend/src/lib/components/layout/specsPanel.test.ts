@@ -8,7 +8,7 @@ const folderRowUrl = new URL('../shared/explorer-section/specs-tree-folder-row.s
 test('Specs panel has a fixed header with title, count, Name-default sort, and an empty state', async () => {
   const source = await readFile(panelUrl, 'utf8');
 
-  assert.match(source, /let sortMode = \$state<ExplorerSortMode>\('name'\);/);
+  assert.match(source, /let sortMode = \$derived\(sortPreferencesStore\.get\('specs'\)\);/);
   assert.match(source, /<div class="shrink-0 border-b border-border bg-card px-3 py-3">/);
   assert.match(source, /\{FIXED_LABELS\.explorer\.specs\}/);
   assert.match(source, /\{specs\.value\.length\}/);

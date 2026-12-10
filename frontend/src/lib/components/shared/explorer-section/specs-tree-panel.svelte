@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sortPreferencesStore } from '$lib/state/sortPreferences.svelte.ts';
   import { tick, untrack } from 'svelte';
   import { ChevronRight, FileText } from '@lucide/svelte';
   import { Badge } from '$lib/components/ui/badge';
@@ -38,7 +39,7 @@
 
   const INDENT_PX = 12;
 
-  let sortMode = $state<ExplorerSortMode>('name');
+  let sortMode = $derived(sortPreferencesStore.get('specs'));
   let focusIndex = $state(0);
   let treeRef: HTMLDivElement | undefined = $state(undefined);
 
@@ -160,7 +161,7 @@
       <div class="shrink-0">
         <ExplorerSortControl
           value={sortMode}
-          onValueChange={(value) => (sortMode = value)}
+          onValueChange={(value) => sortPreferencesStore.set('specs', value)}
           ariaLabel={`${FIXED_LABELS.explorer.specs} ${FIXED_LABELS.explorer.sortBy}`}
         />
       </div>

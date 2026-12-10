@@ -37,6 +37,7 @@ const testFiles = [
   'frontend/src/lib/state/theme.test.ts',
   'frontend/src/lib/state/uiPreferences.test.ts',
   'frontend/src/lib/state/layoutCore.test.ts',
+  'frontend/src/lib/state/sortPreferencesCore.test.ts',
   'frontend/src/lib/state/outlineCore.test.ts',
   'frontend/src/lib/state/projectSync.test.ts',
   'frontend/src/lib/state/searchCore.test.ts',

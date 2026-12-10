@@ -8,7 +8,7 @@ const explorerPaneUrl = new URL('./ExplorerPane.svelte', import.meta.url);
 test('Projects panel has a fixed header with title, count, Name-default sort, and an add action', async () => {
   const source = await readFile(panelUrl, 'utf8');
 
-  assert.match(source, /let sortMode = \$state<ExplorerSortMode>\('name'\);/);
+  assert.match(source, /let sortMode = \$derived\(sortPreferencesStore\.get\('projects'\)\);/);
   assert.match(source, /<div class="shrink-0 border-b border-border bg-card px-3 py-3">/);
   assert.match(source, /t\(m\.projects_panel_title\)/);
   assert.match(source, /\{rows\.length\}/);
