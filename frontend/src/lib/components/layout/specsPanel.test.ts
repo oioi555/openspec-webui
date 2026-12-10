@@ -74,3 +74,10 @@ test('Specs panel strings exist in every locale', async () => {
     }
   }
 });
+
+test('Specs tree leaves out the expand column when no spec id is nested', async () => {
+  const source = await readFile(panelUrl, 'utf8');
+  assert.match(source, /const hasFolders = \$derived\(folderPaths\.length > 0\);/);
+  assert.match(source, /\{#if hasFolders\}\s*<!-- Twistie column/);
+  assert.match(source, /class=\{hasFolders \? 'pl-1\.5' : ''\}/);
+});

@@ -47,6 +47,8 @@
   const tree = $derived(sortSpecTree(buildSpecTree(specs.value), sortMode));
   const folderPaths = $derived(collectFolderPaths(tree));
   const folderPathSet = $derived(new Set(folderPaths));
+  // A flat list needs no expand column; rows then line up with the other explorer lists.
+  const hasFolders = $derived(folderPaths.length > 0);
   const expanded = $derived(specTreeExpansionStore.expandedFor(projectId));
   const rows = $derived(flattenVisibleRows(tree, expanded));
   const activeSpecName = $derived(tabStore.activeTab?.type === 'spec' ? tabStore.activeTab.name : null);
@@ -197,26 +199,28 @@
             onfocusin={() => (focusIndex = index)}
           >
             <div class="flex min-w-0 items-stretch">
-              <!-- Twistie column: same width on every row so sibling icons line up. -->
-              <div
-                class={cn(
-                  'flex w-6 shrink-0 justify-end border-b border-border/50',
-                  spec ? 'items-start pt-[17px]' : 'items-center',
-                )}
-              >
-                {#if row.hasChildren}
-                  <button
-                    type="button"
-                    tabindex={-1}
-                    class="flex items-center text-muted-foreground transition-colors hover:text-foreground"
-                    aria-label={t(row.expanded ? m.specs_tree_collapse : m.specs_tree_expand, { name: row.node.segment })}
-                    title={t(row.expanded ? m.specs_tree_collapse : m.specs_tree_expand, { name: row.node.segment })}
-                    onclick={() => toggleFolder(row.node.path)}
-                  >
-                    <ChevronRight class={cn('h-3.5 w-3.5 transition-transform', row.expanded && 'rotate-90')} />
-                  </button>
-                {/if}
-              </div>
+              {#if hasFolders}
+                <!-- Twistie column: same width on every row so sibling icons line up. -->
+                <div
+                  class={cn(
+                    'flex w-6 shrink-0 justify-end border-b border-border/50',
+                    spec ? 'items-start pt-[17px]' : 'items-center',
+                  )}
+                >
+                  {#if row.hasChildren}
+                    <button
+                      type="button"
+                      tabindex={-1}
+                      class="flex items-center text-muted-foreground transition-colors hover:text-foreground"
+                      aria-label={t(row.expanded ? m.specs_tree_collapse : m.specs_tree_expand, { name: row.node.segment })}
+                      title={t(row.expanded ? m.specs_tree_collapse : m.specs_tree_expand, { name: row.node.segment })}
+                      onclick={() => toggleFolder(row.node.path)}
+                    >
+                      <ChevronRight class={cn('h-3.5 w-3.5 transition-transform', row.expanded && 'rotate-90')} />
+                    </button>
+                  {/if}
+                </div>
+              {/if}
               {#if spec}
                 <div class="min-w-0 flex-1" data-spec-open>
                   <ExplorerSectionItem
@@ -225,7 +229,7 @@
                     kind="spec"
                     tabindex={-1}
                     {onItemSelected}
-                    class="pl-1.5"
+                    class={hasFolders ? 'pl-1.5' : ''}
                     name={spec.name}
                     displayName={row.node.segment}
                     date={spec.lastModified ? formatDate(spec.lastModified) : null}

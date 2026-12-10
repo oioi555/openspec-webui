@@ -41,6 +41,7 @@ The Specs panel SHALL build a tree from the `/`-separated segments of each capab
 #### Scenario: Flat projects look like a plain list
 - **WHEN** no capability id in the project contains `/`
 - **THEN** the panel shows every spec as a top-level row with no folder rows and no indentation
+- **AND** the rows leave out the empty expand column, so they line up with the rows of the other explorer lists
 
 ### Requirement: Specs tree sorts siblings within each folder
 The Specs panel SHALL apply the selected sort to siblings within each folder, never across folders. In `Name` order, folder nodes SHALL come before plain spec nodes and each group SHALL be alphabetical. In `Date` order, siblings SHALL be ordered newest first, where a folder's date is the newest `lastModified` among the specs it contains.

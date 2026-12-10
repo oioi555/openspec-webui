@@ -89,6 +89,7 @@ const testFiles = [
   'frontend/src/lib/components/shared/CommandShortcutBar.test.ts',
   'frontend/src/lib/components/shared/MarkdownRenderer.test.ts',
   'frontend/src/lib/components/ui/dropdown-menu/menuNavigation.test.ts',
+  'frontend/src/lib/components/ui/dropdown-menu/menuPlacement.test.ts',
   'frontend/src/lib/views/dashboard.test.ts',
   'frontend/src/lib/views/dashboardStore.test.ts',
   'frontend/src/lib/views/viewerSelectionSearch.test.ts',

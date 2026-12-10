@@ -483,3 +483,13 @@ test('menuNavigation module exports pure index functions', async () => {
   assert.match(source, /export function resolveNavigationAction/, 'Should export resolveNavigationAction');
   assert.match(source, /export function handleMenuKeydown/, 'Should export handleMenuKeydown');
 });
+
+test('DropdownMenu.Content is fixed to the window and placed by placeMenu', async () => {
+  const source = await readFile(
+    new URL('../../components/ui/dropdown-menu/dropdown-menu-content.svelte', import.meta.url),
+    'utf8',
+  );
+  assert.match(source, /'fixed z-50 min-w-40 /);
+  assert.match(source, /position = placeMenu\(trigger\.getBoundingClientRect\(\), contentElement\.getBoundingClientRect\(\), viewport, side, align\);/);
+  assert.match(source, /window\.addEventListener\('scroll', place, true\);/);
+});

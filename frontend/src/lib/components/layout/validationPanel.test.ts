@@ -65,7 +65,7 @@ test('ExplorerSection uses flush headers, preserves collapse wiring, and frames 
 test('Dashboard renders a validation summary card in the five-card top grid and opens the validate preset', async () => {
   const source = await readFile(new URL('../../views/Dashboard.svelte', import.meta.url), 'utf8');
 
-  assert.match(source, /xl:grid-cols-5/);
+  assert.match(source, /@\[60rem\]:grid-cols-5/);
   assert.match(source, /FIXED_LABELS\.validation\.title/);
   assert.match(source, /validationStore\.dashboardSummary\.primaryValue/);
   assert.match(source, /validationStore\.dashboardSummary\.description/);
@@ -380,4 +380,29 @@ test('validation panel opens config items in the editor instead of a tab', async
   assert.match(source, /label: openLocalFileLabel\(\)/);
   assert.match(source, /label: t\(m\.context_menu_copy_path\)/);
   assert.match(source, /interactive=\{isNavigable\(item\) \|\| configFilePath\(item\) !== null\}/);
+});
+
+test('Dashboard summary cards show label and value, with the description as the tooltip', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../../views/Dashboard.svelte', import.meta.url), 'utf8');
+  assert.match(source, /title=\{validationStore\.dashboardSummary\.description\} onclick=\{openValidationPanel\}/);
+  for (const key of ['dashboard_active_changes_summary', 'dashboard_archive_summary', 'dashboard_specs_summary']) {
+    assert.ok(source.includes(`title={t(m.${key})}`), key);
+  }
+  assert.doesNotMatch(source, /<div class="mt-1 text-sm text-muted-foreground">\{(?:t\(m\.dashboard_\w+_summary\)|validationStore\.dashboardSummary\.description)\}<\/div>/);
+});
+
+test('Dashboard summary cards are compact, with a Validation badge and columns by Dashboard width', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../../views/Dashboard.svelte', import.meta.url), 'utf8');
+  assert.match(source, /<div class="hidden grid-cols-4 gap-3 @\[47\.5rem\]:grid @\[60rem\]:grid-cols-5" data-testid="dashboard-summary-cards">/);
+  assert.match(source, /<div class="flex flex-wrap gap-2 @\[47\.5rem\]:hidden" data-testid="dashboard-summary-compact">/);
+  assert.match(source, /<Badge variant=\{VALIDATION_BADGE_VARIANTS\[validationStore\.dashboardSummary\.iconVariant\]\}/);
+  assert.match(source, /<div class="absolute inset-x-0 bottom-0 h-0\.5 bg-secondary" data-testid="dashboard-tasks-edge">/);
+});
+
+test('Dashboard leaves out the Tasks summary card unless all five cards fit', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../../views/Dashboard.svelte', import.meta.url), 'utf8');
+  assert.match(source, /<InteractiveCard tone="card" class="hidden overflow-hidden p-0 @\[60rem\]:flex" data-testid="dashboard-tasks-card">/);
 });

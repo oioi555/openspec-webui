@@ -6,6 +6,14 @@
   --app-shell-padding: 1rem;
 }
 
+/* One small corner radius for cards, panels, and controls (Tailwind's sm). */
+@theme {
+  --radius-md: 0.25rem;
+  --radius-lg: 0.25rem;
+  --radius-xl: 0.25rem;
+  --radius-2xl: 0.25rem;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

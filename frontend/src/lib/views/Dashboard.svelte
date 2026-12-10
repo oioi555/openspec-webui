@@ -1,7 +1,7 @@
 <script lang="ts">
   import { sortPreferencesStore } from '$lib/state/sortPreferences.svelte.ts';
   import { tick, untrack } from 'svelte';
-  import { Bookmark, ChevronDown, ChevronRight, LayoutDashboard, Calendar, CircleCheckBig, FileText, Folders, History, SquarePen, FlaskConical, Store, ExternalLink, FilePenLine, Copy } from '@lucide/svelte';
+  import { Bookmark, ChevronDown, ChevronRight, LayoutDashboard, Calendar, Check, CircleCheckBig, FileText, Folders, History, SquarePen, FlaskConical, Store, ExternalLink, FilePenLine, Copy } from '@lucide/svelte';
   import { Badge } from '$lib/components/ui/badge';
   import { Button } from '$lib/components/ui/button';
   import { Callout } from '$lib/components/shared/callout';
@@ -43,7 +43,7 @@
   import VersionBadge from '$lib/components/shared/VersionBadge.svelte';
   import { Progress } from '$lib/components/ui/progress';
   import CommandShortcutBar from '$lib/components/shared/CommandShortcutBar.svelte';
-  import { formatChangeName, formatDate } from '$lib/utils';
+  import { cn, formatChangeName, formatDate } from '$lib/utils';
   import { FIXED_LABELS, getChangeTaskCountLabel, getOtherFileCountLabel, getSpecDeltaCountLabel, getWorkflowSchemaFallbackLabel } from '$lib/uiText';
   import { getTaskProgressIconVariant } from '$lib/visualSemantics';
   import { deriveValidationListIconState, deriveValidationTargetSummary } from '$lib/state/validationCore';
@@ -88,6 +88,22 @@
   const formatDashboardDate = formatDate;
   let legacyProjectDocOpen = $state(false);
   let referencesOpen = $state(false);
+  const summaryChipClass =
+    'flex h-10 items-center gap-2 rounded-md border border-border bg-card pl-2 pr-3 text-left shadow-sm transition-colors hover:border-primary/40 hover:bg-secondary/40';
+  const summaryChipLabelClass = 'text-sm text-muted-foreground';
+  const summaryChipValueClass = 'text-sm font-semibold tabular-nums text-foreground';
+  const summaryButtonClass = 'flex h-full w-full items-center gap-3 px-4 py-3.5 text-left';
+  const summaryLabelClass = 'truncate text-sm font-medium text-muted-foreground';
+  const summaryValueClass = 'mt-1 text-[1.75rem] font-semibold leading-9 tracking-tight tabular-nums text-foreground';
+  const TASK_EDGE_TONES: Record<string, string> = { muted: 'bg-muted-foreground/40', warning: 'bg-warning-solid', success: 'bg-success-solid' };
+  const VALIDATION_BADGE_VARIANTS = {
+    success: 'success',
+    warning: 'warning',
+    danger: 'destructive',
+    info: 'info',
+    muted: 'secondary',
+  } as const;
+
   let activeChangesSortMode = $derived(sortPreferencesStore.get('dashboardActiveChanges'));
   let recentActivitySortMode = $derived(sortPreferencesStore.get('dashboardRecentActivity'));
 
@@ -124,6 +140,7 @@
 
     return { done, total, percentage };
   });
+  let taskProgressVariant = $derived(getTaskProgressIconVariant(overallTaskProgress.done, overallTaskProgress.total));
 
   let recentActivity = $derived.by((): RecentActivityItem[] => {
     const activeItems = activeChanges.value
@@ -572,76 +589,101 @@
   {/if}
 
   <!-- Summary Cards -->
-  <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-    <InteractiveCard tone="card" class="overflow-hidden p-0">
-      <button type="button" class="w-full p-4 text-left" onclick={openHomeSurface}>
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <div class="text-sm font-medium text-muted-foreground">{FIXED_LABELS.dashboard.activeChanges}</div>
-            <div class="mt-2 text-3xl font-semibold text-foreground">{stats.value?.activeChanges ?? activeChanges.value.length}</div>
-            <div class="mt-1 text-sm text-muted-foreground">{t(m.dashboard_active_changes_summary)}</div>
+  <!-- Label and value on the left, the part's icon on the right. Columns follow the
+       Dashboard's own width, which the side panels narrow, so a label never truncates:
+       five cards in one row, else four without Tasks, else a compact row. -->
+  <div class="@container">
+    <!-- Too narrow for four cards: one compact row that wraps like tags. -->
+    <div class="flex flex-wrap gap-2 @[47.5rem]:hidden" data-testid="dashboard-summary-compact">
+      <button type="button" class={summaryChipClass} title={t(m.dashboard_active_changes_summary)} onclick={openHomeSurface}>
+        <TypeIndicator kind="active-change" format="icon-box" size="sm" />
+        <span class={summaryChipLabelClass}>{FIXED_LABELS.dashboard.activeChanges}</span>
+        <span class={summaryChipValueClass}>{stats.value?.activeChanges ?? activeChanges.value.length}</span>
+      </button>
+      <button type="button" class={summaryChipClass} title={t(m.dashboard_archive_summary)} onclick={focusArchiveSection}>
+        <TypeIndicator kind="archived-change" format="icon-box" size="sm" />
+        <span class={summaryChipLabelClass}>{FIXED_LABELS.common.archive}</span>
+        <span class={summaryChipValueClass}>{stats.value?.archivedChanges ?? archivedChanges.value.length}</span>
+      </button>
+      <button type="button" class={summaryChipClass} title={t(m.dashboard_specs_summary)} onclick={focusSpecsSection}>
+        <TypeIndicator kind="spec" format="icon-box" size="sm" />
+        <span class={summaryChipLabelClass}>{FIXED_LABELS.common.specs}</span>
+        <span class={summaryChipValueClass}>{stats.value?.totalSpecs ?? specs.value.length}</span>
+      </button>
+      <button type="button" class={summaryChipClass} title={validationStore.dashboardSummary.description} onclick={openValidationPanel}>
+        <IconBox icon={FlaskConical} variant={validationStore.dashboardSummary.iconVariant} size="sm" />
+        <span class={summaryChipLabelClass}>{FIXED_LABELS.validation.title}</span>
+        <Badge variant={VALIDATION_BADGE_VARIANTS[validationStore.dashboardSummary.iconVariant]} class="gap-1 rounded-full px-2 py-0 text-xs font-semibold">
+          {#if validationStore.dashboardSummary.iconVariant === 'success'}<Check class="h-3 w-3 shrink-0" />{/if}
+          {validationStore.dashboardSummary.primaryValue}
+        </Badge>
+      </button>
+    </div>
+
+    <div class="hidden grid-cols-4 gap-3 @[47.5rem]:grid @[60rem]:grid-cols-5" data-testid="dashboard-summary-cards">
+      <InteractiveCard tone="card" class="overflow-hidden p-0">
+        <button type="button" class={summaryButtonClass} title={t(m.dashboard_active_changes_summary)} onclick={openHomeSurface}>
+          <div class="min-w-0 flex-1">
+            <div class={summaryLabelClass}>{FIXED_LABELS.dashboard.activeChanges}</div>
+            <div class={summaryValueClass}>{stats.value?.activeChanges ?? activeChanges.value.length}</div>
           </div>
           <TypeIndicator kind="active-change" format="icon-box" size="lg"/>
-        </div>
-      </button>
-    </InteractiveCard>
+        </button>
+      </InteractiveCard>
 
-    <InteractiveCard tone="card" class="overflow-hidden p-0">
-      <button type="button" class="w-full p-4 text-left" onclick={focusArchiveSection}>
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <div class="text-sm font-medium text-muted-foreground">{FIXED_LABELS.common.archive}</div>
-            <div class="mt-2 text-3xl font-semibold text-foreground">{stats.value?.archivedChanges ?? archivedChanges.value.length}</div>
-            <div class="mt-1 text-sm text-muted-foreground">{t(m.dashboard_archive_summary)}</div>
+      <InteractiveCard tone="card" class="overflow-hidden p-0">
+        <button type="button" class={summaryButtonClass} title={t(m.dashboard_archive_summary)} onclick={focusArchiveSection}>
+          <div class="min-w-0 flex-1">
+            <div class={summaryLabelClass}>{FIXED_LABELS.common.archive}</div>
+            <div class={summaryValueClass}>{stats.value?.archivedChanges ?? archivedChanges.value.length}</div>
           </div>
           <TypeIndicator kind="archived-change" format="icon-box" size="lg" />
-        </div>
-      </button>
-    </InteractiveCard>
+        </button>
+      </InteractiveCard>
 
-    <InteractiveCard tone="card" class="overflow-hidden p-0">
-      <button type="button" class="w-full p-4 text-left" onclick={focusSpecsSection}>
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <div class="text-sm font-medium text-muted-foreground">{FIXED_LABELS.common.specs}</div>
-            <div class="mt-2 text-3xl font-semibold text-foreground">{stats.value?.totalSpecs ?? specs.value.length}</div>
-            <div class="mt-1 text-sm text-muted-foreground">{t(m.dashboard_specs_summary)}</div>
+      <InteractiveCard tone="card" class="overflow-hidden p-0">
+        <button type="button" class={summaryButtonClass} title={t(m.dashboard_specs_summary)} onclick={focusSpecsSection}>
+          <div class="min-w-0 flex-1">
+            <div class={summaryLabelClass}>{FIXED_LABELS.common.specs}</div>
+            <div class={summaryValueClass}>{stats.value?.totalSpecs ?? specs.value.length}</div>
           </div>
           <TypeIndicator kind="spec" format="icon-box" size="lg" />
-        </div>
-      </button>
-    </InteractiveCard>
+        </button>
+      </InteractiveCard>
 
-    <InteractiveCard tone="card" class="overflow-hidden p-0">
-      <button type="button" class="w-full p-4 text-left" onclick={openValidationPanel}>
-        <div class="flex items-start justify-between gap-3">
+      <InteractiveCard tone="card" class="overflow-hidden p-0">
+        <button type="button" class={summaryButtonClass} title={validationStore.dashboardSummary.description} onclick={openValidationPanel}>
           <div class="min-w-0 flex-1">
-            <div class="text-sm font-medium text-muted-foreground">{FIXED_LABELS.validation.title}</div>
-            <div class="mt-2 flex items-end gap-2">
-              <span class="truncate text-2xl font-semibold text-foreground">{validationStore.dashboardSummary.primaryValue}</span>
+            <div class={summaryLabelClass}>{FIXED_LABELS.validation.title}</div>
+            <!-- A state, not a count: a badge instead of a large value, at the value's height. -->
+            <div class="mt-1 flex h-9 items-center">
+              <Badge variant={VALIDATION_BADGE_VARIANTS[validationStore.dashboardSummary.iconVariant]} class="max-w-full gap-1 truncate rounded-full px-2.5 py-0.5 text-[13px] font-semibold">
+                {#if validationStore.dashboardSummary.iconVariant === 'success'}<Check class="h-3.5 w-3.5 shrink-0" />{/if}
+                {validationStore.dashboardSummary.primaryValue}
+              </Badge>
             </div>
-            <div class="mt-1 text-sm text-muted-foreground">{validationStore.dashboardSummary.description}</div>
           </div>
           <IconBox icon={FlaskConical} variant={validationStore.dashboardSummary.iconVariant} size="lg" />
-        </div>
-      </button>
-    </InteractiveCard>
+        </button>
+      </InteractiveCard>
 
-    <InteractiveCard tone="card" class="overflow-hidden p-0">
-      <button type="button" class="w-full p-4 text-left" onclick={openHomeSurface}>
-        <div class="flex items-start justify-between gap-3">
+      <!-- Only with room for all five: Active Changes below already shows each change's tasks. -->
+      <InteractiveCard tone="card" class="hidden overflow-hidden p-0 @[60rem]:flex" data-testid="dashboard-tasks-card">
+        <button type="button" class={cn(summaryButtonClass, 'relative')} onclick={openHomeSurface}>
           <div class="min-w-0 flex-1">
-            <div class="text-sm font-medium text-muted-foreground">{FIXED_LABELS.dashboard.tasks}</div>
-            <div class="mt-2 flex items-end gap-2">
-              <span class="text-3xl font-semibold text-foreground">{overallTaskProgress.percentage}%</span>
-              <span class="pb-1 text-sm text-muted-foreground">{overallTaskProgress.done}/{overallTaskProgress.total}</span>
+            <div class={summaryLabelClass}>{FIXED_LABELS.dashboard.tasks}<span class="ml-1.5 tabular-nums">{overallTaskProgress.done}/{overallTaskProgress.total}</span></div>
+            <div class={summaryValueClass}>
+              {overallTaskProgress.percentage}%
             </div>
-            <div class="mt-3"><Progress value={overallTaskProgress.percentage} /></div>
+            <!-- Progress runs along the card's bottom edge, so this card keeps the others' height and weight. -->
+            <div class="absolute inset-x-0 bottom-0 h-0.5 bg-secondary" data-testid="dashboard-tasks-edge">
+              <div class={cn('h-full transition-all', TASK_EDGE_TONES[taskProgressVariant])} style={`width: ${overallTaskProgress.percentage}%`}></div>
+            </div>
           </div>
-          <IconBox icon={CircleCheckBig} variant={getTaskProgressIconVariant(overallTaskProgress.done, overallTaskProgress.total)} size="lg" />
-        </div>
-      </button>
-    </InteractiveCard>
+          <IconBox icon={CircleCheckBig} variant={taskProgressVariant} size="lg" />
+        </button>
+      </InteractiveCard>
+    </div>
   </div>
 
   <!-- Active Changes -->

@@ -2,14 +2,15 @@
   import type { Snippet } from 'svelte';
   import { cn } from '$lib/utils';
   import { getDropdownMenuContext } from './context';
+  import { placeMenu, type MenuAlign, type MenuSide } from './menuPlacement';
   import {
     getMenuItems,
     focusFirst,
     handleMenuKeydown,
   } from './menuNavigation';
 
-  type Side = 'top' | 'bottom';
-  type Align = 'start' | 'center' | 'end';
+  type Side = MenuSide;
+  type Align = MenuAlign;
 
   interface Props {
     side?: Side;
@@ -19,21 +20,34 @@
     [key: string]: unknown;
   }
 
-  const sideClasses: Record<Side, string> = {
-    top: 'bottom-full mb-2',
-    bottom: 'top-full mt-2',
-  };
-
-  const alignClasses: Record<Align, string> = {
-    start: 'left-0',
-    center: 'left-1/2 -translate-x-1/2',
-    end: 'right-0',
-  };
 
   let { side = 'bottom', align = 'start', class: className = '', children, ...restProps }: Props = $props();
   const dropdownMenu = getDropdownMenuContext();
 
   let contentElement = $state<HTMLElement | null>(null);
+  // Fixed to the window, so no scrolling ancestor can clip the menu or grow a scrollbar for it.
+  let position = $state<{ top: number; left: number } | null>(null);
+
+  function place() {
+    const trigger = dropdownMenu.getTriggerElement();
+    if (!trigger || !contentElement) return;
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    position = placeMenu(trigger.getBoundingClientRect(), contentElement.getBoundingClientRect(), viewport, side, align);
+  }
+
+  $effect(() => {
+    if (!dropdownMenu.isOpen() || !contentElement) {
+      position = null;
+      return;
+    }
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  });
 
   $effect(() => {
     dropdownMenu.setContentElement(contentElement);
@@ -110,11 +124,10 @@
     role="menu"
     onkeydown={handleContentKeydown}
     class={cn(
-      'absolute z-50 min-w-40 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg',
-      sideClasses[side],
-      alignClasses[align],
+      'fixed z-50 min-w-40 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg',
       className,
     )}
+    style={position ? `top: ${position.top}px; left: ${position.left}px;` : 'top: 0; left: 0; visibility: hidden;'}
   >
     {@render children?.()}
   </div>

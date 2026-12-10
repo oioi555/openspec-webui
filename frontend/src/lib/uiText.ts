@@ -25,6 +25,7 @@ export const FIXED_LABELS = {
     open: 'Open',
     path: 'Path',
     progress: 'Progress',
+    projects: 'Projects',
     quoteCopy: 'Quote Copy',
     remove: 'Remove',
     retry: 'Retry',

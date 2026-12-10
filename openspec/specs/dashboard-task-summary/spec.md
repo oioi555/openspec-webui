@@ -6,7 +6,7 @@ Displays task completion summary on the Dashboard.
 ## Requirements
 
 ### Requirement: Dashboard displays a task summary card
-The system SHALL display a Tasks summary card in the Dashboard's top summary card area. The card SHALL show the overall task completion percentage and the corresponding `done/total` aggregate counts derived from the dashboard task progress summary.
+The system SHALL display a Tasks summary card in the Dashboard's top summary card area when the Dashboard is wide enough for all five summary cards in one row, and SHALL leave it out otherwise, because the Active Changes list below shows each change's tasks. The card SHALL show the overall task completion percentage and the corresponding `done/total` aggregate counts derived from the dashboard task progress summary.
 
 #### Scenario: Dashboard shows zero-task summary
 - **WHEN** the Dashboard renders and the overall task progress has `0` completed tasks and `0` total tasks
@@ -16,6 +16,10 @@ The system SHALL display a Tasks summary card in the Dashboard's top summary car
 #### Scenario: Dashboard shows complete task summary
 - **WHEN** the Dashboard renders and the overall task progress has `done = total` with `total > 0`
 - **THEN** the Tasks card shows the computed completion percentage and aggregate counts for the complete state
+
+#### Scenario: Narrow Dashboard leaves out the Tasks card
+- **WHEN** side panels narrow the Dashboard below the width of five summary cards
+- **THEN** the Tasks card is not shown and the other four cards share the row
 
 ### Requirement: Dashboard task card icon reflects task progress state
 The Dashboard Tasks summary card SHALL derive its icon tone from the overall task progress summary rather than using a fixed tone. The icon SHALL use a subdued neutral tone when no tasks exist, a warning tone when tasks remain incomplete, and a success tone when all tasks are complete.

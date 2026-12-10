@@ -28,7 +28,7 @@
     {...restProps}
     role="tooltip"
     class={cn(
-      'absolute z-50 max-w-xs rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-lg',
+      'absolute z-50 w-max max-w-xs rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-lg',
       sideClasses[side],
       className,
     )}

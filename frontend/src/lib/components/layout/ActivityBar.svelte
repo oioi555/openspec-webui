@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Archive, FileText, FlaskConical, Folders, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Search, Settings } from '@lucide/svelte';
   import * as Tooltip from '$lib/components/ui/tooltip';
-  import { archivedChanges, project } from '$lib/state/appData.svelte.ts';
+  import { activeChanges, archivedChanges, project } from '$lib/state/appData.svelte.ts';
   import { projectStore } from '$lib/state/projects.svelte.ts';
   import { layoutStore, type ActivityPreset } from '$lib/state/layout.svelte.ts';
   import { searchStore } from '$lib/state/search.svelte.ts';
@@ -209,13 +209,13 @@
       <Tooltip.Root>
         <Tooltip.Trigger
           class={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('projects')}`}
-          aria-label={t(m.projects_panel_title)}
+          aria-label={FIXED_LABELS.common.projects}
           data-testid="activity-projects"
           onclick={() => openPreset('projects')}
         >
           <Folders class="h-5 w-5" />
         </Tooltip.Trigger>
-        <Tooltip.Content side="right">{t(m.projects_panel_title)}</Tooltip.Content>
+        <Tooltip.Content side="right">{FIXED_LABELS.common.projects}</Tooltip.Content>
       </Tooltip.Root>
 
       <div class="px-2">
@@ -224,11 +224,24 @@
 
       <Tooltip.Root>
         <Tooltip.Trigger
-          class={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('home')}`}
+          class={`relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('home')}`}
           aria-label={FIXED_LABELS.common.dashboard}
           onclick={() => openPreset('home')}
         >
           <LayoutDashboard class="h-5 w-5" />
+          <!-- Work in progress, visible even with the Explorer closed. -->
+          {#if activeChanges.value.length > 0}
+            <span
+              class={cn(
+                'absolute bottom-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-4',
+                // Inverted on the highlighted button, so it does not melt into the blue.
+                activeSection === 'home' ? 'bg-primary-foreground text-primary' : 'bg-info-solid text-white',
+              )}
+              data-testid="activity-bar-active-changes-count"
+            >
+              {Math.min(activeChanges.value.length, 99)}
+            </span>
+          {/if}
         </Tooltip.Trigger>
         <Tooltip.Content side="right">{FIXED_LABELS.common.dashboard}</Tooltip.Content>
       </Tooltip.Root>

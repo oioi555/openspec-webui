@@ -191,10 +191,23 @@ test('ActivityBar puts the Explorer toggle in a 48px top cell and Projects first
   const dashboard = source.indexOf("onclick={() => openPreset('home')}");
   assert.ok(projects > 0 && projects < dashboard);
   assert.match(source.slice(projects, dashboard), /<hr class="border-foreground\/30" \/>/);
-  assert.match(source, /<Tooltip\.Content side="right">\{t\(m\.projects_panel_title\)\}<\/Tooltip\.Content>/);
+  assert.match(source, /<Tooltip\.Content side="right">\{FIXED_LABELS\.common\.projects\}<\/Tooltip\.Content>/);
+  assert.match(source, /aria-label=\{FIXED_LABELS\.common\.projects\}/);
 
   // Settings is the only control left at the bottom.
   const bottom = source.slice(source.indexOf('<div class="mt-auto flex flex-col gap-3">'));
   assert.match(bottom, /tabStore\.openSettings\(\)/);
   assert.doesNotMatch(bottom, /toggleExplorer/);
+});
+
+test('Tooltips are as wide as their text, so short labels stay on one line in any locale', async () => {
+  const source = await readFile(new URL('../ui/tooltip/tooltip-content.svelte', import.meta.url), 'utf8');
+  assert.match(source, /'absolute z-50 w-max max-w-xs /);
+});
+
+test('Dashboard icon shows the number of active changes', async () => {
+  const source = await readFile(new URL('./ActivityBar.svelte', import.meta.url), 'utf8');
+  assert.match(source, /\{#if activeChanges\.value\.length > 0\}/);
+  assert.match(source, /data-testid="activity-bar-active-changes-count"/);
+  assert.match(source, /\{Math\.min\(activeChanges\.value\.length, 99\)\}/);
 });

@@ -225,7 +225,7 @@ The system SHALL provide reusable Card primitives in `$lib/components/ui/card/`,
 - **AND** the item does not use large-radius floating-card styling or shadow-heavy hover treatment
 
 ### Requirement: Shared surfaces follow solid radius hierarchy
-The system SHALL apply a solid, restrained radius hierarchy across shared UI surfaces. Outer containers such as major cards, dialogs, and section shells MAY keep modest rounding. Inner surfaces SHALL avoid excessive pill or large-rounded treatment unless the component's semantic role explicitly requires it. Dense list, dashboard, and settings surfaces SHALL prefer border separators, background hover states, and focus outlines over hover translation and stacked shadows.
+The system SHALL use one small corner radius of 4px for cards, section shells, dialogs, menus, and controls, and SHALL keep fully rounded shapes only where the component's semantic role requires a pill or circle. Dense list, dashboard, and settings surfaces SHALL prefer border separators, background hover states, and focus outlines over hover translation and stacked shadows.
 
 #### Scenario: Inner surfaces covered by the radius hierarchy
 - **WHEN** inner list rows, dashboard items, settings controls, callouts, option cards, inset values, badges, chips, or icon boxes render
@@ -249,7 +249,7 @@ The system SHALL apply a solid, restrained radius hierarchy across shared UI sur
 
 #### Scenario: Callouts use inner-surface radius
 - **WHEN** a `Callout` renders inside a major shell or settings section
-- **THEN** it uses a smaller radius than the surrounding shell
+- **THEN** it uses the same small radius as the surrounding shell
 - **AND** its semantic state remains clear through border, background, and text color
 
 #### Scenario: Settings option cards avoid playful nested rounding
@@ -260,8 +260,7 @@ The system SHALL apply a solid, restrained radius hierarchy across shared UI sur
 
 #### Scenario: Settings grouped controls use medium or small radius
 - **WHEN** the Settings page renders navigation buttons, grouped command/validation controls, preview-tab rows, or inline command containers
-- **THEN** those inner settings surfaces use medium or small radius according to nesting depth
-- **AND** they do not use the same large radius as the outer settings `SurfaceCard` shell
+- **THEN** those inner settings surfaces use the shared small radius, which is also the medium radius
 
 #### Scenario: Solid hover state replaces floaty nested-card motion
 - **WHEN** the operator hovers or focuses an interactive row inside a dense section
@@ -271,6 +270,11 @@ The system SHALL apply a solid, restrained radius hierarchy across shared UI sur
 #### Scenario: Existing behavior remains unchanged
 - **WHEN** surface radius and hover styling are updated
 - **THEN** navigation, context menus, command shortcuts, sorting, validation indicators, progress display, and localization behavior remain unchanged
+
+#### Scenario: One radius across pages
+- **WHEN** the Dashboard, a change, a spec, or Settings renders
+- **THEN** its cards, shells, buttons, and inputs share the 4px radius
+- **AND** a progress line along a card's bottom edge is not cut off by the corners
 
 ### Requirement: Shared entity visual semantics
 The system SHALL provide shared entity visual semantics for `spec`, `active-change`, `archived-change`, `project`, and `unknown` entities. The shared semantics SHALL define the canonical icon, display label, icon-box tone, badge tone, and muted/background treatment for each entity kind. Components that render these entity kinds SHALL consume the shared semantics instead of defining local icon or tone mappings.
@@ -376,3 +380,15 @@ The system SHALL provide shared task-progress icon semantics for summary surface
 #### Scenario: Render complete-task summary icon
 - **WHEN** a task summary surface renders aggregate progress with `total > 0` and `done = total`
 - **THEN** the shared task-progress icon semantics return a success `IconBox` tone
+
+### Requirement: Dropdown menus stay inside the window
+A dropdown menu SHALL be positioned against the window rather than inside its scrolling container. It SHALL open on the requested side of its trigger, flip to the other side when it does not fit, and shift horizontally to stay inside the window, so that no container clips it or gains a scrollbar for it.
+
+#### Scenario: Menu near the right edge of the Dashboard
+- **WHEN** the operator opens a command menu whose trigger sits at the right edge of the Dashboard
+- **THEN** the whole menu is visible, shifted left to stay inside the window
+- **AND** the Dashboard does not gain a horizontal scrollbar
+
+#### Scenario: Menu near the bottom of the window
+- **WHEN** a menu does not fit below its trigger but fits above it
+- **THEN** it opens above the trigger
