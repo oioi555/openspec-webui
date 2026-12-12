@@ -8,6 +8,7 @@ import type {
   PlanningContextSection,
   PlanningContextSource,
   ParsedPlanningContext,
+  PointerStoreCheckout,
   Project,
   ProjectMigrationState,
   ParseResult,
@@ -21,16 +22,53 @@ interface ParsedConfigFile {
   references?: unknown;
 }
 
-/**
- * Parse the optional `store:` pointer id from config.yaml. Invalid optional
- * shapes degrade to null without invalidating an otherwise valid context.
- */
-export function normalizePointerStoreId(value: unknown): string | null {
+export interface PointerStoreDeclaration {
+  /** Declared Store id; null only for an invalid map without a usable id. */
+  id: string | null;
+  checkout: PointerStoreCheckout;
+}
+
+const POINTER_STORE_MAP_KEYS = new Set(['id', 'checkout']);
+
+function trimmedNonEmpty(value: unknown): string | null {
   if (typeof value !== 'string') {
     return null;
   }
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Parse the optional `store:` pointer from config.yaml, in either form the
+ * OpenSpec CLI accepts (2.4.0+): a plain Store id, or a map with a string `id`
+ * and an optional `checkout` of `shared` or `dedicated`. A map the CLI would
+ * reject (unknown key or checkout value, no id) is `invalid`, not dropped.
+ * Other shapes degrade to null without invalidating the context.
+ */
+export function normalizePointerStore(value: unknown): PointerStoreDeclaration | null {
+  if (typeof value === 'string') {
+    const id = trimmedNonEmpty(value);
+    return id ? { id, checkout: 'shared' } : null;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+
+  const map = value as Record<string, unknown>;
+  const id = trimmedNonEmpty(map.id);
+  const hasUnknownKey = Object.keys(map).some((key) => !POINTER_STORE_MAP_KEYS.has(key));
+  const checkout = map.checkout;
+
+  if (!id || hasUnknownKey) {
+    return { id, checkout: 'invalid' };
+  }
+  if (checkout === undefined || checkout === 'shared') {
+    return { id, checkout: 'shared' };
+  }
+  if (checkout === 'dedicated') {
+    return { id, checkout: 'dedicated' };
+  }
+  return { id, checkout: 'invalid' };
 }
 
 /**
@@ -333,6 +371,7 @@ export async function parseProject(openspecPath: string): Promise<ParseResult<Pr
           legacyProjectDoc,
           migrationState: determineMigrationState('', legacyProjectDoc),
           pointerStoreId: null,
+          pointerStoreCheckout: null,
           referenceStoreIds: [],
         },
         errors,
@@ -341,6 +380,7 @@ export async function parseProject(openspecPath: string): Promise<ParseResult<Pr
     }
 
     const parsedConfig = (config.value ?? {}) as ParsedConfigFile;
+    const pointerStore = normalizePointerStore(parsedConfig.store);
     const aiContext = normalizeText(parsedConfig.context);
     const schema = normalizeText(parsedConfig.schema);
     const artifactRules = normalizeRules(parsedConfig.rules);
@@ -374,7 +414,8 @@ export async function parseProject(openspecPath: string): Promise<ParseResult<Pr
         planningContext,
         legacyProjectDoc,
         migrationState,
-        pointerStoreId: normalizePointerStoreId(parsedConfig.store),
+        pointerStoreId: pointerStore?.id ?? null,
+        pointerStoreCheckout: pointerStore?.checkout ?? null,
         referenceStoreIds: normalizeReferenceStoreIds(parsedConfig.references),
       },
       errors,

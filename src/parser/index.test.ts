@@ -25,6 +25,7 @@ function createOpenSpecData(): OpenSpecData {
       legacyProjectDoc: null,
       migrationState: 'config-only',
       pointerStoreId: null,
+      pointerStoreCheckout: null,
       referenceStoreIds: [],
     },
     specs: [

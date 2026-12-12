@@ -11,12 +11,18 @@ export interface Project {
   /**
    * Read-only Store relationship facts derived from `openspec/config.yaml`.
    * `pointerStoreId` is the `store:` pointer target (externalized planning).
+   * `pointerStoreCheckout` is its checkout mode (OpenSpec 2.4.0+ map form):
+   * `shared` for a plain id, `invalid` for a map the CLI rejects, null when
+   * no `store:` is declared.
    * `referenceStoreIds` are the `references:` read-only context targets.
    * These are never used to create or modify planning data.
    */
   pointerStoreId: string | null;
+  pointerStoreCheckout: PointerStoreCheckout | null;
   referenceStoreIds: string[];
 }
+
+export type PointerStoreCheckout = 'shared' | 'dedicated' | 'invalid';
 
 export interface PlanningContextSource {
   path: string;
@@ -80,6 +86,16 @@ export type LifecycleActionsResult =
   | { status: 'ok'; configPath: string; line: number; hooks: LifecycleHookActions[] }
   | { status: 'invalid'; configPath: string; line: number; issues: string[] }
   | { status: 'unavailable' };
+
+/**
+ * Where a dedicated `store:` checkout resolves for a project (OpenSpec 2.4.0+),
+ * as `openspec context --json` reports it. `bound` carries the bound checkout
+ * and the binding file; `error` carries the CLI's first error code and message.
+ */
+export type StoreCheckoutResult =
+  | { kind: 'bound'; storeId: string | null; path: string; binding: string }
+  | { kind: 'error'; code: string; message: string }
+  | { kind: 'unavailable' };
 
 export interface LegacyProjectDoc {
   path: string;

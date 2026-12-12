@@ -60,8 +60,8 @@ test('Dashboard card requires pointerStoreId or referenceStoreIds, not just stor
 
   assert.match(
     source,
-    /\{#if storeRelationship && \(storeRelationship\.pointerStoreId \|\| storeRelationship\.referenceStoreIds\.length > 0\)\}/,
-    'Card should render only when pointerStoreId or references exist',
+    /\{#if storeRelationship && \(storeRelationship\.pointerStoreId \|\| dedicatedStoreLine \|\| storeRelationship\.referenceStoreIds\.length > 0\)\}/,
+    'Card should render only for a pointer (shared, dedicated, or invalid) or references',
   );
 });
 
@@ -165,7 +165,7 @@ test('Dashboard shows pointer store with Open planning Store action', async () =
 
   assert.match(
     source,
-    /\{#if storeRelationship\.pointerStoreId\}/,
+    /\{:else if storeRelationship\.pointerStoreId\}/,
     'Should show pointer section when pointerStoreId exists',
   );
   assert.match(
@@ -394,7 +394,7 @@ test('Dashboard Store relationship renders as one compact navigation bar', async
   );
   assert.match(
     barSection,
-    /\{#if storeRelationship\.pointerStoreId\}/,
+    /\{:else if storeRelationship\.pointerStoreId\}/,
     'Bar should contain the pointer store segment',
   );
   assert.match(
@@ -448,8 +448,8 @@ test('Dashboard pure Store root still gets only the header badge, not the bar', 
   // Bar render condition still requires pointer or references
   assert.match(
     source,
-    /\{#if storeRelationship && \(storeRelationship\.pointerStoreId \|\| storeRelationship\.referenceStoreIds\.length > 0\)\}/,
-    'Bar should render only for pointer or references projects, never pure Store roots',
+    /\{#if storeRelationship && \(storeRelationship\.pointerStoreId \|\| dedicatedStoreLine \|\| storeRelationship\.referenceStoreIds\.length > 0\)\}/,
+    'Bar should render only for pointer or references projects, never pure Store roots (dedicatedStoreLine is null without a pointer)',
   );
 });
 

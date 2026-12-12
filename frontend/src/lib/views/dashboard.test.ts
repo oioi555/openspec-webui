@@ -648,3 +648,73 @@ test('Dashboard header button opens the Projects panel and the outline shows Pro
   assert.match(source, /related: \{ kind: 'project-status' \}/);
   assert.doesNotMatch(source, /projectListEntries|openProjectSelector|FolderPen/);
 });
+
+// ---------------------------------------------------------------------------
+// Dedicated store checkouts (OpenSpec 2.4.0+)
+// ---------------------------------------------------------------------------
+
+test('Dashboard asks for the store checkout only for dedicated or invalid declarations', async () => {
+  const source = await dashboardSource;
+
+  // The endpoint is reached only through the loader...
+  assert.equal(source.match(/getStoreCheckout\b/g)?.length, 2, 'imported once and passed to the loader once');
+  assert.match(source, /createStoreCheckoutLoader\(getStoreCheckout,/);
+  // ...and every load is gated on the checkout mode, so shared pointers never ask.
+  const loads = source.match(/storeCheckoutLoader\.load\(/g) ?? [];
+  const gatedLoads = source.match(/needsStoreCheckout\(pointerStoreCheckout\)\)\s*\{\s*(?:untrack\(\(\) => )?(?:void )?storeCheckoutLoader\.load\(/g) ?? [];
+  assert.equal(loads.length, 2);
+  assert.equal(gatedLoads.length, loads.length);
+});
+
+test('Dashboard reloads the store checkout on refresh, project switch, and page visibility', async () => {
+  const source = await dashboardSource;
+
+  assert.match(source, /void project\.value;\s*const projectId = storeCheckoutProjectId;/);
+  assert.match(source, /document\.addEventListener\('visibilitychange', onVisibilityChange\)/);
+  assert.match(source, /return \(\) => document\.removeEventListener\('visibilitychange', onVisibilityChange\)/);
+  assert.match(source, /storeCheckoutLoader\.clear\(\)/);
+});
+
+test('Dashboard Store line renders every dedicated checkout state', async () => {
+  const source = await dashboardSource;
+
+  assert.match(source, /\{#if dedicatedStoreLine\}/);
+  assert.match(source, /dedicatedStoreLine\.kind === 'bound'[\s\S]*m\.dashboard_store_dedicated_badge[\s\S]*dedicatedStoreLine\.path[\s\S]*onclick=\{handleOpenPlanningStore\}/);
+  for (const message of [
+    'dashboard_store_checkout_checking',
+    'dashboard_store_checkout_unbound',
+    'dashboard_store_checkout_broken',
+    'dashboard_store_checkout_error',
+    'dashboard_store_checkout_unavailable',
+    'dashboard_store_checkout_unavailable_no_id',
+    'dashboard_store_checkout_unbound_hint',
+    'dashboard_store_checkout_broken_hint',
+  ]) {
+    assert.match(source, new RegExp(`m\\.${message}\\b`), message);
+  }
+  assert.match(source, /data-testid="store-checkout-cli-message">\{dedicatedStoreLine\.message\}/);
+  assert.match(source, /<code[^>]*>openspec store unbind<\/code>/);
+  assert.match(source, /<code[^>]*>openspec store bind &lt;path&gt;<\/code>/);
+});
+
+test('Dashboard Store line offers no bind, unbind, or checkout action', async () => {
+  const source = await dashboardSource;
+  const start = source.indexOf('{#if dedicatedStoreLine}');
+  const end = source.indexOf('{:else if storeRelationship.pointerStoreId}');
+  assert.ok(start > 0 && end > start);
+  const segment = source.slice(start, end);
+
+  // The only action is opening the bound checkout.
+  assert.equal(segment.match(/onclick=/g)?.length, 1);
+  assert.match(segment, /onclick=\{handleOpenPlanningStore\}/);
+  assert.doesNotMatch(segment, /\.fix\b/);
+  assert.doesNotMatch(source, /store\/bind|store-checkout\/(?:bind|unbind)|method: 'POST'[^\n]*store-checkout/);
+});
+
+test('Dashboard opens the planning Store through the resolved target, not the Store id alone', async () => {
+  const source = await dashboardSource;
+
+  assert.match(source, /const target = resolvePlanningStoreTarget\(\s*\{ id: rel\.pointerStoreId, checkout: rel\.pointerStoreCheckout \},\s*dedicatedStoreLine,/);
+  assert.match(source, /projectStore\.addProject\(target\.path\)/);
+  assert.match(source, /storeRelationship\.pointerStoreCheckout !== 'shared'\) return null;/);
+});

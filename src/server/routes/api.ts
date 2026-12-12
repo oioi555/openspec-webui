@@ -3,7 +3,7 @@ import type { OpenSpecData } from '../../parser/index.js';
 import { parseSpec, parseChangeByName, searchOpenSpec } from '../../parser/index.js';
 import { buildSpecRelatedChanges } from '../../parser/spec-relations.js';
 import {
-  normalizePointerStoreId,
+  normalizePointerStore,
   normalizeReferenceStoreIds,
 } from '../../parser/project.js';
 import {
@@ -28,6 +28,7 @@ import type { ProjectSummaryService } from '../project-summaries.js';
 import { readFile } from 'fs/promises';
 import { parseConfigYaml, readConfigKeyLine, resolveRootConfigPath } from '../../parser/config-yaml.js';
 import { readLifecycleActions } from '../lifecycle-actions.js';
+import { readStoreCheckout } from '../store-checkout.js';
 import type {
   ValidationItem,
   ValidationItemSeverity,
@@ -35,6 +36,7 @@ import type {
   ValidationItemType,
   ValidationResult,
   ValidationErrorContext,
+  PointerStoreCheckout,
 } from '../../shared/types.js';
 import { readdirSync, statSync, existsSync } from 'fs';
 import { join, resolve, dirname } from 'path';
@@ -124,8 +126,15 @@ export function buildValidationCommandString(args: string[]): string {
 
 export interface ProjectRelationshipFacts {
   pointerStoreId: string | null;
+  pointerStoreCheckout: PointerStoreCheckout | null;
   referenceStoreIds: string[];
 }
+
+const NO_RELATIONSHIP_FACTS: ProjectRelationshipFacts = {
+  pointerStoreId: null,
+  pointerStoreCheckout: null,
+  referenceStoreIds: [],
+};
 
 /**
  * Derive read-only Store relationship facts from a project root's
@@ -138,14 +147,14 @@ export async function deriveProjectRelationshipFacts(
 ): Promise<ProjectRelationshipFacts> {
   const configPath = await resolveRootConfigPath(projectRoot);
   if (!configPath) {
-    return { pointerStoreId: null, referenceStoreIds: [] };
+    return { ...NO_RELATIONSHIP_FACTS };
   }
 
   try {
     const configContent = await readFile(configPath, 'utf-8');
     const config = parseConfigYaml(configContent);
     if (config.status === 'invalid') {
-      return { pointerStoreId: null, referenceStoreIds: [] };
+      return { ...NO_RELATIONSHIP_FACTS };
     }
 
     const parsed = (config.value ?? {}) as {
@@ -153,12 +162,14 @@ export async function deriveProjectRelationshipFacts(
       references?: unknown;
     };
 
+    const pointerStore = normalizePointerStore(parsed.store);
     return {
-      pointerStoreId: normalizePointerStoreId(parsed.store),
+      pointerStoreId: pointerStore?.id ?? null,
+      pointerStoreCheckout: pointerStore?.checkout ?? null,
       referenceStoreIds: normalizeReferenceStoreIds(parsed.references),
     };
   } catch {
-    return { pointerStoreId: null, referenceStoreIds: [] };
+    return { ...NO_RELATIONSHIP_FACTS };
   }
 }
 
@@ -379,6 +390,16 @@ export async function registerApiRoutes(
     }
 
     return readLifecycleActions(context.projectRoot);
+  });
+
+  // Where a dedicated `store:` checkout resolves for the project (OpenSpec 2.4.0+)
+  fastify.get('/api/store-checkout', async (request, reply) => {
+    const context = await resolveProjectContext(request, reply);
+    if (!context) {
+      return reply;
+    }
+
+    return readStoreCheckout(context.projectRoot);
   });
 
   // Get all specs

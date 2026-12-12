@@ -26,6 +26,7 @@ import {
   type SearchResult,
   type Spec,
   type LifecycleActionsResult,
+  type StoreCheckoutResult,
   type SpecSummary,
   type Stats,
   type StoreDiscoveryResult,
@@ -70,6 +71,7 @@ export type {
   SearchResult,
   Spec,
   LifecycleActionsResult,
+  StoreCheckoutResult,
   SpecDelta,
   SpecSummary,
   Stats,
@@ -238,6 +240,10 @@ export async function activateProject(id: string): Promise<ProjectSelectionRespo
 /** Lifecycle actions for the active project; `unavailable` on CLIs before 2.3.0. */
 export async function getLifecycleActions(): Promise<LifecycleActionsResult> {
   return fetchApi<LifecycleActionsResult>('/lifecycle-actions');
+}
+
+export async function getStoreCheckout(): Promise<StoreCheckoutResult> {
+  return fetchApi<StoreCheckoutResult>('/store-checkout');
 }
 
 export async function getSpecs(): Promise<SpecSummary[]> {

@@ -19,6 +19,7 @@ function createProject(overrides: Partial<ProjectEntry> = {}): ProjectEntry {
     addedAt: Date.now(),
     lastOpenedAt: Date.now(),
     pointerStoreId: null,
+    pointerStoreCheckout: null,
     referenceStoreIds: [],
     ...overrides,
   };
@@ -276,7 +277,31 @@ test('resolveStoreRelationship detects pointer', () => {
   );
 
   assert.equal(rel.pointerStoreId, 's1');
+  assert.equal(rel.pointerStoreCheckout, 'shared');
   assert.equal(rel.pointerStoreRoot, '/planning');
+  assert.equal(rel.hasRelationship, true);
+});
+
+test('resolveStoreRelationship never resolves a dedicated pointer to the registered checkout', () => {
+  const stores = [createStore({ id: 's1', root: '/planning' })];
+  const rel = resolveStoreRelationship(
+    { path: '/my-project', pointerStoreId: 's1', pointerStoreCheckout: 'dedicated', referenceStoreIds: [] },
+    stores,
+  );
+
+  assert.equal(rel.pointerStoreCheckout, 'dedicated');
+  assert.equal(rel.pointerStoreRoot, null);
+  assert.equal(rel.hasRelationship, true);
+});
+
+test('resolveStoreRelationship keeps an invalid store map without an id as a relationship', () => {
+  const rel = resolveStoreRelationship(
+    { path: '/my-project', pointerStoreId: null, pointerStoreCheckout: 'invalid', referenceStoreIds: [] },
+    [],
+  );
+
+  assert.equal(rel.pointerStoreId, null);
+  assert.equal(rel.pointerStoreCheckout, 'invalid');
   assert.equal(rel.hasRelationship, true);
 });
 

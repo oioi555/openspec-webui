@@ -130,8 +130,27 @@ test('deriveProjectRelationshipFacts reads config.yaml without modifying the fil
     const after = await snapshotDir(root);
 
     assert.equal(facts.pointerStoreId, 'my-store');
+    assert.equal(facts.pointerStoreCheckout, 'shared');
     assert.deepEqual(facts.referenceStoreIds, ['ref-one', 'ref-two']);
     assertDirInvariant(before, after, 'config.yaml derivation');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('deriveProjectRelationshipFacts reads the store map form with its checkout mode', async () => {
+  const root = await createRelationshipFixture('openspec-webui-rel-map-');
+  try {
+    await writeFile(
+      join(root, 'openspec', 'config.yaml'),
+      `store:\n  id: team-plans\n  checkout: dedicated\n`,
+      'utf8'
+    );
+
+    const facts = await deriveProjectRelationshipFacts(root);
+
+    assert.equal(facts.pointerStoreId, 'team-plans');
+    assert.equal(facts.pointerStoreCheckout, 'dedicated');
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -192,6 +211,7 @@ test('deriveProjectRelationshipFacts leaves the filesystem unchanged when config
     const after = await snapshotDir(root);
 
     assert.equal(facts.pointerStoreId, null);
+    assert.equal(facts.pointerStoreCheckout, null);
     assert.deepEqual(facts.referenceStoreIds, []);
     assertDirInvariant(before, after, 'absent config derivation');
   } finally {

@@ -99,6 +99,8 @@ export interface Project {
   } | null;
   migrationState: 'config-only' | 'legacy-present' | 'migration-needed';
   pointerStoreId: string | null;
+  /** `store:` checkout mode (OpenSpec 2.4.0+ map form); null when no `store:` is declared */
+  pointerStoreCheckout: PointerStoreCheckout | null;
   referenceStoreIds: string[];
 }
 
@@ -109,8 +111,12 @@ export interface ProjectEntry {
   addedAt: number;
   lastOpenedAt: number;
   pointerStoreId: string | null;
+  /** `store:` checkout mode (OpenSpec 2.4.0+ map form); null when no `store:` is declared */
+  pointerStoreCheckout: PointerStoreCheckout | null;
   referenceStoreIds: string[];
 }
+
+export type PointerStoreCheckout = 'shared' | 'dedicated' | 'invalid';
 
 // Store Discovery Types (mirrors src/shared/types.ts)
 
@@ -469,6 +475,12 @@ export interface LifecycleHookActions {
 }
 
 /** Lifecycle actions for the project (OpenSpec 2.3.0+); `line` is the `lifecycle:` key's line. */
+/** Where a dedicated `store:` checkout resolves (mirrors src/shared/types.ts). */
+export type StoreCheckoutResult =
+  | { kind: 'bound'; storeId: string | null; path: string; binding: string }
+  | { kind: 'error'; code: string; message: string }
+  | { kind: 'unavailable' };
+
 export type LifecycleActionsResult =
   | { status: 'ok'; configPath: string; line: number; hooks: LifecycleHookActions[] }
   | { status: 'invalid'; configPath: string; line: number; issues: string[] }

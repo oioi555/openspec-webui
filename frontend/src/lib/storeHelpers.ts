@@ -1,4 +1,4 @@
-import type { ProjectEntry, StoreRecord } from './types/api';
+import type { PointerStoreCheckout, ProjectEntry, StoreRecord } from './types/api';
 
 /**
  * Unified row in the flat project selector list.
@@ -156,11 +156,17 @@ export function isStoreRoot(
  * Derive the store relationship for the active project.
  */
 export function resolveStoreRelationship(
-  project: { path: string; pointerStoreId: string | null; referenceStoreIds: string[] } | null,
+  project: {
+    path: string;
+    pointerStoreId: string | null;
+    pointerStoreCheckout?: PointerStoreCheckout | null;
+    referenceStoreIds: string[];
+  } | null,
   stores: StoreRecord[],
 ): {
   isStoreRoot: boolean;
   pointerStoreId: string | null;
+  pointerStoreCheckout: PointerStoreCheckout | null;
   pointerStoreRoot: string | null;
   referenceStoreIds: string[];
   hasRelationship: boolean;
@@ -169,6 +175,7 @@ export function resolveStoreRelationship(
     return {
       isStoreRoot: false,
       pointerStoreId: null,
+      pointerStoreCheckout: null,
       pointerStoreRoot: null,
       referenceStoreIds: [],
       hasRelationship: false,
@@ -177,14 +184,20 @@ export function resolveStoreRelationship(
 
   const storeRoot = isStoreRoot(project.path, stores);
   const pointerStoreId = project.pointerStoreId;
-  const pointerStoreRoot = pointerStoreId ? resolveStoreRoot(pointerStoreId, [], stores) : null;
+  // A plain `store: <id>` from a server that predates the map form is shared.
+  const pointerStoreCheckout = project.pointerStoreCheckout ?? (pointerStoreId !== null ? 'shared' : null);
+  // Only a shared pointer resolves to the registered checkout.
+  const pointerStoreRoot =
+    pointerStoreId && pointerStoreCheckout === 'shared' ? resolveStoreRoot(pointerStoreId, [], stores) : null;
   const referenceStoreIds = project.referenceStoreIds;
 
   return {
     isStoreRoot: storeRoot,
     pointerStoreId,
+    pointerStoreCheckout,
     pointerStoreRoot,
     referenceStoreIds,
-    hasRelationship: storeRoot || pointerStoreId !== null || referenceStoreIds.length > 0,
+    hasRelationship:
+      storeRoot || pointerStoreId !== null || pointerStoreCheckout !== null || referenceStoreIds.length > 0,
   };
 }

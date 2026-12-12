@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { parseProject } from './project.js';
+import { normalizePointerStore, parseProject } from './project.js';
 
 const tempDirs: string[] = [];
 
@@ -175,10 +175,47 @@ test('parseProject parses store pointer and references relationship facts', asyn
 
   assert.deepEqual(result.errors, []);
   assert.equal(result.data?.pointerStoreId, 'planning-store-1');
+  assert.equal(result.data?.pointerStoreCheckout, 'shared');
   assert.deepEqual(result.data?.referenceStoreIds, ['ref-store-a', 'ref-store-b']);
 });
 
-test('parseProject degrades invalid optional store shapes to null/empty', async () => {
+test('parseProject reads the store map form with a dedicated checkout', async () => {
+  const openspecPath = await createProjectFixture('dedicated-pointer-project', {
+    configYaml: `store:\n  id: team-plans\n  checkout: dedicated\n`,
+  });
+
+  const result = await parseProject(openspecPath);
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.data?.pointerStoreId, 'team-plans');
+  assert.equal(result.data?.pointerStoreCheckout, 'dedicated');
+});
+
+test('normalizePointerStore reads a plain id and the map form like the OpenSpec CLI', () => {
+  assert.deepEqual(normalizePointerStore('team-plans'), { id: 'team-plans', checkout: 'shared' });
+  assert.deepEqual(normalizePointerStore('  team-plans  '), { id: 'team-plans', checkout: 'shared' });
+  assert.deepEqual(normalizePointerStore({ id: 'team-plans' }), { id: 'team-plans', checkout: 'shared' });
+  assert.deepEqual(normalizePointerStore({ id: 'team-plans', checkout: 'shared' }), { id: 'team-plans', checkout: 'shared' });
+  assert.deepEqual(normalizePointerStore({ id: 'team-plans', checkout: 'dedicated' }), { id: 'team-plans', checkout: 'dedicated' });
+});
+
+test('normalizePointerStore marks a store map the CLI rejects as invalid', () => {
+  assert.deepEqual(normalizePointerStore({ id: 'team-plans', checkout: 'isolated' }), { id: 'team-plans', checkout: 'invalid' });
+  assert.deepEqual(normalizePointerStore({ id: 'team-plans', chekout: 'dedicated' }), { id: 'team-plans', checkout: 'invalid' });
+  assert.deepEqual(normalizePointerStore({ checkout: 'dedicated' }), { id: null, checkout: 'invalid' });
+  assert.deepEqual(normalizePointerStore({ id: '  ', checkout: 'dedicated' }), { id: null, checkout: 'invalid' });
+  assert.deepEqual(normalizePointerStore({ id: 42 }), { id: null, checkout: 'invalid' });
+});
+
+test('normalizePointerStore keeps other shapes as no declaration', () => {
+  assert.equal(normalizePointerStore(undefined), null);
+  assert.equal(normalizePointerStore(''), null);
+  assert.equal(normalizePointerStore(42), null);
+  assert.equal(normalizePointerStore(true), null);
+  assert.equal(normalizePointerStore(['team-plans']), null);
+});
+
+test('parseProject reports an id-less store map as invalid and degrades other optional shapes', async () => {
   const openspecPath = await createProjectFixture('degraded-shapes-project', {
     configYaml: `schema: default-workflow\ncontext: |\n  Degraded shapes context.\nstore:\n  nested: object\nreferences: not-an-array\n`,
   });
@@ -187,6 +224,7 @@ test('parseProject degrades invalid optional store shapes to null/empty', async 
 
   assert.deepEqual(result.errors, []);
   assert.equal(result.data?.pointerStoreId, null);
+  assert.equal(result.data?.pointerStoreCheckout, 'invalid');
   assert.deepEqual(result.data?.referenceStoreIds, []);
 });
 

@@ -224,6 +224,11 @@ if (process.argv[2] === 'lifecycle' && process.argv[3] === 'actions') {
   process.exit(Number(process.env.LIFECYCLE_EXIT_CODE || '0'));
 }
 
+if (process.argv[2] === 'context' && process.argv.includes('--json') && process.env.CONTEXT_OUTPUT) {
+  process.stdout.write(process.env.CONTEXT_OUTPUT.replaceAll('__CWD__', JSON.stringify(cwd).slice(1, -1)));
+  process.exit(Number(process.env.CONTEXT_EXIT_CODE || '0'));
+}
+
 if (process.argv[2] === 'store' && process.argv[3] === 'list') {
   process.stdout.write(process.env.STORE_LIST_OUTPUT || '{"stores":[],"status":[]}');
   process.exit(Number(process.env.STORE_LIST_EXIT_CODE || '0'));
@@ -1474,6 +1479,56 @@ test('lifecycle-actions returns CLI actions with the config line, and is unavail
   }
 });
 
+test('store-checkout reports the bound checkout, the CLI error, and unavailable without an answer', async () => {
+  const configHome = await createTempDir('openspec-webui-store-checkout-cfg-');
+  process.env.XDG_CONFIG_HOME = configHome;
+  const projectRoot = await createProjectFixture('dedicated-project');
+  await installFakeOpenSpecCommand({ readyProjectRoots: new Set([projectRoot]) });
+
+  const runtime = await startServer();
+
+  try {
+    await apiJson(runtime.baseUrl, '/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: projectRoot }),
+    });
+
+    // A CLI that answers `context` with something else (here: no handler).
+    const unavailable = await apiJson(runtime.baseUrl, '/api/store-checkout');
+    assert.equal(unavailable.response.status, 200);
+    assert.deepEqual(unavailable.body, { kind: 'unavailable' });
+
+    process.env.CONTEXT_OUTPUT = JSON.stringify({
+      root: {
+        path: '__CWD__/openspec/.local/team-plans',
+        source: 'declared',
+        store_id: 'team-plans',
+        binding: '__CWD__/openspec/.local/store-checkout.yaml',
+      },
+      members: [],
+      status: [],
+    });
+    const bound = await apiJson(runtime.baseUrl, '/api/store-checkout');
+    assert.equal(bound.body.kind, 'bound');
+    assert.equal(bound.body.storeId, 'team-plans');
+    assert.equal(realpathSync(bound.body.path.replace(/[\\/]openspec[\\/]\.local[\\/]team-plans$/, '')), realpathSync(projectRoot));
+
+    process.env.CONTEXT_OUTPUT = JSON.stringify({
+      root: null,
+      members: [],
+      status: [{ severity: 'error', code: 'store_checkout_unbound', message: 'Needs a checkout.', fix: 'Agent text.', recovery: 'agent' }],
+    });
+    process.env.CONTEXT_EXIT_CODE = '1';
+    const unbound = await apiJson(runtime.baseUrl, '/api/store-checkout');
+    assert.deepEqual(unbound.body, { kind: 'error', code: 'store_checkout_unbound', message: 'Needs a checkout.' });
+  } finally {
+    delete process.env.CONTEXT_OUTPUT;
+    delete process.env.CONTEXT_EXIT_CODE;
+    await runtime.close();
+  }
+});
+
 test('validate keeps lifecycle config items with the config file path and lifecycle line', async () => {
   const configHome = await createTempDir('openspec-webui-validate-config-cfg-');
   process.env.XDG_CONFIG_HOME = configHome;
@@ -2055,6 +2110,7 @@ test('GET /api/projects includes read-only relationship facts derived from confi
     assert.equal(result.response.status, 200);
     assert.equal(result.body.projects.length, 1);
     assert.equal(result.body.projects[0].pointerStoreId, 'planning-store-1');
+    assert.equal(result.body.projects[0].pointerStoreCheckout, 'shared');
     assert.deepEqual(result.body.projects[0].referenceStoreIds, ['ref-a', 'ref-b']);
   } finally {
     await runtime.close();

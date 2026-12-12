@@ -83,6 +83,7 @@ function createData(openspecPath: string): OpenSpecData {
       legacyProjectDoc: null,
       migrationState: 'config-only',
       pointerStoreId: null,
+      pointerStoreCheckout: null,
       referenceStoreIds: [],
     },
     specs: [],
