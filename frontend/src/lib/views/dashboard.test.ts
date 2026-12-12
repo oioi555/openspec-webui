@@ -13,6 +13,12 @@ import { test } from 'node:test';
 // ---------------------------------------------------------------------------
 
 const dashboardSource = readFile(new URL('./Dashboard.svelte', import.meta.url), 'utf8');
+
+// The Store line moved into its own component, shared with Project Setup.
+const storeLineSource = readFile(
+  new URL('../components/project-setup/StoreRelationshipLine.svelte', import.meta.url),
+  'utf8',
+);
 const commandBarSource = readFile(
   new URL('../components/shared/CommandShortcutBar.svelte', import.meta.url),
   'utf8',
@@ -604,39 +610,18 @@ test('Dashboard recent activity items use restrained tiles without floating-card
 test('Dashboard fetches lifecycle actions on load and on every project refresh, ignoring stale responses', async () => {
   const source = await dashboardSource;
 
-  assert.match(source, /const current = project\.value;\s*const request = \+\+lifecycleRequest;/);
-  assert.match(source, /getLifecycleActions\(\)/);
-  assert.match(source, /if \(request === lifecycleRequest\) lifecycleActions = result;/);
+  // Stale answers are dropped by the loader (see lifecycleActionsCore.test.ts).
+  assert.match(source, /createLifecycleActionsLoader\(getLifecycleActions, \(result\) => \{\s*lifecycleActions = result;/);
+  assert.match(source, /const current = project\.value;\s*untrack\(\(\) => \(current \? void lifecycleLoader\.load\(\) : lifecycleLoader\.clear\(\)\)\);/);
   assert.match(source, /let lifecycleSection = \$derived\(getLifecycleSectionState\(lifecycleActions\)\);/);
-});
-
-test('Dashboard Lifecycle Actions section renders hidden, empty, invalid, and list states', async () => {
-  const source = await dashboardSource;
-
-  assert.match(source, /\{#if lifecycleSection\.kind !== 'hidden'\}/);
-  assert.match(source, /\{#if lifecycleSection\.kind === 'invalid'\}[\s\S]*\{#each lifecycleSection\.issues as issue\}/);
-  assert.match(source, /\{:else if lifecycleSection\.kind === 'list'\}[\s\S]*\{#each lifecycleSection\.hooks as hookEntry/);
-  assert.match(source, /\{action\.title\}[\s\S]*\{action\.mode\}[\s\S]*\{#if action\.description\}[\s\S]*\{action\.instructions\}/);
-  assert.match(source, /t\(m\.dashboard_no_lifecycle_actions\)/);
-});
-
-test('Dashboard planning context sections open config.yaml at their key line', async () => {
-  const source = await dashboardSource;
-
-  for (const key of ['context', 'rules', 'schema']) {
-    assert.match(source, new RegExp(`openConfigAt\\(getPlanningConfigTarget\\(parsedPlanningContext, '${key}'\\)\\)`));
-  }
-  assert.match(source, /openConfigAt\(lifecycleSection\.target\)/);
-  assert.match(source, /openConfigAt\(getPlanningConfigTarget\(invalidPlanningContext, null\)\)/);
-  assert.match(source, /openLocalFile\(target\.path, target\.line\)/);
-  assert.match(source, /title=\{openConfigLabel\}/);
 });
 
 test('Dashboard cards carry outline ids and publish the outline', async () => {
   const source = await dashboardSource;
   assert.match(source, /<SurfaceCard id=\{DASHBOARD_OUTLINE_IDS\.activeChanges\}/);
   assert.match(source, /<SurfaceCard id=\{DASHBOARD_OUTLINE_IDS\.recentActivity\}/);
-  assert.match(source, /<SurfaceCard id=\{DASHBOARD_OUTLINE_IDS\.planningContext\}/);
+  // The planning context card moved to Project Setup.
+  assert.doesNotMatch(source, /DASHBOARD_OUTLINE_IDS\.planningContext|<PlanningContextSections|openDocumentation|FIXED_LABELS\.dashboard\.focusSection/);
   assert.match(source, /outlineStore\.publish\(dashboardTabId/);
 });
 
@@ -654,7 +639,7 @@ test('Dashboard header button opens the Projects panel and the outline shows Pro
 // ---------------------------------------------------------------------------
 
 test('Dashboard asks for the store checkout only for dedicated or invalid declarations', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   // The endpoint is reached only through the loader...
   assert.equal(source.match(/getStoreCheckout\b/g)?.length, 2, 'imported once and passed to the loader once');
@@ -667,7 +652,7 @@ test('Dashboard asks for the store checkout only for dedicated or invalid declar
 });
 
 test('Dashboard reloads the store checkout on refresh, project switch, and page visibility', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   assert.match(source, /void project\.value;\s*const projectId = storeCheckoutProjectId;/);
   assert.match(source, /document\.addEventListener\('visibilitychange', onVisibilityChange\)/);
@@ -676,7 +661,7 @@ test('Dashboard reloads the store checkout on refresh, project switch, and page 
 });
 
 test('Dashboard Store line renders every dedicated checkout state', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   assert.match(source, /\{#if dedicatedStoreLine\}/);
   assert.match(source, /dedicatedStoreLine\.kind === 'bound'[\s\S]*m\.dashboard_store_dedicated_badge[\s\S]*dedicatedStoreLine\.path[\s\S]*onclick=\{handleOpenPlanningStore\}/);
@@ -698,9 +683,9 @@ test('Dashboard Store line renders every dedicated checkout state', async () => 
 });
 
 test('Dashboard Store line offers no bind, unbind, or checkout action', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
   const start = source.indexOf('{#if dedicatedStoreLine}');
-  const end = source.indexOf('{:else if storeRelationship.pointerStoreId}');
+  const end = source.indexOf('{:else if storeRelationship?.pointerStoreId}');
   assert.ok(start > 0 && end > start);
   const segment = source.slice(start, end);
 
@@ -712,9 +697,64 @@ test('Dashboard Store line offers no bind, unbind, or checkout action', async ()
 });
 
 test('Dashboard opens the planning Store through the resolved target, not the Store id alone', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   assert.match(source, /const target = resolvePlanningStoreTarget\(\s*\{ id: rel\.pointerStoreId, checkout: rel\.pointerStoreCheckout \},\s*dedicatedStoreLine,/);
   assert.match(source, /projectStore\.addProject\(target\.path\)/);
   assert.match(source, /storeRelationship\.pointerStoreCheckout !== 'shared'\) return null;/);
+});
+
+test('Dashboard shows the Project Setup summary and the Store navigation in one line', async () => {
+  const source = await dashboardSource;
+  const line = source.indexOf('<StoreRelationshipLine references="collapsed" lead={projectSetupLead} />');
+  const summaryCards = source.indexOf('<!-- Summary Cards -->');
+  // One card, directly below the header and above the summary cards; no second Store line.
+  assert.ok(line > source.indexOf('</h1>') && line < summaryCards);
+  assert.equal(source.match(/<StoreRelationshipLine/g)?.length, 1);
+  assert.doesNotMatch(source, /<InteractiveCard[^>]*>\s*<button[^>]*dashboard-project-setup-summary/);
+  // The lead is the part that opens Project Setup.
+  assert.match(source, /\{#snippet projectSetupLead\(\)\}[\s\S]*data-testid="dashboard-project-setup-summary"[\s\S]*onclick=\{\(\) => tabStore\.openProjectSetup\(\)\}[\s\S]*\{\/snippet\}/);
+  assert.match(source, /\{FIXED_LABELS\.common\.projectSetup\}/);
+  // It opens another tab, so it shows no chevron (a chevron means a collapsed section here).
+  const lead = source.slice(source.indexOf('{#snippet projectSetupLead()}'), source.indexOf('{/snippet}'));
+  assert.doesNotMatch(lead, /Chevron/);
+  // Unknown parts are left out, and a pointer project's schema is the Store's.
+  assert.match(source, /getProjectSetupSummary\(project\.value, lifecycleSection, isPointerProject\(project\.value\)\)/);
+  assert.match(source, /\{#if projectSetupSummary\.schema\}/);
+  assert.match(source, /\{#if projectSetupSummary\.lifecycleActionCount !== null\}/);
+  assert.match(source, /t\(m\.dashboard_setup_lifecycle_count, \{ count: projectSetupSummary\.lifecycleActionCount \}\)/);
+});
+
+test('Store line renders an optional lead first in its row, even without a Store relationship', async () => {
+  const source = await storeLineSource;
+  assert.match(source, /lead\?: Snippet;/);
+  assert.match(source, /\{#if lead \|\| hasStoreContent\}/);
+  assert.match(source, /<div class="flex flex-wrap items-center gap-3 px-4 py-3">\s*\{#if lead\}\s*\{@render lead\(\)\}/);
+  // A divider separates the lead from Store content only when both are shown.
+  assert.match(source, /\{@render lead\(\)\}\s*\{#if hasStoreContent\}\s*<span class="h-5 w-px shrink-0 bg-border" aria-hidden="true"><\/span>/);
+  // Project Setup renders the line without a lead.
+  const view = await readFile(new URL('./ProjectSetup.svelte', import.meta.url), 'utf8');
+  assert.match(view, /<StoreRelationshipLine references="expanded" \/>/);
+});
+
+test('Dashboard shows each project setup problem as a notice that opens its Project Setup section', async () => {
+  const source = await dashboardSource;
+  assert.match(source, /let projectSetupNotices = \$derived\(getProjectSetupNotices\(project\.value, lifecycleSection\)\);/);
+  assert.match(source, /\{#each projectSetupNotices as notice \(notice\.kind\)\}\s*<Callout variant=\{notice\.variant\}/);
+  assert.match(source, /onclick=\{\(\) => tabStore\.openProjectSetup\(\{ initialSection: notice\.section \}\)\}/);
+  for (const kind of ['invalid-config', 'migration-needed', 'legacy-present', 'lifecycle-invalid']) {
+    assert.match(source, new RegExp(`case '${kind}':`));
+  }
+  assert.match(source, /return FIXED_LABELS\.dashboard\.invalidLifecycleConfig;/);
+  assert.match(source, /return t\(m\.dashboard_setup_invalid_config\);/);
+});
+
+test('Dashboard summary and notice messages exist in every locale', async () => {
+  for (const locale of ['en', 'ja', 'de', 'es', 'fr', 'pt-BR', 'zh-CN']) {
+    const catalog = JSON.parse(await readFile(new URL(`../../../messages/${locale}.json`, import.meta.url), 'utf8'));
+    for (const key of ['dashboard_setup_lifecycle_count', 'dashboard_setup_open', 'dashboard_setup_invalid_config']) {
+      assert.ok(catalog[key], `${locale} has ${key}`);
+    }
+    assert.match(catalog.dashboard_setup_lifecycle_count, /\{count\}/);
+  }
 });

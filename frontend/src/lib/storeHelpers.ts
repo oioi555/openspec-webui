@@ -201,3 +201,29 @@ export function resolveStoreRelationship(
       storeRoot || pointerStoreId !== null || pointerStoreCheckout !== null || referenceStoreIds.length > 0,
   };
 }
+
+/**
+ * The active project's Store relationship, or null when it has none. The
+ * project root is the registry path, not the config file path.
+ */
+export function resolveActiveStoreRelationship(
+  projectData: {
+    pointerStoreId?: string | null;
+    pointerStoreCheckout?: PointerStoreCheckout | null;
+    referenceStoreIds?: string[];
+  } | null,
+  projectPath: string | null,
+  stores: StoreRecord[],
+): ReturnType<typeof resolveStoreRelationship> | null {
+  if (!projectData || !projectPath) return null;
+  const rel = resolveStoreRelationship(
+    {
+      path: projectPath,
+      pointerStoreId: projectData.pointerStoreId ?? null,
+      pointerStoreCheckout: projectData.pointerStoreCheckout ?? null,
+      referenceStoreIds: projectData.referenceStoreIds ?? [],
+    },
+    stores,
+  );
+  return rel.hasRelationship ? rel : null;
+}

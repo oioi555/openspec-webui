@@ -22,6 +22,7 @@
   import { tabStore } from '$lib/state/tabs.svelte.ts';
   import { toolReferenceStore } from '$lib/state/toolReference.svelte.ts';
   import { resolveStoreRelationship } from '$lib/storeHelpers';
+  import { PROJECT_SETUP_OUTLINE_IDS } from '$lib/outlineEntries';
 
   interface Props {
     /** Called after a row was chosen, e.g. to close the narrow overlay. */
@@ -101,6 +102,11 @@
     tabStore.openSettings({ initialSection: section });
   }
 
+  function openProjectSetupStore() {
+    onNavigate?.();
+    tabStore.openProjectSetup({ initialSection: PROJECT_SETUP_OUTLINE_IDS.store });
+  }
+
   const rowClass =
     'flex w-full flex-col gap-1 border-b border-border/50 px-3 py-2.5 text-left text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground';
   const valueClass = 'block w-full min-w-0 text-xs leading-snug text-foreground/80';
@@ -129,13 +135,13 @@
 
   {#if store}
     <li>
-      <div class="flex w-full flex-col gap-1 border-b border-border/50 px-3 py-2.5 text-muted-foreground" data-testid="project-status-store">
+      <button type="button" class={rowClass} data-testid="project-status-store" onclick={openProjectSetupStore}>
         <span class="flex w-full min-w-0 items-center gap-2">
           <IconBox icon={Store} variant="info" size="sm" />
           <span class="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{t(m.project_status_store)}</span>
         </span>
         <span class={valueClass}>{storeText(store)}</span>
-      </div>
+      </button>
     </li>
   {/if}
 </ul>

@@ -166,7 +166,7 @@ test('tabs.svelte.ts includes settings in TabType and defines a regular closeabl
   assert.match(source, /SettingsSection = 'general' \| 'language' \| 'tools' \| 'commands' \| 'validation' \| 'versions'/);
 
   // normalizePath maps /settings to home (non-routable) when preserveSettings is not set
-  assert.match(source, /!options\?\.preserveSettings\s*&&\s*withLeadingSlash\s*===\s*'\/settings'/);
+  assert.match(source, /!options\?\.preserveSettings\s*&&\s*\(withLeadingSlash\s*===\s*'\/settings'/);
   assert.match(source, /createHomeTab\(\)\.path/);
 });
 
@@ -175,7 +175,8 @@ test('tabs.svelte.ts keeps browser history handling compatible with non-routable
 
   assert.match(source, /window\.addEventListener\('popstate'/);
   assert.match(source, /tabStore\.handlePath\(window\.location\.pathname, \{ history: 'none' \}\)/);
-  assert.match(source, /normalizePath\(tabInput\.path, \{ preserveSettings: tabInput\.type === 'settings' \}\)/);
+  assert.match(source, /normalizePath\(tabInput\.path, \{ preserveSettings: isSingletonViewTab\(tabInput\) \}\)/);
+  assert.match(source, /function isSingletonViewTab\(tab: Tab\) \{\s*return tab\.type === 'settings' \|\| tab\.type === 'project-setup';/);
 });
 
 test('SettingsView.svelte keeps six section anchors and navigates them from the Outline Panel', async () => {

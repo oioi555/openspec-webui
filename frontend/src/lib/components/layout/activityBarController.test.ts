@@ -194,10 +194,29 @@ test('ActivityBar puts the Explorer toggle in a 48px top cell and Projects first
   assert.match(source, /<Tooltip\.Content side="right">\{FIXED_LABELS\.common\.projects\}<\/Tooltip\.Content>/);
   assert.match(source, /aria-label=\{FIXED_LABELS\.common\.projects\}/);
 
-  // Settings is the only control left at the bottom.
+  // Project Setup and then Settings are the controls left at the bottom.
   const bottom = source.slice(source.indexOf('<div class="mt-auto flex flex-col gap-3">'));
   assert.match(bottom, /tabStore\.openSettings\(\)/);
+  assert.ok(bottom.indexOf('tabStore.openProjectSetup()') > 0);
+  assert.ok(bottom.indexOf('tabStore.openProjectSetup()') < bottom.indexOf('tabStore.openSettings()'));
   assert.doesNotMatch(bottom, /toggleExplorer/);
+});
+
+test('Project Setup control opens its tab, keeps the preset, and has its own icon and fixed tooltip', async () => {
+  const source = await readFile(new URL('./ActivityBar.svelte', import.meta.url), 'utf8');
+  const bottom = source.slice(source.indexOf('<div class="mt-auto flex flex-col gap-3">'));
+  const control = bottom.slice(0, bottom.indexOf('tabStore.openSettings()'));
+  // It opens the tab only: no preset change, unlike the explorer controls.
+  assert.match(control, /onclick=\{\(\) => tabStore\.openProjectSetup\(\)\}/);
+  assert.doesNotMatch(control, /openPreset/);
+  // A folder with a gear, not the Settings gear.
+  assert.match(control, /<FolderCog class="h-5 w-5" \/>/);
+  assert.doesNotMatch(control, /<Settings /);
+  assert.match(control, /aria-label=\{FIXED_LABELS\.common\.projectSetup\}/);
+  assert.match(control, /<Tooltip\.Content side="right">\{FIXED_LABELS\.common\.projectSetup\}<\/Tooltip\.Content>/);
+  assert.match(control, /buttonClass\('project-setup'\)/);
+  // Highlighted from the active tab type, as Settings is.
+  assert.match(source, /if \(tabStore\.activeTab\.type === 'project-setup'\) \{\s*return 'project-setup';\s*\}/);
 });
 
 test('Tooltips are as wide as their text, so short labels stay on one line in any locale', async () => {

@@ -11,6 +11,12 @@ const dashboardSource = readFile(
   'utf8',
 );
 
+// The Store line moved into its own component, shared with Project Setup.
+const storeLineSource = readFile(
+  new URL('../components/project-setup/StoreRelationshipLine.svelte', import.meta.url),
+  'utf8',
+);
+
 // ---------------------------------------------------------------------------
 // 1. Badge: pure Store root gets compact header badge, no relationship card
 // ---------------------------------------------------------------------------
@@ -56,17 +62,17 @@ test('Dashboard badge appears in the header h1, not in the card', async () => {
 // ---------------------------------------------------------------------------
 
 test('Dashboard card requires pointerStoreId or referenceStoreIds, not just storeRelationship', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   assert.match(
     source,
-    /\{#if storeRelationship && \(storeRelationship\.pointerStoreId \|\| dedicatedStoreLine \|\| storeRelationship\.referenceStoreIds\.length > 0\)\}/,
+    /let hasStoreContent = \$derived\(\s*Boolean\(storeRelationship && \(storeRelationship\.pointerStoreId \|\| dedicatedStoreLine \|\| storeRelationship\.referenceStoreIds\.length > 0\)\)\s*\);[\s\S]*\{#if lead \|\| hasStoreContent\}/,
     'Card should render only for a pointer (shared, dedicated, or invalid) or references',
   );
 });
 
 test('Dashboard card does NOT render for pure Store root (no pointer, no references)', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   // The old condition was just {#if storeRelationship} — verify it's gone
   // The new condition requires pointerStoreId OR references
@@ -77,7 +83,7 @@ test('Dashboard card does NOT render for pure Store root (no pointer, no referen
 
   // The condition should require additional conditions beyond just storeRelationship
   const fullCondition = source.match(
-    /\{#if storeRelationship && \(/,
+    /\{#if lead \|\| hasStoreContent\}/,
   );
   assert.ok(fullCondition, 'Card condition should require additional conditions beyond just storeRelationship');
 });
@@ -117,7 +123,7 @@ test('Dashboard card body does not contain Store root info paragraph', async () 
 // ---------------------------------------------------------------------------
 
 test('Dashboard uses activeRegistryProject path for Store-root detection', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   assert.match(
     source,
@@ -131,13 +137,13 @@ test('Dashboard uses activeRegistryProject path for Store-root detection', async
   );
   assert.match(
     source,
-    /path: activeRegistryProject\.path/,
-    'Should use registry project path for resolveStoreRelationship, not config path',
+    /resolveActiveStoreRelationship\(project\.value, activeRegistryProject\?\.path \?\? null, storeDiscoveryStore\.stores\)/,
+    'Should use registry project path for the relationship, not config path',
   );
 });
 
 test('Dashboard does not use project.value.path for Store-root comparison', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   const scriptSection = source.match(
     /<script[\s\S]*?<\/script>/,
@@ -145,9 +151,9 @@ test('Dashboard does not use project.value.path for Store-root comparison', asyn
   assert.ok(scriptSection, 'Should find script section');
 
   const resolveCallInScript = scriptSection[0].match(
-    /resolveStoreRelationship\([\s\S]*?storeDiscoveryStore\.stores/,
+    /resolveActiveStoreRelationship\([\s\S]*?storeDiscoveryStore\.stores/,
   );
-  assert.ok(resolveCallInScript, 'Should find resolveStoreRelationship call in script');
+  assert.ok(resolveCallInScript, 'Should find resolveActiveStoreRelationship call in script');
 
   assert.doesNotMatch(
     resolveCallInScript[0],
@@ -161,11 +167,11 @@ test('Dashboard does not use project.value.path for Store-root comparison', asyn
 // ---------------------------------------------------------------------------
 
 test('Dashboard shows pointer store with Open planning Store action', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   assert.match(
     source,
-    /\{:else if storeRelationship\.pointerStoreId\}/,
+    /\{:else if storeRelationship\?\.pointerStoreId\}/,
     'Should show pointer section when pointerStoreId exists',
   );
   assert.match(
@@ -191,7 +197,7 @@ test('Dashboard shows pointer store with Open planning Store action', async () =
 });
 
 test('Dashboard handleOpenPlanningStore uses addProject for store-only rows', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   assert.match(
     source,
@@ -220,11 +226,11 @@ test('Dashboard never suggests initializing local specs for pointer projects', a
 // ---------------------------------------------------------------------------
 
 test('Dashboard shows references as a collapsed count with expandable list', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   assert.match(
     source,
-    /\{#if storeRelationship\.referenceStoreIds\.length > 0\}/,
+    /\{#if storeRelationship && storeRelationship\.referenceStoreIds\.length > 0\}/,
     'Should show references section when references exist',
   );
   assert.match(
@@ -245,7 +251,7 @@ test('Dashboard shows references as a collapsed count with expandable list', asy
 });
 
 test('Dashboard referenced stores are navigable', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   assert.match(
     source,
@@ -259,7 +265,7 @@ test('Dashboard referenced stores are navigable', async () => {
 // ---------------------------------------------------------------------------
 
 test('Dashboard always displays declared Store id for unresolved pointer', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   assert.match(
     source,
@@ -269,7 +275,7 @@ test('Dashboard always displays declared Store id for unresolved pointer', async
 });
 
 test('Dashboard distinguishes discovery unavailable from store not found', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   assert.match(
     source,
@@ -308,8 +314,8 @@ test('Dashboard Store card is placed directly after header, before summary cards
   const headerEnd = source.indexOf('<!-- Summary Cards -->');
   assert.ok(headerEnd > 0, 'Should find Summary Cards comment');
 
-  const storeCardPos = source.indexOf('FIXED_LABELS.dashboard.storeRelationship');
-  assert.ok(storeCardPos > 0, 'Should find Store Relationship heading');
+  const storeCardPos = source.indexOf('<StoreRelationshipLine references="collapsed" lead={projectSetupLead} />');
+  assert.ok(storeCardPos > source.indexOf('</h1>'), 'Should render the Store line after the header');
   assert.ok(
     storeCardPos < headerEnd,
     'Store Relationship card should appear before Summary Cards',
@@ -317,7 +323,7 @@ test('Dashboard Store card is placed directly after header, before summary cards
 });
 
 test('Dashboard Store bar uses SurfaceCard with consistent shadow', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   const storeBarTag = source.match(/<SurfaceCard[^>]*role="navigation"[^>]*>/);
   assert.ok(storeBarTag, 'Should find the Store relationship navigation bar SurfaceCard');
@@ -329,7 +335,7 @@ test('Dashboard Store bar uses SurfaceCard with consistent shadow', async () => 
   );
   assert.match(
     storeBarTag[0],
-    /aria-label=\{FIXED_LABELS\.dashboard\.storeRelationship\}/,
+    /aria-label=\{lead \? FIXED_LABELS\.common\.projectSetup : FIXED_LABELS\.dashboard\.storeRelationship\}/,
     'Store relationship bar should keep the storeRelationship label as aria-label',
   );
 });
@@ -339,7 +345,7 @@ test('Dashboard Store bar uses SurfaceCard with consistent shadow', async () => 
 // ---------------------------------------------------------------------------
 
 test('Dashboard computes mergedRows once as derived state', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   assert.match(
     source,
@@ -349,7 +355,7 @@ test('Dashboard computes mergedRows once as derived state', async () => {
 });
 
 test('Dashboard reference rows use pre-computed mergedRows, not per-IIFE mergeUnifiedProjectList', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   const refEachBlock = source.match(
     /\{#each storeRelationship\.referenceStoreIds as refStoreId\}([\s\S]*?)\{\/each\}/,
@@ -374,16 +380,17 @@ test('Dashboard reference rows use pre-computed mergedRows, not per-IIFE mergeUn
 // ---------------------------------------------------------------------------
 
 test('Dashboard Store relationship renders as one compact navigation bar', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   const barTag = source.match(/<SurfaceCard[^>]*role="navigation"[^>]*>/);
   assert.ok(barTag, 'Should find the compact relationship navigation bar');
 
   // The bar must come before Summary Cards (placement preserved)
-  const headerEnd = source.indexOf('<!-- Summary Cards -->');
+  const dashboard = await dashboardSource;
+  const headerEnd = dashboard.indexOf('<!-- Summary Cards -->');
   assert.ok(headerEnd > 0, 'Should find Summary Cards comment');
   assert.ok(
-    (barTag.index ?? 0) < headerEnd,
+    dashboard.indexOf('<StoreRelationshipLine') < headerEnd,
     'Compact relationship bar should appear directly after header, before Summary Cards',
   );
 
@@ -394,7 +401,7 @@ test('Dashboard Store relationship renders as one compact navigation bar', async
   );
   assert.match(
     barSection,
-    /\{:else if storeRelationship\.pointerStoreId\}/,
+    /\{:else if storeRelationship\?\.pointerStoreId\}/,
     'Bar should contain the pointer store segment',
   );
   assert.match(
@@ -418,7 +425,7 @@ test('Dashboard Store relationship renders as one compact navigation bar', async
 });
 
 test('Dashboard pointer label and direct Open action are inline in the bar', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   assert.match(
     source,
@@ -438,29 +445,34 @@ test('Dashboard pointer label and direct Open action are inline in the bar', asy
 });
 
 test('Dashboard pure Store root still gets only the header badge, not the bar', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
-  // Badge stays in the header h1
-  const h1Section = source.match(/<h1[^>]*>[\s\S]*?<\/h1>/);
+  // Badge stays in the Dashboard header h1
+  const h1Section = (await dashboardSource).match(/<h1[^>]*>[\s\S]*?<\/h1>/);
   assert.ok(h1Section, 'Should find h1 element');
   assert.match(h1Section[0], /dashboard_store_root_badge/, 'Header badge should remain in the h1');
 
   // Bar render condition still requires pointer or references
   assert.match(
     source,
-    /\{#if storeRelationship && \(storeRelationship\.pointerStoreId \|\| dedicatedStoreLine \|\| storeRelationship\.referenceStoreIds\.length > 0\)\}/,
+    /let hasStoreContent = \$derived\(\s*Boolean\(storeRelationship && \(storeRelationship\.pointerStoreId \|\| dedicatedStoreLine \|\| storeRelationship\.referenceStoreIds\.length > 0\)\)\s*\);[\s\S]*\{#if lead \|\| hasStoreContent\}/,
     'Bar should render only for pointer or references projects, never pure Store roots (dedicatedStoreLine is null without a pointer)',
   );
 });
 
 test('Dashboard references trigger is collapsed by default and expands on activation', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   // Collapsible default state
   assert.match(
     source,
-    /let referencesOpen = \$state\(false\)/,
-    'References should start collapsed by default',
+    /let referencesOpen = \$state\(untrack\(\(\) => references === 'expanded'\)\)/,
+    'References start collapsed unless the caller asks for them expanded',
+  );
+  assert.match(
+    await dashboardSource,
+    /<StoreRelationshipLine references="collapsed" lead=\{projectSetupLead\} \/>/,
+    'The Dashboard keeps references collapsed by default',
   );
   assert.match(
     source,
@@ -477,12 +489,12 @@ test('Dashboard references trigger is collapsed by default and expands on activa
 });
 
 test('Dashboard references trigger shows a count badge and is hidden at zero', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   // The trigger is gated by the length check, so zero references hide it
   assert.match(
     source,
-    /\{#if storeRelationship\.referenceStoreIds\.length > 0\}[\s\S]*?<Collapsible\.Trigger/,
+    /\{#if storeRelationship && storeRelationship\.referenceStoreIds\.length > 0\}[\s\S]*?<Collapsible\.Trigger/,
     'References trigger should only render when the count is above zero',
   );
 
@@ -500,7 +512,7 @@ test('Dashboard references trigger shows a count badge and is hidden at zero', a
 });
 
 test('Dashboard expanded references render one Open row per entry', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   const refEachBlock = source.match(
     /\{#each storeRelationship\.referenceStoreIds as refStoreId\}([\s\S]*?)\{\/each\}/,
@@ -526,7 +538,7 @@ test('Dashboard expanded references render one Open row per entry', async () => 
 });
 
 test('Dashboard unresolved pointer stays visible inline with a Store docs link', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   // Declared pointer store id remains visible when unresolved
   assert.match(
@@ -548,7 +560,7 @@ test('Dashboard unresolved pointer stays visible inline with a Store docs link',
 });
 
 test('Dashboard unresolved reference entries stay visible in the expanded list with docs link', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   const refEachBlock = source.match(
     /\{#each storeRelationship\.referenceStoreIds as refStoreId\}([\s\S]*?)\{\/each\}/,
@@ -568,7 +580,7 @@ test('Dashboard unresolved reference entries stay visible in the expanded list w
 });
 
 test('Dashboard navigation handlers preserve bind/add-project paths', async () => {
-  const source = await dashboardSource;
+  const source = await storeLineSource;
 
   // Pointer open path: bind if registered, addProject if discovery-only
   assert.match(

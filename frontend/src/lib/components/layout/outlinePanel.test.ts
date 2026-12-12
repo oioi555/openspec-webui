@@ -82,8 +82,10 @@ test('Main viewer hands its scroll container to the outline store', async () => 
 test('Dashboard publishes Project Status, whose rows open the place to act', async () => {
   const dashboard = await read('../../views/Dashboard.svelte');
   assert.match(dashboard, /related: \{ kind: 'project-status' \}/);
-  assert.match(dashboard, /<section id=\{planningSubsectionId\('aiContext'\)\}/);
-  assert.match(dashboard, /planningSubsections: shownPlanningSubsections/);
+  const sections = await read('../project-setup/PlanningContextSections.svelte');
+  assert.match(sections, /<section id=\{planningSubsectionId\('aiContext'\)\}/);
+  // Planning context subsections moved to Project Setup's outline.
+  assert.doesNotMatch(dashboard, /planningSubsections/);
 
   const panel = await read('./OutlinePanel.svelte');
   assert.match(panel, /\{:else if related\.kind === 'project-status'\}\s*<ProjectStatusSection \{onNavigate\} \/>/);
@@ -143,4 +145,27 @@ test('Git header opens the project folder in the editor only when an editor is s
   assert.match(outlinePanel, /activeProjectPath && localFileAction\(uiPreferencesStore\) === 'editor'/);
   assert.match(outlinePanel, /data-testid="outline-git-open-project"/);
   assert.match(outlinePanel, /onclick=\{\(\) => openLocalFolder\(root\)\}/);
+});
+
+test('Project Setup publishes its own outline with no related section, under its own header icon', async () => {
+  const view = await read('../../views/ProjectSetup.svelte');
+  assert.match(view, /outlineStore\.publish\(projectSetupTabId, \{\s*entries: projectSetupOutlineEntries\(\{/);
+  assert.doesNotMatch(view, /related:/);
+  // A requested section is scrolled to once per request key, waiting for late sections.
+  assert.match(view, /if \(!requestKey\) return;/);
+  assert.match(view, /outlineStore\.scrollTo\(section, 'auto'\)/);
+  assert.match(view, /tabStore\.setViewerState\(projectSetupTabId, \{ initialSection: section \}\)/);
+
+  const panel = await read('./OutlinePanel.svelte');
+  assert.match(panel, /activeTab\.type === 'project-setup' \? FolderCog : LayoutDashboard/);
+});
+
+test('The Project Setup section Store row opens Project Setup at its Store section', async () => {
+  const status = await read('./ProjectStatusSection.svelte');
+  assert.match(status, /<button type="button" class=\{rowClass\} data-testid="project-status-store" onclick=\{openProjectSetupStore\}>/);
+  assert.match(status, /tabStore\.openProjectSetup\(\{ initialSection: PROJECT_SETUP_OUTLINE_IDS\.store \}\)/);
+  // It closes the narrow overlay like the other rows.
+  assert.match(status, /function openProjectSetupStore\(\) \{\s*onNavigate\?\.\(\);/);
+  const view = await read('../../views/ProjectSetup.svelte');
+  assert.match(view, /<SurfaceCard id=\{PROJECT_SETUP_OUTLINE_IDS\.store\}/);
 });

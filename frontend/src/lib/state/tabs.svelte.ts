@@ -1,4 +1,4 @@
-export type TabType = 'dashboard' | 'spec' | 'change' | 'settings';
+export type TabType = 'dashboard' | 'spec' | 'change' | 'settings' | 'project-setup';
 
 import { FIXED_LABELS } from '$lib/uiText';
 
@@ -34,6 +34,22 @@ function createSettingsTab(): Tab {
   };
 }
 
+function createProjectSetupTab(): Tab {
+  return {
+    id: 'project-setup:home',
+    type: 'project-setup',
+    name: FIXED_LABELS.common.projectSetup,
+    path: '/project-setup',
+    pinned: false,
+    preview: false,
+  };
+}
+
+/** Singleton tabs whose path is kept when opened, though a direct load of it falls back to the Dashboard. */
+function isSingletonViewTab(tab: Tab) {
+  return tab.type === 'settings' || tab.type === 'project-setup';
+}
+
 function isHomeTab(tab: Tab) {
   const homeTab = createHomeTab();
   return tab.id === homeTab.id || tab.path === homeTab.path;
@@ -45,7 +61,7 @@ function normalizePath(path: string, options?: { preserveSettings?: boolean }) {
   const withLeadingSlash = pathname.startsWith('/') ? pathname : `/${pathname}`;
   const normalizedSectionPath = withLeadingSlash === '/specs'
     || withLeadingSlash === '/changes'
-    || (!options?.preserveSettings && withLeadingSlash === '/settings')
+    || (!options?.preserveSettings && (withLeadingSlash === '/settings' || withLeadingSlash === '/project-setup'))
     ? createHomeTab().path
     : withLeadingSlash;
 
@@ -140,6 +156,18 @@ interface SettingsViewerState {
   requestKey?: number;
 }
 
+/** A Project Setup section to scroll to: the DOM id of a section or planning subsection. */
+interface OpenProjectSetupOptions {
+  initialSection?: string;
+}
+
+export interface ProjectSetupViewerState {
+  initialSection?: string;
+  requestKey?: number;
+}
+
+export const PROJECT_SETUP_TAB_ID = 'project-setup:home';
+
 export function createTabsStore() {
   const initialTab = createTabForPath(getCurrentBrowserPath());
   const initialTabs = isHomeTab(initialTab)
@@ -201,10 +229,10 @@ export function createTabsStore() {
   function upsertTab(tabInput: string | Tab, history: HistoryMode = 'push') {
     const requestedPath = typeof tabInput === 'string'
       ? normalizePath(tabInput)
-      : normalizePath(tabInput.path, { preserveSettings: tabInput.type === 'settings' });
+      : normalizePath(tabInput.path, { preserveSettings: isSingletonViewTab(tabInput) });
     const normalizedTab = typeof tabInput === 'string' ? createTabForPath(requestedPath) : {
       ...tabInput,
-      path: normalizePath(tabInput.path, { preserveSettings: tabInput.type === 'settings' }),
+      path: normalizePath(tabInput.path, { preserveSettings: isSingletonViewTab(tabInput) }),
     };
 
     const existingIndex = state.tabs.findIndex((tab) => tab.path === normalizedTab.path);
@@ -271,15 +299,33 @@ export function createTabsStore() {
       return upsertTab(settingsTab, 'push');
     },
 
+    openProjectSetup(options?: OpenProjectSetupOptions) {
+      const projectSetupTab = createProjectSetupTab();
+      if (options?.initialSection) {
+        state.viewerStates[projectSetupTab.id] = {
+          ...(state.viewerStates[projectSetupTab.id] as ProjectSetupViewerState | undefined),
+          initialSection: options.initialSection,
+          requestKey: Date.now(),
+        };
+      }
+
+      const existing = getTab(projectSetupTab.id);
+      if (existing) {
+        return this.focus(projectSetupTab.id);
+      }
+
+      return upsertTab(projectSetupTab, 'push');
+    },
+
     openPreview(pathOrTab: string | Tab) {
       const requestedPath = typeof pathOrTab === 'string'
         ? normalizePath(pathOrTab)
-        : normalizePath(pathOrTab.path, { preserveSettings: pathOrTab.type === 'settings' });
+        : normalizePath(pathOrTab.path, { preserveSettings: isSingletonViewTab(pathOrTab) });
       const normalizedTab = typeof pathOrTab === 'string'
         ? createTabForPath(requestedPath)
         : {
             ...pathOrTab,
-            path: normalizePath(pathOrTab.path, { preserveSettings: pathOrTab.type === 'settings' }),
+            path: normalizePath(pathOrTab.path, { preserveSettings: isSingletonViewTab(pathOrTab) }),
           };
       const previewTab: Tab = {
         ...normalizedTab,

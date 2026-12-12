@@ -3,11 +3,12 @@
   import { ErrorBanner } from '$lib/components/shared/error-banner';
   import { LoadingState } from '$lib/components/shared/loading-state';
   import { error, initializeData, isLoading } from '$lib/state/appData.svelte.ts';
-  import { tabStore } from '$lib/state/tabs.svelte.ts';
+  import { tabStore, type ProjectSetupViewerState } from '$lib/state/tabs.svelte.ts';
   import { outlineStore } from '$lib/state/outline.svelte.ts';
   import Dashboard from '$lib/views/Dashboard.svelte';
   import ChangeViewer from '$lib/views/ChangeViewer.svelte';
   import SpecViewer from '$lib/views/SpecViewer.svelte';
+  import ProjectSetup from '$lib/views/ProjectSetup.svelte';
   import SettingsView from './SettingsView.svelte';
   import TabBar from './TabBar.svelte';
 
@@ -18,6 +19,8 @@
   let settingsState = $derived(
     tabStore.getViewerState<{ initialSection?: 'general' | 'language' | 'tools' | 'commands' | 'validation' | 'versions'; requestKey?: number }>(activeTab.id)
   );
+
+  let projectSetupState = $derived(tabStore.getViewerState<ProjectSetupViewerState>(activeTab.id));
 
   let scrollRoot = $state<HTMLDivElement | null>(null);
 
@@ -53,6 +56,13 @@
           <SettingsView
             initialSection={settingsState?.initialSection}
             requestKey={settingsState?.requestKey}
+          />
+        </div>
+      {:else if activeTab.type === 'project-setup'}
+        <div class="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
+          <ProjectSetup
+            initialSection={projectSetupState?.initialSection}
+            requestKey={projectSetupState?.requestKey}
           />
         </div>
       {:else}

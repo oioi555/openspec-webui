@@ -91,29 +91,49 @@ test('affectedSpecEntries sorts by path, counts operations and marks new capabil
 test('dashboardOutlineEntries lists cards in display order, skipping absent ones', async () => {
   const { dashboardOutlineEntries, DASHBOARD_OUTLINE_IDS } = await import('./outlineEntries');
   assert.deepEqual(
-    dashboardOutlineEntries({ hasRecentActivity: true, hasPlanningContext: true }).map((entry) => entry.id),
-    [DASHBOARD_OUTLINE_IDS.activeChanges, DASHBOARD_OUTLINE_IDS.recentActivity, DASHBOARD_OUTLINE_IDS.planningContext],
+    dashboardOutlineEntries({ hasRecentActivity: true }).map((entry) => entry.id),
+    [DASHBOARD_OUTLINE_IDS.activeChanges, DASHBOARD_OUTLINE_IDS.recentActivity],
   );
   assert.deepEqual(
-    dashboardOutlineEntries({ hasRecentActivity: false, hasPlanningContext: true }).map((entry) => entry.id),
-    [DASHBOARD_OUTLINE_IDS.activeChanges, DASHBOARD_OUTLINE_IDS.planningContext],
+    dashboardOutlineEntries({ hasRecentActivity: false }).map((entry) => entry.id),
+    [DASHBOARD_OUTLINE_IDS.activeChanges],
   );
 });
 
-test('dashboardOutlineEntries lists only the planning context subsections that are shown', async () => {
-  const { dashboardOutlineEntries, planningSubsectionId } = await import('./outlineEntries');
-  const entries = dashboardOutlineEntries({
-    hasRecentActivity: false,
+test('dashboardOutlineEntries lists no planning context entry or subsection', async () => {
+  const { dashboardOutlineEntries, planningSubsectionId, PLANNING_SUBSECTIONS, PROJECT_SETUP_OUTLINE_IDS } = await import('./outlineEntries');
+  const ids = dashboardOutlineEntries({ hasRecentActivity: true }).map((entry) => entry.id);
+  assert.ok(!ids.includes(PROJECT_SETUP_OUTLINE_IDS.planningContext));
+  assert.ok(!ids.includes('project-documentation'));
+  for (const subsection of PLANNING_SUBSECTIONS) {
+    assert.ok(!ids.includes(planningSubsectionId(subsection)));
+  }
+  assert.equal(planningSubsectionId('lifecycleActions'), 'planning-lifecycle-actions');
+});
+
+test('projectSetupOutlineEntries lists the Store first, then the planning context and its shown subsections', async () => {
+  const { projectSetupOutlineEntries, planningSubsectionId, PROJECT_SETUP_OUTLINE_IDS } = await import('./outlineEntries');
+  const entries = projectSetupOutlineEntries({
+    hasStore: true,
     hasPlanningContext: true,
     // Order given here must not matter; display order is fixed.
     planningSubsections: ['workflowSchema', 'aiContext', 'artifactRules'],
   });
-  assert.deepEqual(entries.slice(1).map((entry) => [entry.id, entry.level]), [
-    ['project-documentation', 1],
+  assert.deepEqual(entries.map((entry) => [entry.id, entry.level]), [
+    [PROJECT_SETUP_OUTLINE_IDS.store, 1],
+    [PROJECT_SETUP_OUTLINE_IDS.planningContext, 1],
     [planningSubsectionId('aiContext'), 2],
     [planningSubsectionId('artifactRules'), 2],
     [planningSubsectionId('workflowSchema'), 2],
   ]);
-  assert.equal(planningSubsectionId('lifecycleActions'), 'planning-lifecycle-actions');
   assert.ok(!entries.some((entry) => entry.id === planningSubsectionId('parseErrors')));
+
+  assert.deepEqual(
+    projectSetupOutlineEntries({ hasStore: false, hasPlanningContext: false }),
+    [],
+  );
+  assert.deepEqual(
+    projectSetupOutlineEntries({ hasStore: false, hasPlanningContext: true }).map((entry) => entry.id),
+    [PROJECT_SETUP_OUTLINE_IDS.planningContext],
+  );
 });

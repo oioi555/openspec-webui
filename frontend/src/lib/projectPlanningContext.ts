@@ -1,5 +1,6 @@
 import type { LifecycleActionsResult, LifecycleHookActions, Project } from './types/api';
 import { FIXED_LABELS } from './uiText';
+import type { PlanningSubsection } from './outlineEntries';
 
 type PlanningContextNotice = {
   variant: 'error' | 'warning' | 'info' | null;
@@ -136,4 +137,27 @@ export function getLifecycleSectionState(result: LifecycleActionsResult | null):
   }
   const hooks = result.hooks.filter((hook) => hook.actions.length > 0);
   return hooks.length > 0 ? { kind: 'list', target, hooks } : { kind: 'empty', target };
+}
+
+/**
+ * The planning context subsections that render, in display order, for the
+ * outline: parsed sections (Lifecycle Actions only when the CLI answers) or
+ * the invalid-config diagnostics, then the legacy project.md when present.
+ */
+export function getShownPlanningSubsections(
+  planningContext: Project['planningContext'] | null,
+  lifecycleSection: LifecycleSectionState,
+  hasLegacyProjectDoc: boolean,
+  pointerProject = false,
+): PlanningSubsection[] {
+  const shown: PlanningSubsection[] = [];
+  if (isParsedPlanningContext(planningContext)) {
+    // A pointer project's AI context, rules, and schema are the Store's.
+    if (!pointerProject) shown.push('aiContext', 'artifactRules', 'workflowSchema');
+    if (lifecycleSection.kind !== 'hidden') shown.push('lifecycleActions');
+  } else if (isInvalidPlanningContext(planningContext)) {
+    shown.push('parseErrors', 'rawConfig');
+  }
+  if (hasLegacyProjectDoc) shown.push('legacyProjectDoc');
+  return shown;
 }

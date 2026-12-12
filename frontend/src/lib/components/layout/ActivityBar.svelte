@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Archive, FileText, FlaskConical, Folders, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Search, Settings } from '@lucide/svelte';
+  import { Archive, FileText, FlaskConical, FolderCog, Folders, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Search, Settings } from '@lucide/svelte';
   import * as Tooltip from '$lib/components/ui/tooltip';
   import { activeChanges, archivedChanges, project } from '$lib/state/appData.svelte.ts';
   import { projectStore } from '$lib/state/projects.svelte.ts';
@@ -37,6 +37,10 @@
   let activeSection = $derived.by((): ActivityBarActiveSection => {
     if (tabStore.activeTab.type === 'settings') {
       return 'settings';
+    }
+
+    if (tabStore.activeTab.type === 'project-setup') {
+      return 'project-setup';
     }
 
     return layoutStore.activityPreset;
@@ -304,6 +308,16 @@
     </div>
 
     <div class="mt-auto flex flex-col gap-3">
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          class={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('project-setup')}`}
+          aria-label={FIXED_LABELS.common.projectSetup}
+          onclick={() => tabStore.openProjectSetup()}
+        >
+          <FolderCog class="h-5 w-5" />
+        </Tooltip.Trigger>
+        <Tooltip.Content side="right">{FIXED_LABELS.common.projectSetup}</Tooltip.Content>
+      </Tooltip.Root>
       <Tooltip.Root>
         <Tooltip.Trigger
           class={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('settings')}`}

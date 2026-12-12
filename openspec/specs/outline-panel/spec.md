@@ -23,7 +23,7 @@ The system SHALL render an Outline Panel on the right of the Main Viewer. Its up
 - **THEN** the Outline Panel shows an empty state line instead of an outline list
 
 ### Requirement: Each main tab supplies its own outline entries
-The Spec tab SHALL supply the headings of the rendered `spec.md` down to requirement level. The Change tab SHALL supply the headings of the file it currently shows; for the spec delta list it SHALL supply one entry per capability with that delta's requirement headings below it. The Dashboard tab SHALL supply one entry per dashboard card, with the shown subsections of the planning context card below it. The Settings tab SHALL supply one entry per Settings section.
+The Spec tab SHALL supply the headings of the rendered `spec.md` down to requirement level. The Change tab SHALL supply the headings of the file it currently shows; for the spec delta list it SHALL supply one entry per capability with that delta's requirement headings below it. The Dashboard tab SHALL supply one entry per dashboard card. The Settings tab SHALL supply one entry per Settings section.
 
 #### Scenario: Spec outline goes to requirement level
 - **WHEN** the operator opens a spec with a Purpose and several requirements
@@ -44,9 +44,8 @@ The Spec tab SHALL supply the headings of the rendered `spec.md` down to require
 - **THEN** the outline lists that tab's cards or sections in display order
 
 #### Scenario: Dashboard planning context subsections
-- **WHEN** the operator activates the Dashboard and the planning context card shows AI Context, Artifact Rules, and Workflow Schema but no parse errors
-- **THEN** the outline lists those three subsections below the planning context entry
-- **AND** does not list a parse errors entry
+- **WHEN** the operator activates the Dashboard
+- **THEN** the outline lists no planning context entry and no planning context subsection
 
 ### Requirement: Outline entries scroll the Main Viewer
 Choosing an outline entry SHALL scroll the Main Viewer so the matching section starts at the top of the visible content, without changing the active tab or the file shown in it.
@@ -94,7 +93,7 @@ In the narrow layout the Outline Panel SHALL NOT occupy layout width. The same t
 - **AND** the overlay closes
 
 ### Requirement: Outline Panel shows a related section for the active tab
-Below the outline, the panel SHALL show the related sections supplied by the active tab when the tab has any: the History list for a Spec tab and the Affected Specs list for a Change tab, as defined by `spec-change-relations`, and Git, as defined by `git-status`, followed by Project Setup for the Dashboard tab. The Settings tab SHALL show no related section.
+Below the outline, the panel SHALL show the related sections supplied by the active tab when the tab has any: the History list for a Spec tab and the Affected Specs list for a Change tab, as defined by `spec-change-relations`, and Git, as defined by `git-status`, followed by Project Setup for the Dashboard tab. The Settings tab and the Project Setup tab SHALL show no related section.
 
 #### Scenario: Spec tab shows History
 - **WHEN** the operator activates a Spec tab
@@ -113,6 +112,10 @@ Below the outline, the panel SHALL show the related sections supplied by the act
 - **WHEN** the operator activates the Settings tab
 - **THEN** the Outline Panel shows no related section
 
+#### Scenario: Project Setup tab shows outline only
+- **WHEN** the operator activates the Project Setup tab
+- **THEN** the Outline Panel shows no related section
+
 #### Scenario: Dashboard shows Git above Project Setup
 - **GIVEN** the active project is in a Git repository
 - **WHEN** the operator activates the Dashboard tab
@@ -120,7 +123,7 @@ Below the outline, the panel SHALL show the related sections supplied by the act
 - **AND** each can be collapsed on its own
 
 ### Requirement: Dashboard Project Setup summarizes the active project
-The Dashboard's Project Setup section SHALL show, for the active project, whether its OpenSpec skills are shared or its own and match the CLI, the detected tool integrations, and the Store relationship when the project has one. Choosing a row SHALL open the place to act on it: the Settings Versions section for skills, and the Settings Tools section for tools.
+The Dashboard's Project Setup section SHALL show, for the active project, whether its OpenSpec skills are shared or its own and match the CLI, the detected tool integrations, and the Store relationship when the project has one. Choosing a row SHALL open the place to act on it: the Settings Versions section for skills, the Settings Tools section for tools, and the Project Setup Store section for the Store relationship.
 
 #### Scenario: Skills row for a project using shared skills
 - **GIVEN** the active project holds no OpenSpec skills of its own and the shared skills match the OpenSpec CLI
@@ -152,8 +155,22 @@ The Dashboard's Project Setup section SHALL show, for the active project, whethe
 #### Scenario: Store row appears only with a relationship
 - **WHEN** the active project is a Store root, points to a Store, or references Stores
 - **THEN** Project Setup shows a Store row describing that relationship
+- **AND** choosing the row opens Project Setup at its Store section
 - **AND** a project without a Store relationship shows no Store row
 
 #### Scenario: Unknown status stays visible
 - **WHEN** a status has not been determined yet
 - **THEN** its row says that it is not known yet instead of disappearing
+
+### Requirement: Project Setup tab supplies its outline
+The Project Setup tab SHALL supply one outline entry per shown section in display order, with the shown subsections of the planning context listed below the planning context entry.
+
+#### Scenario: Project Setup planning context subsections
+- **WHEN** the operator activates Project Setup and its planning context shows AI Context, Artifact Rules, and Workflow Schema but no parse errors
+- **THEN** the outline lists those three subsections below the planning context entry
+- **AND** does not list a parse errors entry
+
+#### Scenario: Project Setup Store entry
+- **GIVEN** the active project declares a `store:` pointer
+- **WHEN** the operator activates Project Setup
+- **THEN** the outline lists a Store entry before the planning context entry

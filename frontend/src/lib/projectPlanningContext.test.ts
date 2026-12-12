@@ -6,6 +6,7 @@ import {
   getPlanningConfigTarget,
   getPlanningContextNotice,
   getPlanningContextDisplayState,
+  getShownPlanningSubsections,
   isInvalidPlanningContext,
   isParsedPlanningContext,
 } from './projectPlanningContext';
@@ -172,4 +173,42 @@ test('getLifecycleSectionState covers hidden, empty, invalid, and list states', 
     getLifecycleSectionState({ status: 'ok', configPath: target.path, line: 9, hooks }),
     { kind: 'list', target, hooks },
   );
+});
+
+test('getShownPlanningSubsections follows the branches the sections render', () => {
+  const parsed = {
+    source: { path: '/tmp/config.yaml', type: 'config' as const },
+    status: 'parsed' as const,
+    aiContext: '',
+    artifactRules: [],
+    workflowSchema: '',
+  };
+  const invalid = {
+    source: { path: '/tmp/config.yaml', type: 'config' as const },
+    status: 'invalid' as const,
+    rawConfig: 'context: broken',
+    parseErrors: ['Unexpected scalar'],
+  };
+  const target = { path: '/tmp/config.yaml', line: 1 };
+
+  assert.deepEqual(getShownPlanningSubsections(parsed, { kind: 'hidden' }, false), ['aiContext', 'artifactRules', 'workflowSchema']);
+  assert.deepEqual(
+    getShownPlanningSubsections(parsed, { kind: 'empty', target }, true),
+    ['aiContext', 'artifactRules', 'workflowSchema', 'lifecycleActions', 'legacyProjectDoc'],
+  );
+  assert.deepEqual(getShownPlanningSubsections(invalid, { kind: 'empty', target }, false), ['parseErrors', 'rawConfig']);
+  assert.deepEqual(getShownPlanningSubsections(null, { kind: 'hidden' }, false), []);
+});
+
+test('getShownPlanningSubsections leaves a pointer project with its lifecycle actions and legacy project.md only', () => {
+  const parsed = {
+    source: { path: '/tmp/config.yaml', type: 'config' as const },
+    status: 'parsed' as const,
+    aiContext: '',
+    artifactRules: [],
+    workflowSchema: '',
+  };
+  const target = { path: '/tmp/config.yaml', line: 1 };
+  assert.deepEqual(getShownPlanningSubsections(parsed, { kind: 'empty', target }, true, true), ['lifecycleActions', 'legacyProjectDoc']);
+  assert.deepEqual(getShownPlanningSubsections(parsed, { kind: 'hidden' }, false, true), []);
 });

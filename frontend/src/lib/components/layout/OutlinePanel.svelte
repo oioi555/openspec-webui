@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Activity, ArrowDown, ArrowUp, Calendar, ExternalLink, FileStack, GitBranch, History, LayoutDashboard, ListTree, Settings } from '@lucide/svelte';
+  import { Activity, ArrowDown, ArrowUp, Calendar, ExternalLink, FileStack, GitBranch, History, FolderCog, LayoutDashboard, ListTree, Settings } from '@lucide/svelte';
   import { Badge } from '$lib/components/ui/badge';
   import { IconBox } from '$lib/components/shared/icon-box';
   import { ExplorerSection } from '$lib/components/shared/explorer-section';
@@ -200,7 +200,7 @@
     {#if documentKind}
       <TypeIndicator kind={documentKind} format="icon-box" size="sm" />
     {:else}
-      <IconBox icon={activeTab.type === 'settings' ? Settings : LayoutDashboard} variant="muted" size="sm" />
+      <IconBox icon={activeTab.type === 'settings' ? Settings : activeTab.type === 'project-setup' ? FolderCog : LayoutDashboard} variant="muted" size="sm" />
     {/if}
     <span class="min-w-0 flex-1 truncate text-sm font-semibold text-foreground" title={documentLabel}>{documentLabel}</span>
   </div>

@@ -73,7 +73,12 @@ export function affectedSpecEntries(
 export const DASHBOARD_OUTLINE_IDS = {
   activeChanges: 'dashboard-active-changes',
   recentActivity: 'dashboard-recent-activity',
-  planningContext: 'project-documentation',
+} as const;
+
+/** DOM ids of the Project Setup sections listed in the outline. */
+export const PROJECT_SETUP_OUTLINE_IDS = {
+  store: 'project-setup-store',
+  planningContext: 'project-setup-planning-context',
 } as const;
 
 /** Subsections of the planning context card, in display order. */
@@ -94,23 +99,32 @@ export function planningSubsectionId(subsection: PlanningSubsection): string {
   return `planning-${subsection.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
 }
 
-/**
- * Outline of the Dashboard: one entry per card, in display order, with the
- * planning context subsections that are shown listed below their card.
- */
-export function dashboardOutlineEntries(options: {
-  hasRecentActivity: boolean;
-  hasPlanningContext: boolean;
-  planningSubsections?: readonly PlanningSubsection[];
-}): OutlineEntry[] {
+/** Outline of the Dashboard: one entry per card, in display order. */
+export function dashboardOutlineEntries(options: { hasRecentActivity: boolean }): OutlineEntry[] {
   const entries: OutlineEntry[] = [
     { id: DASHBOARD_OUTLINE_IDS.activeChanges, label: FIXED_LABELS.dashboard.activeChanges, level: 1 },
   ];
   if (options.hasRecentActivity) {
     entries.push({ id: DASHBOARD_OUTLINE_IDS.recentActivity, label: FIXED_LABELS.dashboard.recentActivity, level: 1 });
   }
+  return entries;
+}
+
+/**
+ * Outline of Project Setup: the Store section when shown, then the planning
+ * context with the subsections that are shown listed below it.
+ */
+export function projectSetupOutlineEntries(options: {
+  hasStore: boolean;
+  hasPlanningContext: boolean;
+  planningSubsections?: readonly PlanningSubsection[];
+}): OutlineEntry[] {
+  const entries: OutlineEntry[] = [];
+  if (options.hasStore) {
+    entries.push({ id: PROJECT_SETUP_OUTLINE_IDS.store, label: FIXED_LABELS.dashboard.storeRelationship, level: 1 });
+  }
   if (options.hasPlanningContext) {
-    entries.push({ id: DASHBOARD_OUTLINE_IDS.planningContext, label: FIXED_LABELS.dashboard.planningContext, level: 1 });
+    entries.push({ id: PROJECT_SETUP_OUTLINE_IDS.planningContext, label: FIXED_LABELS.dashboard.planningContext, level: 1 });
     const shown = new Set(options.planningSubsections ?? []);
     for (const subsection of PLANNING_SUBSECTIONS) {
       if (shown.has(subsection)) {

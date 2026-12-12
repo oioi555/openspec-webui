@@ -1,7 +1,7 @@
 import type { ActivityPreset, ResponsiveMode } from '../../state/layout.svelte.ts';
 import { decodeName, isArchivedChangeName } from '../../utils';
 
-export type ActivityBarActiveSection = ActivityPreset | 'settings';
+export type ActivityBarActiveSection = ActivityPreset | 'settings' | 'project-setup';
 
 export function activitySectionFromPath(path: string, archivedChangeNames: readonly string[]): ActivityPreset {
   // Spec tabs never move the highlight to Specs; only the Specs icon and Dashboard card show that panel.
