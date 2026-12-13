@@ -76,6 +76,7 @@ const testFiles = [
   'frontend/src/lib/toolsGuidance.test.ts',
   'frontend/src/lib/workflowMetadata.test.ts',
   'frontend/src/lib/api.test.ts',
+  'frontend/src/lib/apiProjectScope.test.ts',
   'frontend/src/lib/openspecDocs.test.ts',
   'frontend/src/lib/storeHelpers.test.ts',
   'frontend/src/lib/storeCheckoutCore.test.ts',

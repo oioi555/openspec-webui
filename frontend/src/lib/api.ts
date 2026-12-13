@@ -165,7 +165,11 @@ async function fetchApi<T>(path: string, init: RequestInit = {}): Promise<T> {
   return response.json();
 }
 
-function shouldAttachProjectHeader(path: string): boolean {
+/**
+ * Whether a request answers for a project, so it must name the window's
+ * project; without it the server falls back to its global default project.
+ */
+export function shouldAttachProjectHeader(path: string): boolean {
   return (
     path === '/project' ||
     path.startsWith('/specs') ||
@@ -175,6 +179,8 @@ function shouldAttachProjectHeader(path: string): boolean {
     path === '/validate' ||
     path === '/lifecycle-actions' ||
     path === '/preset-context' ||
+    path === '/store-checkout' ||
+    path === '/path-status' ||
     path === '/commands/availability'
   );
 }

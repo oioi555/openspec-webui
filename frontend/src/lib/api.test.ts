@@ -3,7 +3,9 @@ import { afterEach, test } from 'node:test';
 
 import {
   getLifecycleActions,
+  getPathStatuses,
   getPresetContext,
+  getStoreCheckout,
   getToolCompatibilityReference,
   normalizeScopeSupport,
   normalizeToolNames,
@@ -314,4 +316,22 @@ test('getPresetContext is scoped to the active project', async () => {
   assert.deepEqual(await getPresetContext(), { status: 'ok', preset: 'strict-tdd', context: 'Use TDD.' });
   assert.equal(requests[0]?.url.endsWith('/api/preset-context'), true);
   assert.equal(requests[0]?.headers.get('X-Project-Id'), 'active-project');
+});
+
+test('getStoreCheckout and getPathStatuses are scoped to the active project', async () => {
+  const requests: Request[] = [];
+  globalThis.fetch = async (input, init) => {
+    const request = new Request(new URL(String(input), 'http://localhost'), init);
+    requests.push(request);
+    const body = request.url.endsWith('/api/path-status') ? { statuses: { 'a.md': true } } : { kind: 'unavailable' };
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  setActiveProjectContext('active-project');
+
+  assert.deepEqual(await getStoreCheckout(), { kind: 'unavailable' });
+  assert.deepEqual(await getPathStatuses(['a.md']), { 'a.md': true });
+  assert.deepEqual(
+    requests.map((request) => [new URL(request.url).pathname, request.headers.get('X-Project-Id')]),
+    [['/api/store-checkout', 'active-project'], ['/api/path-status', 'active-project']],
+  );
 });
