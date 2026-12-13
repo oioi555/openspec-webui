@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  countLifecycleActions,
   getLifecycleSectionState,
+  getPresetLinks,
+  getPresetProblems,
+  splitPresetContext,
   getPlanningConfigTarget,
   getPlanningContextNotice,
   getPlanningContextDisplayState,
@@ -171,8 +175,104 @@ test('getLifecycleSectionState covers hidden, empty, invalid, and list states', 
   ];
   assert.deepEqual(
     getLifecycleSectionState({ status: 'ok', configPath: target.path, line: 9, hooks }),
-    { kind: 'list', target, hooks },
+    { kind: 'list', target, hooks, presets: [] },
   );
+});
+
+const runTests = { id: 'run-tests', mode: 'auto' as const, title: 'Run tests', instructions: 'Run npm test.' };
+const notify = { id: 'notify', mode: 'suggest' as const, title: 'Notify', instructions: 'Tell.' };
+
+test('getLifecycleSectionState lists preset actions after the project\'s', () => {
+  const target = { path: '/repo/openspec/config.yaml', line: 9 };
+  const result = {
+    status: 'ok' as const,
+    configPath: target.path,
+    line: 9,
+    hooks: [],
+    presets: [
+      { name: 'strict-tdd', hooks: [{ hook: 'change.apply.completed', actions: [runTests] }, { hook: 'change.archive.before', actions: [] }] },
+      { name: 'broken', error: { issues: ['Bad action.'], fix: 'Fix it.' } },
+      { name: 'quiet', hooks: [{ hook: 'change.apply.before', actions: [] }] },
+    ],
+  };
+
+  // Preset actions alone make the list non-empty.
+  assert.deepEqual(getLifecycleSectionState(result), {
+    kind: 'list',
+    target,
+    hooks: [],
+    presets: [{ name: 'strict-tdd', hooks: [{ hook: 'change.apply.completed', actions: [runTests] }] }],
+  });
+  // Only a failed preset and no actions anywhere: nothing to list.
+  assert.deepEqual(getLifecycleSectionState({ ...result, presets: [result.presets[1]] }), { kind: 'empty', target });
+});
+
+test('getLifecycleSectionState reports a preset lookup failure as its own kind', () => {
+  const target = { path: '/repo/openspec/config.yaml', line: 2 };
+  assert.deepEqual(
+    getLifecycleSectionState({ status: 'preset-error', configPath: target.path, line: 2, issues: ['Missing collection.'], fix: 'Clone it.' }),
+    { kind: 'preset-error', target, issues: ['Missing collection.'], fix: 'Clone it.' },
+  );
+});
+
+test('countLifecycleActions counts each source\'s distinct actions, or null when unknown', () => {
+  const target = { path: '/repo/openspec/config.yaml', line: 1 };
+  assert.equal(countLifecycleActions({ kind: 'hidden' }), null);
+  assert.equal(countLifecycleActions({ kind: 'invalid', target, issues: [] }), null);
+  assert.equal(countLifecycleActions({ kind: 'preset-error', target, issues: [], fix: null }), null);
+  assert.equal(countLifecycleActions({ kind: 'empty', target }), 0);
+  assert.equal(
+    countLifecycleActions({
+      kind: 'list',
+      target,
+      hooks: [
+        { hook: 'change.apply.before', actions: [notify] },
+        { hook: 'change.archive.completed', actions: [{ ...notify, mode: 'auto' }] },
+      ],
+      // Same id as the project's action, but a different action.
+      presets: [{ name: 'strict-tdd', hooks: [{ hook: 'change.apply.completed', actions: [runTests, { ...notify, mode: 'auto' }] }] }],
+    }),
+    3,
+  );
+});
+
+test('getPresetProblems reads a failed lookup and per-preset errors', () => {
+  assert.deepEqual(getPresetProblems(null), []);
+  assert.deepEqual(getPresetProblems({ status: 'unavailable' }), []);
+  assert.deepEqual(getPresetProblems({ status: 'invalid', configPath: '/c', line: 1, issues: ['x'] }), []);
+  assert.deepEqual(
+    getPresetProblems({ status: 'preset-error', configPath: '/c', line: 2, issues: ['Missing collection.'], fix: 'Clone it.' }),
+    [{ name: null, issues: ['Missing collection.'], fix: 'Clone it.' }],
+  );
+  assert.deepEqual(
+    getPresetProblems({
+      status: 'ok',
+      configPath: '/c',
+      line: 1,
+      hooks: [],
+      presets: [
+        { name: 'strict-tdd', hooks: [] },
+        { name: 'broken', error: { issues: ['Bad action.'], fix: null } },
+      ],
+    }),
+    [{ name: 'broken', issues: ['Bad action.'], fix: null }],
+  );
+  // A CLI before 2.4.0 sends no presets.
+  assert.deepEqual(getPresetProblems({ status: 'ok', configPath: '/c', line: 1, hooks: [] }), []);
+});
+
+test('getPresetLinks reads the links of a parsed config only', () => {
+  const link = { kind: 'path' as const, path: '../presets', use: ['lightweight'] };
+  const parsed = {
+    source: { path: '/tmp/config.yaml', type: 'config' as const },
+    status: 'parsed' as const,
+    aiContext: '',
+    artifactRules: [],
+    workflowSchema: '',
+  };
+  assert.deepEqual(getPresetLinks({ ...parsed, presetLinks: [link] }), [link]);
+  assert.deepEqual(getPresetLinks(parsed), []);
+  assert.deepEqual(getPresetLinks(null), []);
 });
 
 test('getShownPlanningSubsections follows the branches the sections render', () => {
@@ -191,10 +291,10 @@ test('getShownPlanningSubsections follows the branches the sections render', () 
   };
   const target = { path: '/tmp/config.yaml', line: 1 };
 
-  assert.deepEqual(getShownPlanningSubsections(parsed, { kind: 'hidden' }, false), ['aiContext', 'artifactRules', 'workflowSchema']);
+  assert.deepEqual(getShownPlanningSubsections(parsed, { kind: 'hidden' }, false), ['presets', 'aiContext', 'artifactRules', 'workflowSchema']);
   assert.deepEqual(
     getShownPlanningSubsections(parsed, { kind: 'empty', target }, true),
-    ['aiContext', 'artifactRules', 'workflowSchema', 'lifecycleActions', 'legacyProjectDoc'],
+    ['presets', 'aiContext', 'artifactRules', 'workflowSchema', 'lifecycleActions', 'legacyProjectDoc'],
   );
   assert.deepEqual(getShownPlanningSubsections(invalid, { kind: 'empty', target }, false), ['parseErrors', 'rawConfig']);
   assert.deepEqual(getShownPlanningSubsections(null, { kind: 'hidden' }, false), []);
@@ -211,4 +311,17 @@ test('getShownPlanningSubsections leaves a pointer project with its lifecycle ac
   const target = { path: '/tmp/config.yaml', line: 1 };
   assert.deepEqual(getShownPlanningSubsections(parsed, { kind: 'empty', target }, true, true), ['lifecycleActions', 'legacyProjectDoc']);
   assert.deepEqual(getShownPlanningSubsections(parsed, { kind: 'hidden' }, false, true), []);
+});
+
+test('splitPresetContext finds the default preset\'s part of the merged context', () => {
+  // Shapes recorded from `openspec instructions create --json` (OpenSpec 2.4.0).
+  assert.equal(splitPresetContext('Use TDD.\n\nProject own context.', 'Project own context.'), 'Use TDD.');
+  assert.equal(splitPresetContext('Use TDD.', ''), 'Use TDD.');
+  // No preset context: the merged text is the project's own, or empty.
+  assert.equal(splitPresetContext('Only mine.', 'Only mine.'), '');
+  assert.equal(splitPresetContext('', 'Only mine.'), '');
+  // Trailing newlines from a YAML block scalar do not matter.
+  assert.equal(splitPresetContext('Use TDD.\n\nMine.', 'Mine.\n'), 'Use TDD.');
+  // A shape the WebUI does not know shows no split.
+  assert.equal(splitPresetContext('Mine.\n\nUse TDD.', 'Mine.'), '');
 });

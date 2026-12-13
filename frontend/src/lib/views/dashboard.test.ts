@@ -739,10 +739,10 @@ test('Store line renders an optional lead first in its row, even without a Store
 
 test('Dashboard shows each project setup problem as a notice that opens its Project Setup section', async () => {
   const source = await dashboardSource;
-  assert.match(source, /let projectSetupNotices = \$derived\(getProjectSetupNotices\(project\.value, lifecycleSection\)\);/);
+  assert.match(source, /let projectSetupNotices = \$derived\(\s*getProjectSetupNotices\(\s*project\.value,\s*lifecycleSection,/);
   assert.match(source, /\{#each projectSetupNotices as notice \(notice\.kind\)\}\s*<Callout variant=\{notice\.variant\}/);
   assert.match(source, /onclick=\{\(\) => tabStore\.openProjectSetup\(\{ initialSection: notice\.section \}\)\}/);
-  for (const kind of ['invalid-config', 'migration-needed', 'legacy-present', 'lifecycle-invalid']) {
+  for (const kind of ['invalid-config', 'migration-needed', 'legacy-present', 'lifecycle-invalid', 'preset-problem']) {
     assert.match(source, new RegExp(`case '${kind}':`));
   }
   assert.match(source, /return FIXED_LABELS\.dashboard\.invalidLifecycleConfig;/);

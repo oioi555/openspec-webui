@@ -11,14 +11,26 @@ export function createLifecycleActionsLoader(
   fetchActions: () => Promise<LifecycleActionsResult>,
   apply: (result: LifecycleActionsResult | null) => void,
 ) {
+  return createLatestAnswerLoader<LifecycleActionsResult>(fetchActions, apply, { status: 'unavailable' });
+}
+
+/**
+ * Loads one answer about the active project. A newer request always wins over
+ * an older one, and a failed request applies `failed`.
+ */
+export function createLatestAnswerLoader<T>(
+  fetchAnswer: () => Promise<T>,
+  apply: (result: T | null) => void,
+  failed: T,
+) {
   let request = 0;
 
   return {
     /** Ask again; the previous answer stays until this one arrives. */
     load(): Promise<void> {
       const ticket = ++request;
-      return fetchActions()
-        .catch((): LifecycleActionsResult => ({ status: 'unavailable' }))
+      return fetchAnswer()
+        .catch((): T => failed)
         .then((result) => {
           if (ticket === request) apply(result);
         });

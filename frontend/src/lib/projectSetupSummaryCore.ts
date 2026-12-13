@@ -1,8 +1,10 @@
 import { planningSubsectionId } from './outlineEntries';
 import {
+  countLifecycleActions,
   getPlanningContextNotice,
   isParsedPlanningContext,
   type LifecycleSectionState,
+  type PresetProblem,
 } from './projectPlanningContext';
 import type { Project } from './types/api';
 import { getWorkflowSchemaFallbackLabel } from './uiText';
@@ -35,18 +37,15 @@ export function getProjectSetupSummary(
     ? planningContext.workflowSchema || getWorkflowSchemaFallbackLabel()
     : null;
 
-  // An action attached to several hooks is still one action.
-  let lifecycleActionCount: number | null = null;
-  if (lifecycleSection.kind === 'empty') {
-    lifecycleActionCount = 0;
-  } else if (lifecycleSection.kind === 'list') {
-    lifecycleActionCount = new Set(lifecycleSection.hooks.flatMap((hook) => hook.actions.map((action) => action.id))).size;
-  }
-
-  return { schema, lifecycleActionCount };
+  return { schema, lifecycleActionCount: countLifecycleActions(lifecycleSection) };
 }
 
-export type ProjectSetupNoticeKind = 'invalid-config' | 'migration-needed' | 'legacy-present' | 'lifecycle-invalid';
+export type ProjectSetupNoticeKind =
+  | 'invalid-config'
+  | 'migration-needed'
+  | 'legacy-present'
+  | 'lifecycle-invalid'
+  | 'preset-problem';
 
 export interface ProjectSetupNotice {
   kind: ProjectSetupNoticeKind;
@@ -55,10 +54,16 @@ export interface ProjectSetupNotice {
   section: string;
 }
 
-/** Project setup problems for the Dashboard, each pointing at its Project Setup section. */
+/**
+ * Project setup problems for the Dashboard, each pointing at its Project Setup
+ * section. A pointer project has no Presets section (its presets are the
+ * Store's), so its preset problem points at Lifecycle Actions.
+ */
 export function getProjectSetupNotices(
   project: Pick<Project, 'migrationState' | 'planningContext'> | null,
   lifecycleSection: LifecycleSectionState,
+  presetProblems: PresetProblem[] = [],
+  pointerProject = false,
 ): ProjectSetupNotice[] {
   if (!project) return [];
   const notices: ProjectSetupNotice[] = [];
@@ -74,6 +79,14 @@ export function getProjectSetupNotices(
 
   if (lifecycleSection.kind === 'invalid') {
     notices.push({ kind: 'lifecycle-invalid', variant: 'warning', section: planningSubsectionId('lifecycleActions') });
+  }
+
+  if (presetProblems.length > 0) {
+    notices.push({
+      kind: 'preset-problem',
+      variant: 'warning',
+      section: planningSubsectionId(pointerProject ? 'lifecycleActions' : 'presets'),
+    });
   }
 
   return notices;

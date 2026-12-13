@@ -69,6 +69,7 @@ test('readLifecycleActions returns hooks in CLI order with the lifecycle line', 
         actions: [{ id: 'notify', mode: 'auto', title: 'Notify', instructions: 'Tell the team.' }],
       },
     ],
+    presets: [],
   });
 });
 
@@ -78,7 +79,7 @@ test('readLifecycleActions reports an empty hook list when nothing is configured
 
   const result = await readLifecycleActions(root, exec);
 
-  assert.deepEqual(result, { status: 'ok', configPath: join(root, 'openspec', 'config.yaml'), line: 1, hooks: [] });
+  assert.deepEqual(result, { status: 'ok', configPath: join(root, 'openspec', 'config.yaml'), line: 1, hooks: [], presets: [] });
 });
 
 test('readLifecycleActions reports invalid config issues from a failing CLI', async () => {
@@ -139,6 +140,89 @@ test('normalizeLifecycleActionsOutput drops malformed entries and unknown shapes
         { hook: '', actions: [] },
       ],
     })),
-    { status: 'ok', root: null, hooks: [{ hook: 'change.create.before', actions: [{ id: 'b', mode: 'auto', title: 'b', instructions: 'y' }] }] },
+    { status: 'ok', root: null, hooks: [{ hook: 'change.create.before', actions: [{ id: 'b', mode: 'auto', title: 'b', instructions: 'y' }] }], presets: [] },
   );
+});
+
+// Shapes recorded from `openspec lifecycle actions --json` (OpenSpec 2.4.0).
+test('readLifecycleActions keeps each linked preset\'s actions and errors', async () => {
+  const root = await createRoot('schema: spec-driven\npresets:\n  - path: ../presets\n    use: [strict-tdd, broken]\nlifecycle:\n  actions: {}\n');
+  const stdout = JSON.stringify({
+    root: { path: root, source: 'nearest' },
+    hooks: [
+      { hook: 'change.archive.before', actions: [{ id: 'check', mode: 'suggest', title: 'Check', instructions: 'Check it.' }] },
+    ],
+    presets: [
+      {
+        name: 'strict-tdd',
+        hooks: [
+          { hook: 'change.apply.completed', actions: [{ id: 'run-tests', mode: 'auto', title: 'Run tests', instructions: 'Run npm test.' }] },
+        ],
+      },
+      { name: 'broken', error: { issues: ["Action 'x' is defined twice."], fix: 'Rename one action.' } },
+      { hooks: [] },
+    ],
+  });
+  const { exec } = stubExec({ stdout });
+
+  const result = await readLifecycleActions(root, exec);
+
+  assert.deepEqual(result, {
+    status: 'ok',
+    configPath: join(root, 'openspec', 'config.yaml'),
+    line: 5,
+    hooks: [
+      { hook: 'change.archive.before', actions: [{ id: 'check', mode: 'suggest', title: 'Check', instructions: 'Check it.' }] },
+    ],
+    presets: [
+      {
+        name: 'strict-tdd',
+        hooks: [
+          { hook: 'change.apply.completed', actions: [{ id: 'run-tests', mode: 'auto', title: 'Run tests', instructions: 'Run npm test.' }] },
+        ],
+      },
+      { name: 'broken', error: { issues: ["Action 'x' is defined twice."], fix: 'Rename one action.' } },
+    ],
+  });
+});
+
+test('readLifecycleActions reports a preset collection failure as a preset error', async () => {
+  const root = await createRoot('schema: spec-driven\npresets:\n  - repo: https://example.invalid/x.git\n    sha: 3f9c2e1a\n    use: [strict-tdd]\nlifecycle:\n  actions: {}\n');
+  const stdout = JSON.stringify({
+    status: [
+      {
+        severity: 'error',
+        code: 'preset_download_failed',
+        message: "Couldn't download the preset collection https://example.invalid/x.git.",
+        target: 'preset',
+        fix: 'Run openspec list somewhere with internet access.',
+      },
+    ],
+  });
+  const { exec } = stubExec({ stdout, error: { code: 1 } as unknown as ExecFileException });
+
+  const result = await readLifecycleActions(root, exec);
+
+  assert.deepEqual(result, {
+    status: 'preset-error',
+    configPath: join(root, 'openspec', 'config.yaml'),
+    line: 2,
+    issues: ["Couldn't download the preset collection https://example.invalid/x.git."],
+    fix: 'Run openspec list somewhere with internet access.',
+  });
+});
+
+test('normalizeLifecycleActionsOutput keeps a mixed failure invalid', () => {
+  const stdout = JSON.stringify({
+    status: [
+      { code: 'preset_collection_missing', message: 'Missing collection.', fix: 'Clone it.' },
+      { code: 'invalid_lifecycle_config', message: "Unknown hook 'change.nope'.", fix: 'Fix it.' },
+    ],
+  });
+
+  assert.deepEqual(normalizeLifecycleActionsOutput(stdout), {
+    status: 'invalid',
+    root: null,
+    issues: ['Missing collection.', "Unknown hook 'change.nope'."],
+  });
 });

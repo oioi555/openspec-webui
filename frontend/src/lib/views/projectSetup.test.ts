@@ -43,7 +43,8 @@ test('Planning context Lifecycle Actions section renders hidden, empty, invalid,
 
   assert.match(source, /\{#if parsedPlanningContext && lifecycleSection\.kind !== 'hidden'\}/);
   assert.match(source, /\{#if lifecycleSection\.kind === 'invalid'\}[\s\S]*\{#each lifecycleSection\.issues as issue\}/);
-  assert.match(source, /\{:else if lifecycleSection\.kind === 'list'\}[\s\S]*\{#each lifecycleSection\.hooks as hookEntry/);
+  assert.match(source, /\{:else if lifecycleSection\.kind === 'list'\}[\s\S]*\{@render hookList\(lifecycleSection\.hooks\)\}/);
+  assert.match(source, /\{#snippet hookList\(hooks: LifecycleHookActions\[\]\)\}\s*\{#each hooks as hookEntry/);
   assert.match(source, /\{action\.title\}[\s\S]*\{action\.mode\}[\s\S]*\{#if action\.description\}[\s\S]*\{action\.instructions\}/);
   assert.match(source, /t\(m\.dashboard_no_lifecycle_actions\)/);
 });
@@ -78,7 +79,7 @@ test('Project Setup Store section: always shown with a config, a sentence for a 
 
 test('Project Setup shows the planning context with lifecycle actions refreshed on every project refresh', async () => {
   const source = await viewSource();
-  assert.match(source, /\{#if planningContext\}\s*<PlanningContextSections \{lifecycleSection\} \{planningStore\} \/>/);
+  assert.match(source, /\{#if planningContext\}\s*<PlanningContextSections\s*\{lifecycleSection\}\s*\{planningStore\}\s*\{presetProblems\}/);
   assert.match(source, /createLifecycleActionsLoader\(getLifecycleActions,/);
   assert.match(source, /const current = project\.value;\s*untrack\(\(\) => \(current \? void lifecycleLoader\.load\(\) : lifecycleLoader\.clear\(\)\)\);/);
   // The planning context body keeps its notices, config path, and every subsection.
@@ -240,6 +241,7 @@ test('The AI Context section of a project own config carries the artifact-langua
 test('Each config item is a card saying whether it is set, how to use it, and where the official docs explain it', async () => {
   const sections = await planningSectionsSource;
   const cards = [
+    ['presets', 'statuses.presets', 'OPENSPEC_PRESETS_DOCS_URL', 'project_setup_presets_how'],
     ['aiContext', 'statuses.aiContext', 'OPENSPEC_CONFIG_CONTEXT_DOCS_URL', 'project_setup_ai_context_how'],
     ['artifactRules', 'statuses.artifactRules', 'OPENSPEC_CONFIG_RULES_DOCS_URL', 'project_setup_artifact_rules_how'],
     ['workflowSchema', 'statuses.workflowSchema', 'OPENSPEC_SCHEMAS_DOCS_URL', 'project_setup_workflow_schema_how'],
@@ -329,9 +331,140 @@ test('Section headers keep a one-line summary; details sit in the body', async (
   assert.match(skills, /\{t\(m\.settings_tools_actions_heading\)\}<\/div>\s*<p[^>]*data-testid="skills-copy-note">\{t\(m\.project_setup_skills_copy_note\)\}<\/p>/);
   for (const locale of ['en', 'ja', 'de', 'es', 'fr', 'pt-BR', 'zh-CN']) {
     const catalog = JSON.parse(await readFile(new URL(`../../../messages/${locale}.json`, import.meta.url), 'utf8'));
-    for (const key of ['project_setup_skills_description', 'project_setup_store_summary']) {
+    for (const key of ['project_setup_skills_description', 'project_setup_store_summary', 'project_setup_presets_description']) {
       // One short sentence: no second sentence in the header.
       assert.ok(catalog[key].length <= (locale === 'ja' || locale === 'zh-CN' ? 50 : 120), `${locale} ${key} is short`);
     }
   }
+});
+
+const PRESET_KEYS = [
+  'dashboard_preset_problem_description',
+  'project_setup_presets_description',
+  'project_setup_docs_presets',
+  'project_setup_docs_presets_combine',
+  'project_setup_presets_default',
+  'project_setup_presets_combine',
+  'project_setup_presets_team',
+  'project_setup_presets_unset',
+  'project_setup_presets_how',
+  'project_setup_presets_problem',
+  'project_setup_presets_problem_named',
+  'project_setup_presets_fix',
+  'project_setup_status_unknown',
+  'project_setup_lifecycle_from_preset',
+  'project_setup_lifecycle_preset_error',
+  'project_setup_workflow_schema_preset',
+  'project_setup_status_from_preset',
+  'project_setup_status_in_preset',
+  'project_setup_ai_context_own',
+  'project_setup_rules_in_preset',
+  'project_setup_rules_preset_first',
+];
+
+test('The Presets card comes first among the config items and lists the linked presets, the default, and how they combine', async () => {
+  const sections = await planningSectionsSource;
+  const items = sections.lastIndexOf('{#if parsedPlanningContext && !planningStore}');
+  const presets = sections.indexOf("<SurfaceCard id={planningSubsectionId('presets')}");
+  const aiContext = sections.indexOf("<SurfaceCard id={planningSubsectionId('aiContext')}");
+  // Hidden for a pointer project, and before AI Context.
+  assert.ok(items >= 0 && items < presets && presets < aiContext);
+  const card = sections.slice(presets, aiContext);
+
+  // Header: the Presets guide and its combine section; opens config.yaml at presets:.
+  assert.match(card, /OPENSPEC_PRESETS_DOCS_URL,\s*t\(m\.project_setup_docs_presets\),\s*getPlanningConfigTarget\(parsedPlanningContext, 'presets'\),\s*\[\{ href: OPENSPEC_PRESETS_COMBINE_URL, label: t\(m\.project_setup_docs_presets_combine\) \}\],/);
+  assert.match(sections, /presets: presetProblems\.length > 0 \? errorStatus : setStatus\(presetLinks\.length > 0, presetNames\.length\)/);
+
+  // Body: problems first, then each link (repo with short sha, or path) with its names and the default.
+  assert.match(card, /\{#if presetProblems\.length > 0\}\s*\{@render presetProblemsCallout\(\)\}/);
+  assert.match(card, /link\.kind === 'repo' \? link\.repo : link\.path/);
+  assert.match(card, /link\.sha\.slice\(0, 7\)/);
+  assert.match(card, /\{#each link\.use as name \(name\)\}/);
+  assert.match(card, /name === defaultPreset\}[\s\S]*t\(m\.project_setup_presets_default\)/);
+  assert.match(card, /t\(m\.project_setup_presets_combine\)[\s\S]*t\(m\.project_setup_presets_team\)/);
+  assert.match(card, /\{@render notSet\(t\(m\.project_setup_presets_unset\), t\(m\.project_setup_presets_how\)\)\}/);
+
+  // Each problem shows its preset (when known), the CLI's messages, and its fix.
+  const callout = sections.slice(sections.indexOf('{#snippet presetProblemsCallout()}'), sections.indexOf('{/snippet}', sections.indexOf('{#snippet presetProblemsCallout()}')));
+  assert.match(callout, /\{#if problem\.name\}[\s\S]*project_setup_presets_problem_named, \{ name: problem\.name \}[\s\S]*\{#each problem\.issues as issue\}[\s\S]*\{#if problem\.fix\}/);
+
+  const view = await viewSource();
+  assert.match(view, /let presetProblems = \$derived\(getPresetProblems\(lifecycleActions\)\);/);
+  assert.match(view, /<PlanningContextSections\s*\{lifecycleSection\}\s*\{planningStore\}\s*\{presetProblems\}/);
+});
+
+test('Lifecycle Actions list preset actions under each preset and wait on presets that cannot load', async () => {
+  const sections = await planningSectionsSource;
+  const start = sections.indexOf("<SurfaceCard id={planningSubsectionId('lifecycleActions')}");
+  const card = sections.slice(start, sections.indexOf('</SurfaceCard>', start));
+
+  assert.match(card, /\{@render hookList\(lifecycleSection\.hooks\)\}\s*\{#each lifecycleSection\.presets as preset \(preset\.name\)\}[\s\S]*project_setup_lifecycle_from_preset, \{ name: preset\.name \}[\s\S]*\{@render hookList\(preset\.hooks\)\}/);
+  assert.match(card, /\{:else if lifecycleSection\.kind === 'preset-error'\}[\s\S]*t\(m\.project_setup_lifecycle_preset_error\)/);
+  // A pointer project has no Presets card, so its preset problems show here.
+  assert.match(card, /\{#if planningStore && presetProblems\.length > 0\}\s*(<!--[^>]*-->\s*)?\{@render presetProblemsCallout\(\)\}/);
+  // The badge counts preset actions too, and reads "Unknown" while presets cannot load.
+  assert.match(sections, /lifecycleSection\.kind === 'preset-error'\s*\? \(\{ label: t\(m\.project_setup_status_unknown\), variant: 'outline' \}/);
+  assert.match(sections, /setStatus\(lifecycleSection\.kind === 'list', countLifecycleActions\(lifecycleSection\) \?\? 0\)/);
+});
+
+test('Workflow Schema names the default preset whose schema new changes use', async () => {
+  const sections = await planningSectionsSource;
+  const start = sections.indexOf("<SurfaceCard id={planningSubsectionId('workflowSchema')}");
+  const card = sections.slice(start, sections.indexOf('</SurfaceCard>', start));
+  assert.match(card, /\{#if defaultPreset\}[\s\S]*t\(m\.project_setup_workflow_schema_preset, \{ name: defaultPreset \}\)/);
+});
+
+test('Preset messages exist in every locale, keep their placeholders, and use no other braces', async () => {
+  const placeholders: Record<string, string[]> = {
+    project_setup_presets_problem_named: ['name'],
+    project_setup_lifecycle_from_preset: ['name'],
+    project_setup_workflow_schema_preset: ['name'],
+    project_setup_rules_in_preset: ['name'],
+    project_setup_rules_preset_first: ['name'],
+  };
+  for (const locale of ['en', 'ja', 'de', 'es', 'fr', 'pt-BR', 'zh-CN']) {
+    const catalog = JSON.parse(await readFile(new URL(`../../../messages/${locale}.json`, import.meta.url), 'utf8'));
+    for (const key of PRESET_KEYS) {
+      assert.ok(catalog[key], `${locale} has ${key}`);
+      const found = [...catalog[key].matchAll(/\{([^}]*)\}/g)].map((match) => match[1]);
+      assert.deepEqual(found, placeholders[key] ?? [], `${locale} ${key} braces`);
+    }
+  }
+});
+
+test('The Dashboard shows a preset problem notice that opens the section explaining it', async () => {
+  const dashboard = await readFile(new URL('./Dashboard.svelte', import.meta.url), 'utf8');
+  assert.match(dashboard, /getProjectSetupNotices\(\s*project\.value,\s*lifecycleSection,\s*getPresetProblems\(lifecycleActions\),\s*isPointerProject\(project\.value\),\s*\)/);
+  assert.match(dashboard, /case 'preset-problem':\s*return FIXED_LABELS\.dashboard\.presetProblem;/);
+  assert.match(dashboard, /case 'preset-problem':\s*return t\(m\.dashboard_preset_problem_description\);/);
+});
+
+test('Project Setup asks for the preset context only for its own config with presets, on every refresh', async () => {
+  const view = await viewSource();
+  assert.match(view, /createLatestAnswerLoader<PresetContextResult>\(\s*getPresetContext,/);
+  assert.match(view, /const current = project\.value;\s*const wanted = Boolean\(current && !isPointerProject\(current\) && getPresetLinks\(current\.planningContext\)\.length > 0\);\s*untrack\(\(\) => \(wanted \? void presetContextLoader\.load\(\) : presetContextLoader\.clear\(\)\)\);/);
+  assert.match(view, /presetContext=\{presetContext\?\.status === 'ok' \? presetContext : null\}/);
+});
+
+test('Item cards show what the default preset adds', async () => {
+  const sections = await planningSectionsSource;
+  const card = (id: string) => {
+    const start = sections.indexOf(`<SurfaceCard id={planningSubsectionId('${id}')}`);
+    return sections.slice(start, sections.indexOf('</SurfaceCard>', start));
+  };
+  assert.match(sections, /let defaultPreset = \$derived\(presetContext\?\.preset \?\? presetNames\[0\] \?\? null\);/);
+  assert.match(sections, /splitPresetContext\(presetContext\.context, parsedPlanningContext\.aiContext\)/);
+
+  // AI Context: the preset's part first, then the project's own; "Not set" only without either.
+  const ai = card('aiContext');
+  assert.match(ai, /\{#if presetContextPart\}[\s\S]*project_setup_lifecycle_from_preset[\s\S]*content=\{presetContextPart\}[\s\S]*\{#if parsedPlanningContext\.aiContext\}[\s\S]*\{:else if !presetContextPart\}\s*\{@render notSet\(t\(m\.dashboard_no_ai_context\)/);
+  assert.match(sections, /aiContext: !parsedPlanningContext\?\.aiContext && presetContextPart\s*\? fromPreset/);
+
+  // Rules and schema: "In preset" instead of "Not set", and no built-in spec-driven line with a preset.
+  const rules = card('artifactRules');
+  assert.match(rules, /\{:else if defaultPreset\}[\s\S]*project_setup_rules_in_preset, \{ name: defaultPreset \}[\s\S]*\{:else\}\s*\{@render notSet\(t\(m\.dashboard_no_artifact_rules\)/);
+  assert.match(rules, /project_setup_rules_preset_first, \{ name: defaultPreset \}/);
+  assert.match(card('workflowSchema'), /\{:else if !defaultPreset\}\s*(<!--[^>]*-->\s*)?\{@render notSet\(t\(m\.project_setup_workflow_schema_unset\)/);
+  assert.match(sections, /artifactRules: rulesCount === 0 && inPreset \? inPreset/);
+  assert.match(sections, /workflowSchema: !parsedPlanningContext\?\.workflowSchema && inPreset\s*\? inPreset/);
 });

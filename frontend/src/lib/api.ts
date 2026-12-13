@@ -26,6 +26,7 @@ import {
   type SearchResult,
   type Spec,
   type LifecycleActionsResult,
+  type PresetContextResult,
   type StoreCheckoutResult,
   type SpecSummary,
   type Stats,
@@ -71,6 +72,7 @@ export type {
   SearchResult,
   Spec,
   LifecycleActionsResult,
+  PresetContextResult,
   StoreCheckoutResult,
   SpecDelta,
   SpecSummary,
@@ -172,6 +174,7 @@ function shouldAttachProjectHeader(path: string): boolean {
     path.startsWith('/search') ||
     path === '/validate' ||
     path === '/lifecycle-actions' ||
+    path === '/preset-context' ||
     path === '/commands/availability'
   );
 }
@@ -240,6 +243,10 @@ export async function activateProject(id: string): Promise<ProjectSelectionRespo
 /** Lifecycle actions for the active project; `unavailable` on CLIs before 2.3.0. */
 export async function getLifecycleActions(): Promise<LifecycleActionsResult> {
   return fetchApi<LifecycleActionsResult>('/lifecycle-actions');
+}
+
+export async function getPresetContext(): Promise<PresetContextResult> {
+  return fetchApi<PresetContextResult>('/preset-context');
 }
 
 export async function getStoreCheckout(): Promise<StoreCheckoutResult> {

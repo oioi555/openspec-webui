@@ -48,8 +48,15 @@ export interface ParsedPlanningContext {
   artifactRules: PlanningContextSection[];
   workflowSchema: string;
   /** 1-based lines of the top-level config keys that are present. */
-  keyLines: Partial<Record<'context' | 'rules' | 'schema' | 'lifecycle', number>>;
+  keyLines: Partial<Record<'context' | 'rules' | 'schema' | 'lifecycle' | 'presets', number>>;
+  /** Preset collections linked under `presets:` (OpenSpec 2.4.0+), read leniently. */
+  presetLinks: PresetLink[];
 }
+
+/** One `presets:` entry: a git repo pinned to a commit, or a folder relative to the config. */
+export type PresetLink =
+  | { kind: 'repo'; repo: string; sha: string; use: string[] }
+  | { kind: 'path'; path: string; use: string[] };
 
 export interface InvalidPlanningContext {
   source: PlanningContextSource;
@@ -78,13 +85,38 @@ export interface LifecycleHookActions {
   actions: LifecycleAction[];
 }
 
+/** A problem the CLI reports for presets: its messages and how to fix them. */
+export interface PresetProblemDetail {
+  issues: string[];
+  fix: string | null;
+}
+
+/**
+ * Lifecycle actions of one linked preset (OpenSpec 2.4.0+), or the error that
+ * kept them from being combined.
+ */
+export type PresetLifecycle =
+  | { name: string; hooks: LifecycleHookActions[] }
+  | { name: string; error: PresetProblemDetail };
+
 /**
  * Lifecycle actions for a project (OpenSpec 2.3.0+). `configPath` and `line`
- * point at the `lifecycle:` key of the config file the CLI reads.
+ * point at the `lifecycle:` key of the config file the CLI reads, or at the
+ * `presets:` key for `preset-error` (a lookup that failed with `preset_*`
+ * codes, such as a collection missing on this machine).
  */
 export type LifecycleActionsResult =
-  | { status: 'ok'; configPath: string; line: number; hooks: LifecycleHookActions[] }
+  | { status: 'ok'; configPath: string; line: number; hooks: LifecycleHookActions[]; presets: PresetLifecycle[] }
   | { status: 'invalid'; configPath: string; line: number; issues: string[] }
+  | ({ status: 'preset-error'; configPath: string; line: number } & PresetProblemDetail)
+  | { status: 'unavailable' };
+
+/**
+ * The context new changes get (OpenSpec 2.4.0+), from `openspec instructions
+ * create --json`: the default preset's context, then the project's.
+ */
+export type PresetContextResult =
+  | { status: 'ok'; preset: string | null; context: string }
   | { status: 'unavailable' };
 
 /**

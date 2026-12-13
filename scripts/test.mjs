@@ -25,6 +25,7 @@ const testFiles = [
   'src/server/routes/api.test.ts',
   'src/server/openspec-config.test.ts',
   'src/server/lifecycle-actions.test.ts',
+  'src/server/preset-context.test.ts',
   'src/server/store-checkout.test.ts',
   'src/server/path-status.test.ts',
   'src/server/tool-integration-detection.test.ts',

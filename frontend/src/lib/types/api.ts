@@ -79,7 +79,9 @@ export interface Project {
         }>;
         workflowSchema: string;
         /** 1-based lines of the top-level config keys that are present. */
-        keyLines?: Partial<Record<'context' | 'rules' | 'schema' | 'lifecycle', number>>;
+        keyLines?: Partial<Record<'context' | 'rules' | 'schema' | 'lifecycle' | 'presets', number>>;
+        /** Preset collections linked under `presets:` (OpenSpec 2.4.0+). */
+        presetLinks?: PresetLink[];
       }
     | {
         source: {
@@ -474,16 +476,40 @@ export interface LifecycleHookActions {
   actions: LifecycleAction[];
 }
 
-/** Lifecycle actions for the project (OpenSpec 2.3.0+); `line` is the `lifecycle:` key's line. */
 /** Where a dedicated `store:` checkout resolves (mirrors src/shared/types.ts). */
 export type StoreCheckoutResult =
   | { kind: 'bound'; storeId: string | null; path: string; binding: string }
   | { kind: 'error'; code: string; message: string }
   | { kind: 'unavailable' };
 
+/** The context new changes get, with the default preset's merged in (mirrors src/shared/types.ts). */
+export type PresetContextResult =
+  | { status: 'ok'; preset: string | null; context: string }
+  | { status: 'unavailable' };
+
+/** One `presets:` entry (mirrors src/shared/types.ts). */
+export type PresetLink =
+  | { kind: 'repo'; repo: string; sha: string; use: string[] }
+  | { kind: 'path'; path: string; use: string[] };
+
+export interface PresetProblemDetail {
+  issues: string[];
+  fix: string | null;
+}
+
+/** Lifecycle actions of one linked preset (OpenSpec 2.4.0+), or why they could not be combined. */
+export type PresetLifecycle =
+  | { name: string; hooks: LifecycleHookActions[] }
+  | { name: string; error: PresetProblemDetail };
+
+/**
+ * Lifecycle actions for the project (OpenSpec 2.3.0+); `line` is the
+ * `lifecycle:` key's line, or the `presets:` key's line for `preset-error`.
+ */
 export type LifecycleActionsResult =
-  | { status: 'ok'; configPath: string; line: number; hooks: LifecycleHookActions[] }
+  | { status: 'ok'; configPath: string; line: number; hooks: LifecycleHookActions[]; presets?: PresetLifecycle[] }
   | { status: 'invalid'; configPath: string; line: number; issues: string[] }
+  | ({ status: 'preset-error'; configPath: string; line: number } & PresetProblemDetail)
   | { status: 'unavailable' };
 
 export type ValidationItemType = 'spec' | 'change' | 'project' | 'config' | 'unknown';

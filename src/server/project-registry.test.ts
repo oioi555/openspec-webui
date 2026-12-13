@@ -79,6 +79,7 @@ function createData(openspecPath: string): OpenSpecData {
         ],
         workflowSchema: `${projectName}-workflow`,
         keyLines: {},
+        presetLinks: [],
       },
       legacyProjectDoc: null,
       migrationState: 'config-only',

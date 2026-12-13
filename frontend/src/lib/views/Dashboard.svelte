@@ -15,7 +15,7 @@
   import { activeChanges, archivedChanges, project, specs, stats } from '$lib/state/appData.svelte.ts';
   import { commandPreferencesStore } from '$lib/state/commandPreferences.svelte.ts';
   import { getChangeCommands, getWorkspaceCommands } from '$lib/commandShortcuts';
-  import { getLifecycleSectionState } from '$lib/projectPlanningContext';
+  import { getLifecycleSectionState, getPresetProblems } from '$lib/projectPlanningContext';
   import { getLifecycleActions } from '$lib/api';
   import { createLifecycleActionsLoader } from '$lib/lifecycleActionsCore';
   import {
@@ -286,7 +286,14 @@
   let projectSetupSummary = $derived(
     getProjectSetupSummary(project.value, lifecycleSection, isPointerProject(project.value))
   );
-  let projectSetupNotices = $derived(getProjectSetupNotices(project.value, lifecycleSection));
+  let projectSetupNotices = $derived(
+    getProjectSetupNotices(
+      project.value,
+      lifecycleSection,
+      getPresetProblems(lifecycleActions),
+      isPointerProject(project.value),
+    )
+  );
 
   function projectSetupNoticeTitle(notice: ProjectSetupNotice): string {
     switch (notice.kind) {
@@ -298,6 +305,8 @@
         return FIXED_LABELS.dashboard.legacyDetected;
       case 'lifecycle-invalid':
         return FIXED_LABELS.dashboard.invalidLifecycleConfig;
+      case 'preset-problem':
+        return FIXED_LABELS.dashboard.presetProblem;
     }
   }
 
@@ -311,6 +320,8 @@
         return t(m.dashboard_legacy_present_description);
       case 'lifecycle-invalid':
         return t(m.dashboard_lifecycle_invalid_description);
+      case 'preset-problem':
+        return t(m.dashboard_preset_problem_description);
     }
   }
 

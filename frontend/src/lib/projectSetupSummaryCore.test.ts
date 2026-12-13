@@ -38,6 +38,7 @@ const twoActions: LifecycleSectionState = {
       ],
     },
   ],
+  presets: [],
 };
 
 test('summary names the schema and counts distinct lifecycle actions', () => {
@@ -85,6 +86,47 @@ test('notices point at the Project Setup section that explains each problem', ()
     ),
     [{ kind: 'lifecycle-invalid', variant: 'warning', section: planningSubsectionId('lifecycleActions') }],
   );
+});
+
+test('summary counts preset actions with the project\'s', () => {
+  const withPreset: LifecycleSectionState = {
+    kind: 'list',
+    target,
+    hooks: [{ hook: 'change.apply.before', actions: [{ id: 'notify', mode: 'suggest', title: 'Notify', instructions: 'x' }] }],
+    presets: [
+      {
+        name: 'strict-tdd',
+        hooks: [
+          {
+            hook: 'change.apply.completed',
+            actions: [
+              { id: 'run-tests', mode: 'auto', title: 'Run tests', instructions: 'y' },
+              { id: 'lint', mode: 'auto', title: 'Lint', instructions: 'z' },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  assert.equal(getProjectSetupSummary({ planningContext: parsed('spec-driven') }, withPreset).lifecycleActionCount, 3);
+  // Unknown while the presets cannot load.
+  assert.equal(
+    getProjectSetupSummary({ planningContext: parsed('spec-driven') }, { kind: 'preset-error', target, issues: ['x'], fix: null })
+      .lifecycleActionCount,
+    null,
+  );
+});
+
+test('a preset problem opens Presets, or Lifecycle Actions in a pointer project', () => {
+  const problems = [{ name: null, issues: ['Missing collection.'], fix: 'Clone it.' }];
+  const section: LifecycleSectionState = { kind: 'preset-error', target, issues: ['Missing collection.'], fix: 'Clone it.' };
+  const config = { migrationState: 'config-only' as const, planningContext: parsed('spec-driven') };
+  assert.deepEqual(getProjectSetupNotices(config, section, problems), [
+    { kind: 'preset-problem', variant: 'warning', section: planningSubsectionId('presets') },
+  ]);
+  assert.deepEqual(getProjectSetupNotices(config, section, problems, true), [
+    { kind: 'preset-problem', variant: 'warning', section: planningSubsectionId('lifecycleActions') },
+  ]);
 });
 
 test('a clean project has no notices', () => {

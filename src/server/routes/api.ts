@@ -28,6 +28,7 @@ import type { ProjectSummaryService } from '../project-summaries.js';
 import { readFile } from 'fs/promises';
 import { parseConfigYaml, readConfigKeyLine, resolveRootConfigPath } from '../../parser/config-yaml.js';
 import { readLifecycleActions } from '../lifecycle-actions.js';
+import { readPresetContext } from '../preset-context.js';
 import { readStoreCheckout } from '../store-checkout.js';
 import type {
   ValidationItem,
@@ -390,6 +391,16 @@ export async function registerApiRoutes(
     }
 
     return readLifecycleActions(context.projectRoot);
+  });
+
+  // The context new changes get, with the default preset's merged in (OpenSpec 2.4.0+)
+  fastify.get('/api/preset-context', async (request, reply) => {
+    const context = await resolveProjectContext(request, reply);
+    if (!context) {
+      return reply;
+    }
+
+    return readPresetContext(context.projectRoot);
   });
 
   // Where a dedicated `store:` checkout resolves for the project (OpenSpec 2.4.0+)

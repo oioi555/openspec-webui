@@ -21,9 +21,9 @@ const cloneResearch = (): SharedAgentsResearchDataset => structuredClone(SHARED_
 
 test('external datasets project the current public reference without semantic changes', () => {
   assert.equal(OFFICIAL_TOOL_DATASET.schemaVersion, 1);
-  assert.equal(OFFICIAL_TOOL_DATASET.source.version, 'v2.3.0');
-  assert.equal(OFFICIAL_TOOL_DATASET.source.revision, '1cd87c4e811dbfe6f3bd380fe111aafa2fee017e');
-  assert.equal(OFFICIAL_TOOL_DATASET.source.checkedAt, '2026-12-03');
+  assert.equal(OFFICIAL_TOOL_DATASET.source.version, 'v2.4.1');
+  assert.equal(OFFICIAL_TOOL_DATASET.source.revision, '288182470c89874d098609396b98ce129ff4d4ab');
+  assert.equal(OFFICIAL_TOOL_DATASET.source.checkedAt, '2026-12-14');
   assert.equal(SHARED_AGENTS_RESEARCH_DATASET.schemaVersion, 1);
   assert.equal(OPEN_SPEC_TOOL_DEFINITIONS.length, 87);
   assert.equal(SHARED_SKILLS_COMPATIBILITY.length, 33);
@@ -33,9 +33,9 @@ test('external datasets project the current public reference without semantic ch
     {
       officialDefinitions: OPEN_SPEC_TOOL_DEFINITIONS,
       officialSource: {
-        version: 'v2.3.0',
-        url: 'https://github.com/Fission-AI/OpenSpec/blob/@fission-ai/openspec@2.3.0/docs-lab/reference/supported-tools.md',
-        verifiedAt: '2026-12-03',
+        version: 'v2.4.1',
+        url: 'https://github.com/Fission-AI/OpenSpec/blob/v2.4.1/docs-lab/reference/supported-tools.md',
+        verifiedAt: '2026-12-14',
       },
       sharedSource: SHARED_AGENTS_RESEARCH_DATASET.source,
       sharedCompatibility: SHARED_SKILLS_COMPATIBILITY,
@@ -46,7 +46,7 @@ test('external datasets project the current public reference without semantic ch
 });
 
 test('scope support data covers every official id with the bundled skills version', () => {
-  assert.deepEqual(TOOL_SCOPE_SUPPORT.source, { openspecTag: 'v2.3.0', skillsVersion: '1.9.0' });
+  assert.deepEqual(TOOL_SCOPE_SUPPORT.source, { openspecTag: 'v2.4.1', skillsVersion: '1.9.1' });
   assert.deepEqual(Object.keys(TOOL_SCOPE_SUPPORT.tools).sort(), OPEN_SPEC_TOOL_DEFINITIONS.map((tool) => tool.id).sort());
   assert.deepEqual(TOOL_SCOPE_SUPPORT.tools.eve, { kind: 'project-only' });
   assert.deepEqual(TOOL_SCOPE_SUPPORT.tools.promptscript, { kind: 'project-only' });

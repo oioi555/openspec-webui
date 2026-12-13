@@ -1,7 +1,7 @@
 {
   "source": {
-    "openspecTag": "v2.3.0",
-    "skillsVersion": "1.9.0"
+    "openspecTag": "v2.4.1",
+    "skillsVersion": "1.9.1"
   },
   "tools": {
     "adal": {

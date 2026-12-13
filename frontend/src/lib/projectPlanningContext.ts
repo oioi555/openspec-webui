@@ -1,4 +1,4 @@
-import type { LifecycleActionsResult, LifecycleHookActions, Project } from './types/api';
+import type { LifecycleActionsResult, LifecycleHookActions, PresetLink, Project } from './types/api';
 import { FIXED_LABELS } from './uiText';
 import type { PlanningSubsection } from './outlineEntries';
 
@@ -93,7 +93,7 @@ export function getPlanningContextDisplayState(
   };
 }
 
-export type PlanningConfigKey = 'context' | 'rules' | 'schema' | 'lifecycle';
+export type PlanningConfigKey = 'context' | 'rules' | 'schema' | 'lifecycle' | 'presets';
 
 /** Where a planning context "open in editor" action points: the config file and a 1-based line. */
 export interface PlanningConfigTarget {
@@ -120,11 +120,22 @@ export function getPlanningConfigTarget(
   return { path: planningContext.source.path, line: line ?? 1 };
 }
 
+/** A linked preset's lifecycle actions, shown after the project's own. */
+export interface PresetActionGroup {
+  name: string;
+  hooks: LifecycleHookActions[];
+}
+
 export type LifecycleSectionState =
   | { kind: 'hidden' }
   | { kind: 'empty'; target: PlanningConfigTarget }
   | { kind: 'invalid'; target: PlanningConfigTarget; issues: string[] }
-  | { kind: 'list'; target: PlanningConfigTarget; hooks: LifecycleHookActions[] };
+  | { kind: 'preset-error'; target: PlanningConfigTarget; issues: string[]; fix: string | null }
+  | { kind: 'list'; target: PlanningConfigTarget; hooks: LifecycleHookActions[]; presets: PresetActionGroup[] };
+
+function withActions(hooks: LifecycleHookActions[]): LifecycleHookActions[] {
+  return hooks.filter((hook) => hook.actions.length > 0);
+}
 
 /** How the Lifecycle Actions section renders a lookup result; hidden until one arrives or when unavailable. */
 export function getLifecycleSectionState(result: LifecycleActionsResult | null): LifecycleSectionState {
@@ -135,8 +146,65 @@ export function getLifecycleSectionState(result: LifecycleActionsResult | null):
   if (result.status === 'invalid') {
     return { kind: 'invalid', target, issues: result.issues };
   }
-  const hooks = result.hooks.filter((hook) => hook.actions.length > 0);
-  return hooks.length > 0 ? { kind: 'list', target, hooks } : { kind: 'empty', target };
+  if (result.status === 'preset-error') {
+    return { kind: 'preset-error', target, issues: result.issues, fix: result.fix };
+  }
+  const hooks = withActions(result.hooks);
+  const presets = (result.presets ?? []).flatMap((preset): PresetActionGroup[] => {
+    if (!('hooks' in preset)) return [];
+    const presetHooks = withActions(preset.hooks);
+    return presetHooks.length > 0 ? [{ name: preset.name, hooks: presetHooks }] : [];
+  });
+  return hooks.length > 0 || presets.length > 0 ? { kind: 'list', target, hooks, presets } : { kind: 'empty', target };
+}
+
+/**
+ * How many lifecycle actions a section lists, or null when unknown. An action
+ * attached to several hooks is still one action; a preset's actions count
+ * apart from the project's, even under the same id.
+ */
+export function countLifecycleActions(section: LifecycleSectionState): number | null {
+  if (section.kind === 'empty') return 0;
+  if (section.kind !== 'list') return null;
+  const ids = (hooks: LifecycleHookActions[]) => new Set(hooks.flatMap((hook) => hook.actions.map((action) => action.id))).size;
+  return ids(section.hooks) + section.presets.reduce((total, preset) => total + ids(preset.hooks), 0);
+}
+
+/** A preset problem the CLI reports; `name` is null when the whole lookup failed. */
+export interface PresetProblem {
+  name: string | null;
+  issues: string[];
+  fix: string | null;
+}
+
+/** Preset problems in a lifecycle lookup: a failed lookup, or the presets whose actions could not be combined. */
+export function getPresetProblems(result: LifecycleActionsResult | null): PresetProblem[] {
+  if (result?.status === 'preset-error') {
+    return [{ name: null, issues: result.issues, fix: result.fix }];
+  }
+  if (result?.status !== 'ok') return [];
+  return (result.presets ?? []).flatMap((preset): PresetProblem[] =>
+    'error' in preset ? [{ name: preset.name, issues: preset.error.issues, fix: preset.error.fix }] : [],
+  );
+}
+
+/**
+ * The default preset's part of the context new changes get. The CLI merges it
+ * before the project's own, separated by a blank line. Any other shape gives
+ * nothing, so an unknown format never shows a wrong split.
+ */
+export function splitPresetContext(merged: string, own: string): string {
+  const all = merged.trim();
+  const mine = own.trim();
+  if (!all || all === mine) return '';
+  if (!mine) return all;
+  const suffix = `\n\n${mine}`;
+  return all.endsWith(suffix) ? all.slice(0, -suffix.length).trim() : '';
+}
+
+/** The preset links of a parsed config, or none. */
+export function getPresetLinks(planningContext: Project['planningContext'] | null | undefined): PresetLink[] {
+  return isParsedPlanningContext(planningContext) ? (planningContext.presetLinks ?? []) : [];
 }
 
 /**
@@ -153,7 +221,7 @@ export function getShownPlanningSubsections(
   const shown: PlanningSubsection[] = [];
   if (isParsedPlanningContext(planningContext)) {
     // A pointer project's AI context, rules, and schema are the Store's.
-    if (!pointerProject) shown.push('aiContext', 'artifactRules', 'workflowSchema');
+    if (!pointerProject) shown.push('presets', 'aiContext', 'artifactRules', 'workflowSchema');
     if (lifecycleSection.kind !== 'hidden') shown.push('lifecycleActions');
   } else if (isInvalidPlanningContext(planningContext)) {
     shown.push('parseErrors', 'rawConfig');

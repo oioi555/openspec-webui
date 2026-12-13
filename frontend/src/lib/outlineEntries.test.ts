@@ -117,13 +117,14 @@ test('projectSetupOutlineEntries lists the Store, the planning context with its 
     hasStore: true,
     hasPlanningContext: true,
     // Order given here must not matter; display order is fixed.
-    planningSubsections: ['lifecycleActions', 'workflowSchema', 'legacyProjectDoc', 'aiContext', 'artifactRules'],
+    planningSubsections: ['lifecycleActions', 'workflowSchema', 'legacyProjectDoc', 'aiContext', 'presets', 'artifactRules'],
   });
   assert.deepEqual(entries.map((entry) => [entry.id, entry.level]), [
     [PROJECT_SETUP_OUTLINE_IDS.store, 1],
     [PROJECT_SETUP_OUTLINE_IDS.planningContext, 1],
     [planningSubsectionId('legacyProjectDoc'), 2],
-    // Each config item is a card of its own, so a top-level entry.
+    // Each config item is a card of its own, so a top-level entry; presets feed the rest, so they come first.
+    [planningSubsectionId('presets'), 1],
     [planningSubsectionId('aiContext'), 1],
     [planningSubsectionId('artifactRules'), 1],
     [planningSubsectionId('workflowSchema'), 1],

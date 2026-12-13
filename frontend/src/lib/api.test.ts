@@ -3,6 +3,7 @@ import { afterEach, test } from 'node:test';
 
 import {
   getLifecycleActions,
+  getPresetContext,
   getToolCompatibilityReference,
   normalizeScopeSupport,
   normalizeToolNames,
@@ -297,4 +298,20 @@ test('normalizeCommandAvailability normalizes scope and sharedSkillTargets', () 
   assert.equal('sharedSkillTargets' in b!, false);
   assert.equal(c?.scope, 'project');
   assert.equal('sharedSkillTargets' in c!, false);
+});
+
+test('getPresetContext is scoped to the active project', async () => {
+  const requests: Request[] = [];
+  globalThis.fetch = async (input, init) => {
+    requests.push(new Request(new URL(String(input), 'http://localhost'), init));
+    return new Response(JSON.stringify({ status: 'ok', preset: 'strict-tdd', context: 'Use TDD.' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  setActiveProjectContext('active-project');
+
+  assert.deepEqual(await getPresetContext(), { status: 'ok', preset: 'strict-tdd', context: 'Use TDD.' });
+  assert.equal(requests[0]?.url.endsWith('/api/preset-context'), true);
+  assert.equal(requests[0]?.headers.get('X-Project-Id'), 'active-project');
 });

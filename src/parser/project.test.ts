@@ -82,6 +82,7 @@ test('parseProject reads config.yaml planning context', async () => {
     ],
     workflowSchema: 'review-workflow',
     keyLines: { schema: 1, context: 3, rules: 6 },
+    presetLinks: [],
   });
   assert.equal(result.data?.legacyProjectDoc, null);
   assert.equal(result.data?.migrationState, 'config-only');
@@ -329,4 +330,52 @@ test('parseProject still marks a duplicate top-level schema invalid', async () =
 
   assert.ok(result.errors.length > 0);
   assert.equal(result.data?.planningContext.status, 'invalid');
+});
+
+test('parseProject reads linked presets leniently', async () => {
+  const openspecPath = await createProjectFixture('preset-project', {
+    configYaml: `${createConfigYaml()}presets:
+  - repo: https://github.com/acme/openspec-presets
+    sha: 3f9c2e1a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e
+    use: [strict-tdd, 42, '']
+  - path: ../shared-presets
+    use: [lightweight]
+  - repo: https://github.com/acme/no-sha
+    use: [x]
+  - repo: https://github.com/acme/both
+    sha: abc
+    path: ./both
+  - just-a-string
+`,
+  });
+
+  const result = await parseProject(openspecPath);
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.data?.planningContext.status, 'parsed');
+  if (result.data?.planningContext.status === 'parsed') {
+    assert.deepEqual(result.data.planningContext.presetLinks, [
+      {
+        kind: 'repo',
+        repo: 'https://github.com/acme/openspec-presets',
+        sha: '3f9c2e1a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e',
+        use: ['strict-tdd'],
+      },
+      { kind: 'path', path: '../shared-presets', use: ['lightweight'] },
+    ]);
+    assert.equal(result.data.planningContext.keyLines.presets, 8);
+  }
+});
+
+test('parseProject ignores a presets value that is not a list', async () => {
+  const openspecPath = await createProjectFixture('preset-map-project', {
+    configYaml: `${createConfigYaml()}presets:\n  repo: https://github.com/acme/openspec-presets\n`,
+  });
+
+  const result = await parseProject(openspecPath);
+
+  assert.deepEqual(result.errors, []);
+  if (result.data?.planningContext.status === 'parsed') {
+    assert.deepEqual(result.data.planningContext.presetLinks, []);
+  }
 });

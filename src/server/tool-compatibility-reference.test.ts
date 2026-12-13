@@ -13,14 +13,14 @@ function cloneReference(): ToolCompatibilityReferenceResponse {
   return structuredClone(TOOL_COMPATIBILITY_REFERENCE);
 }
 
-test('v2.3.0 official definition snapshot is skills-only and drops the retired tool', () => {
-  assert.equal(TOOL_COMPATIBILITY_REFERENCE.officialSource.version, 'v2.3.0');
+test('v2.4.1 official definition snapshot is skills-only and drops the retired tool', () => {
+  assert.equal(TOOL_COMPATIBILITY_REFERENCE.officialSource.version, 'v2.4.1');
   assert.equal(
     TOOL_COMPATIBILITY_REFERENCE.officialSource.url,
-    'https://github.com/Fission-AI/OpenSpec/blob/@fission-ai/openspec@2.3.0/docs-lab/reference/supported-tools.md'
+    'https://github.com/Fission-AI/OpenSpec/blob/v2.4.1/docs-lab/reference/supported-tools.md'
   );
-  assert.equal(OFFICIAL_TOOL_DATASET.source.revision, '1cd87c4e811dbfe6f3bd380fe111aafa2fee017e');
-  assert.equal(OFFICIAL_TOOL_DATASET.source.checkedAt, '2026-12-03');
+  assert.equal(OFFICIAL_TOOL_DATASET.source.revision, '288182470c89874d098609396b98ce129ff4d4ab');
+  assert.equal(OFFICIAL_TOOL_DATASET.source.checkedAt, '2026-12-14');
   assert.equal(OPEN_SPEC_TOOL_DEFINITIONS.length, 87);
   assert.ok(OPEN_SPEC_TOOL_DEFINITIONS.every((definition) => definition.commands === null && definition.skills));
 

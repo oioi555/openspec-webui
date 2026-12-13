@@ -7,9 +7,14 @@
   import StoreRelationshipLine from '$lib/components/project-setup/StoreRelationshipLine.svelte';
   import StoreGuide from '$lib/components/project-setup/StoreGuide.svelte';
   import SkillsAndTools from '$lib/components/project-setup/SkillsAndTools.svelte';
-  import { getLifecycleActions } from '$lib/api';
-  import { createLifecycleActionsLoader } from '$lib/lifecycleActionsCore';
-  import { getLifecycleSectionState, getShownPlanningSubsections } from '$lib/projectPlanningContext';
+  import { getLifecycleActions, getPresetContext } from '$lib/api';
+  import { createLatestAnswerLoader, createLifecycleActionsLoader } from '$lib/lifecycleActionsCore';
+  import {
+    getLifecycleSectionState,
+    getPresetLinks,
+    getPresetProblems,
+    getShownPlanningSubsections,
+  } from '$lib/projectPlanningContext';
   import { projectSetupOutlineEntries } from '$lib/outlineEntries';
   import { outlineStore } from '$lib/state/outline.svelte.ts';
   import { tabStore } from '$lib/state/tabs.svelte.ts';
@@ -18,7 +23,7 @@
   import { storeDiscoveryStore } from '$lib/state/storeDiscovery.svelte.ts';
   import { resolveActiveStoreRelationship } from '$lib/storeHelpers';
   import { isPointerProject } from '$lib/projectSetupSummaryCore';
-  import type { LifecycleActionsResult } from '$lib/types/api';
+  import type { LifecycleActionsResult, PresetContextResult } from '$lib/types/api';
   import { t } from '$lib/i18n';
   import * as m from '$lib/paraglide/messages.js';
   import { OPENSPEC_SETUP_DOCS_URL } from '$lib/openspecDocs';
@@ -46,6 +51,7 @@
     lifecycleActions = result;
   });
   let lifecycleSection = $derived(getLifecycleSectionState(lifecycleActions));
+  let presetProblems = $derived(getPresetProblems(lifecycleActions));
   $effect(() => {
     const current = project.value;
     untrack(() => (current ? void lifecycleLoader.load() : lifecycleLoader.clear()));
@@ -65,6 +71,22 @@
   let planningStore = $derived(
     isPointerProject(project.value) ? { storeId: project.value?.pointerStoreId ?? null } : null
   );
+
+  // The context the default preset adds, asked only for a project's own
+  // config that links presets, and again on every project refresh.
+  let presetContext = $state<PresetContextResult | null>(null);
+  const presetContextLoader = createLatestAnswerLoader<PresetContextResult>(
+    getPresetContext,
+    (result) => {
+      presetContext = result;
+    },
+    { status: 'unavailable' },
+  );
+  $effect(() => {
+    const current = project.value;
+    const wanted = Boolean(current && !isPointerProject(current) && getPresetLinks(current.planningContext).length > 0);
+    untrack(() => (wanted ? void presetContextLoader.load() : presetContextLoader.clear()));
+  });
   let shownPlanningSubsections = $derived(
     getShownPlanningSubsections(
       planningContext,
@@ -159,7 +181,12 @@
 
     <!-- The Planning Context card, then one card per config item -->
     {#if planningContext}
-      <PlanningContextSections {lifecycleSection} {planningStore} />
+      <PlanningContextSections
+        {lifecycleSection}
+        {planningStore}
+        {presetProblems}
+        presetContext={presetContext?.status === 'ok' ? presetContext : null}
+      />
     {/if}
   {/if}
 </div>

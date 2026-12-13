@@ -9,6 +9,7 @@ import type {
   PlanningContextSource,
   ParsedPlanningContext,
   PointerStoreCheckout,
+  PresetLink,
   Project,
   ProjectMigrationState,
   ParseResult,
@@ -20,6 +21,7 @@ interface ParsedConfigFile {
   rules?: unknown;
   store?: unknown;
   references?: unknown;
+  presets?: unknown;
 }
 
 export interface PointerStoreDeclaration {
@@ -154,6 +156,41 @@ function stringifyRuleValue(value: unknown): string {
   }
 
   return JSON.stringify(value, null, 2);
+}
+
+function nonEmptyString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
+/**
+ * Read `presets:` leniently: the CLI is the strict judge and reports its own
+ * errors through the lifecycle lookup, so entries that fit neither shape are
+ * skipped here rather than making the config invalid.
+ */
+export function normalizePresetLinks(value: unknown): PresetLink[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const links: PresetLink[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      continue;
+    }
+    const entry = item as Record<string, unknown>;
+    const use = Array.isArray(entry.use)
+      ? entry.use.map(nonEmptyString).filter((name): name is string => name !== null)
+      : [];
+    const repo = nonEmptyString(entry.repo);
+    const sha = nonEmptyString(entry.sha);
+    const path = nonEmptyString(entry.path);
+    if (repo && sha && !path) {
+      links.push({ kind: 'repo', repo, sha, use });
+    } else if (path && !repo) {
+      links.push({ kind: 'path', path, use });
+    }
+  }
+  return links;
 }
 
 function normalizeRules(value: unknown): PlanningContextSection[] {
@@ -403,6 +440,7 @@ export async function parseProject(openspecPath: string): Promise<ParseResult<Pr
       artifactRules,
       workflowSchema: schema,
       keyLines: config.keyLines,
+      presetLinks: normalizePresetLinks(parsedConfig.presets),
     };
 
     return {

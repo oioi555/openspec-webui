@@ -29,6 +29,10 @@ export const OPENSPEC_CONFIG_RULES_DOCS_URL = `${OPENSPEC_DOCS_BASE}/project-con
 /** Workflow schemas: where they live, forking, `schema:` in config.yaml. */
 export const OPENSPEC_SCHEMAS_DOCS_URL = `${OPENSPEC_DOCS_BASE}/customize-schemas`;
 export const OPENSPEC_LIFECYCLE_ACTIONS_DOCS_URL = `${OPENSPEC_DOCS_BASE}/lifecycle-actions`;
+/** Presets (OpenSpec 2.4.0+): one setup shared by many projects. */
+export const OPENSPEC_PRESETS_DOCS_URL = `${OPENSPEC_DOCS_BASE}/presets`;
+/** How a preset combines with a project's own config. */
+export const OPENSPEC_PRESETS_COMBINE_URL = `${OPENSPEC_PRESETS_DOCS_URL}#combine-a-preset-with-your-projects-settings`;
 
 /** Every documentation link above, for link checks. */
 export const OPENSPEC_DOCS_URLS: readonly string[] = [
@@ -49,4 +53,6 @@ export const OPENSPEC_DOCS_URLS: readonly string[] = [
   OPENSPEC_STORES_WHEN_URL,
   OPENSPEC_STORES_TYPES_URL,
   OPENSPEC_STORES_SETUP_URL,
+  OPENSPEC_PRESETS_DOCS_URL,
+  OPENSPEC_PRESETS_COMBINE_URL,
 ];

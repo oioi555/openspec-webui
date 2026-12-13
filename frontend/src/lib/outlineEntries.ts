@@ -90,6 +90,7 @@ export const PLANNING_SUBSECTIONS = [
   'parseErrors',
   'rawConfig',
   'legacyProjectDoc',
+  'presets',
   'aiContext',
   'artifactRules',
   'workflowSchema',
@@ -100,6 +101,7 @@ export type PlanningSubsection = (typeof PLANNING_SUBSECTIONS)[number];
 
 /** Config items shown as cards of their own, beside the Planning Context card. */
 export const PLANNING_ITEM_CARDS: ReadonlySet<PlanningSubsection> = new Set([
+  'presets',
   'aiContext',
   'artifactRules',
   'workflowSchema',

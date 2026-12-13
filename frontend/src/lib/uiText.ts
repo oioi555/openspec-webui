@@ -95,6 +95,8 @@ export const FIXED_LABELS = {
     legacyDetected: 'Legacy project.md detected',
     invalidConfig: 'Invalid config.yaml',
     invalidLifecycleConfig: 'Invalid lifecycle config',
+    presetProblem: 'Preset problem',
+    presets: 'Presets',
     aiContext: 'AI Context',
     artifactRules: 'Artifact Rules',
     parseErrors: 'Parse Errors',

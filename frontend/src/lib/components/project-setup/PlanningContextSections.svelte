@@ -8,6 +8,7 @@
     ExternalLink,
     FilePenLine,
     Info,
+    Layers,
     ListChecks,
     Sparkles,
     Workflow,
@@ -23,13 +24,18 @@
   import { localeStore } from '$lib/state/locale.svelte.ts';
   import { uiPreferencesStore } from '$lib/state/uiPreferences.svelte.ts';
   import {
+    countLifecycleActions,
     getPlanningConfigTarget,
     getPlanningContextNotice,
+    getPresetLinks,
     isInvalidPlanningContext,
     isParsedPlanningContext,
+    splitPresetContext,
     type LifecycleSectionState,
     type PlanningConfigTarget,
+    type PresetProblem,
   } from '$lib/projectPlanningContext';
+  import type { LifecycleHookActions } from '$lib/types/api';
   import { localFileAction } from '$lib/localFiles';
   import { openLocalFile, openLocalFileLabel } from '$lib/localFileActions';
   import { planningSubsectionId, PROJECT_SETUP_OUTLINE_IDS } from '$lib/outlineEntries';
@@ -38,6 +44,8 @@
     OPENSPEC_CONFIG_RULES_DOCS_URL,
     OPENSPEC_CUSTOMIZE_DOCS_URL,
     OPENSPEC_LIFECYCLE_ACTIONS_DOCS_URL,
+    OPENSPEC_PRESETS_COMBINE_URL,
+    OPENSPEC_PRESETS_DOCS_URL,
     OPENSPEC_SCHEMAS_DOCS_URL,
   } from '$lib/openspecDocs';
   import { t } from '$lib/i18n';
@@ -46,8 +54,8 @@
 
   // The active project's planning context: what its OpenSpec config gives the
   // AI and the workflow. The Planning Context card names the config file and
-  // its problems; each config item (AI Context, Artifact Rules, Workflow
-  // Schema, Lifecycle Actions) is a card of its own that says whether it is
+  // its problems; each config item (Presets, AI Context, Artifact Rules,
+  // Workflow Schema, Lifecycle Actions) is a card of its own that says whether it is
   // set, how to use it, and where the official docs explain it. Read-only;
   // each card opens the config in the editor.
   interface Props {
@@ -59,9 +67,13 @@
      * declaration without a usable id.
      */
     planningStore?: { storeId: string | null } | null;
+    /** Preset problems the CLI reported through the lifecycle lookup. */
+    presetProblems?: PresetProblem[];
+    /** The context new changes get, with the default preset's merged in; null when not known. */
+    presetContext?: { preset: string | null; context: string } | null;
   }
 
-  let { lifecycleSection, planningStore = null }: Props = $props();
+  let { lifecycleSection, planningStore = null, presetProblems = [], presetContext = null }: Props = $props();
 
   let legacyProjectDocOpen = $state(false);
 
@@ -87,9 +99,17 @@
   let legacyProjectDoc = $derived(project.value?.legacyProjectDoc ?? null);
   let migrationState = $derived(project.value?.migrationState ?? 'config-only');
   let hasArtifactRules = $derived((parsedPlanningContext?.artifactRules.length ?? 0) > 0);
+  let presetLinks = $derived(getPresetLinks(planningContext));
+  let presetNames = $derived(presetLinks.flatMap((link) => link.use));
+  // The first linked preset is the default for new changes; the CLI names it when it can.
+  let defaultPreset = $derived(presetContext?.preset ?? presetNames[0] ?? null);
+  // What the default preset adds to the AI context, apart from the project's own.
+  let presetContextPart = $derived(
+    presetContext && parsedPlanningContext ? splitPresetContext(presetContext.context, parsedPlanningContext.aiContext) : ''
+  );
   // Whether each config item is set, as a header badge: a missing item reads
   // "Not set" so the operator notices it exists and can try it.
-  type ItemStatus = { label: string; variant: 'success' | 'outline' | 'destructive' };
+  type ItemStatus = { label: string; variant: 'success' | 'outline' | 'info' | 'destructive' };
   function setStatus(set: boolean, count?: number): ItemStatus {
     if (!set) return { label: t(m.project_setup_status_unset), variant: 'outline' };
     return {
@@ -97,22 +117,28 @@
       variant: 'success',
     };
   }
-  let lifecycleActionCount = $derived(
-    lifecycleSection.kind === 'list'
-      ? lifecycleSection.hooks.reduce((total, hook) => total + hook.actions.length, 0)
-      : 0
-  );
   let statuses = $derived.by(() => {
     void localeStore.version;
     const rulesCount = parsedPlanningContext?.artifactRules.length ?? 0;
+    const errorStatus: ItemStatus = { label: t(m.project_setup_status_invalid), variant: 'destructive' };
+    // Not set here, but the default preset sets it, or may.
+    const fromPreset: ItemStatus = { label: t(m.project_setup_status_from_preset), variant: 'info' };
+    const inPreset: ItemStatus | null = defaultPreset ? { label: t(m.project_setup_status_in_preset), variant: 'info' } : null;
     return {
-      aiContext: setStatus(Boolean(parsedPlanningContext?.aiContext)),
-      artifactRules: setStatus(rulesCount > 0, rulesCount),
-      workflowSchema: setStatus(Boolean(parsedPlanningContext?.workflowSchema)),
+      presets: presetProblems.length > 0 ? errorStatus : setStatus(presetLinks.length > 0, presetNames.length),
+      aiContext: !parsedPlanningContext?.aiContext && presetContextPart
+        ? fromPreset
+        : setStatus(Boolean(parsedPlanningContext?.aiContext)),
+      artifactRules: rulesCount === 0 && inPreset ? inPreset : setStatus(rulesCount > 0, rulesCount),
+      workflowSchema: !parsedPlanningContext?.workflowSchema && inPreset
+        ? inPreset
+        : setStatus(Boolean(parsedPlanningContext?.workflowSchema)),
       lifecycleActions:
         lifecycleSection.kind === 'invalid'
-          ? ({ label: t(m.project_setup_status_invalid), variant: 'destructive' } satisfies ItemStatus)
-          : setStatus(lifecycleSection.kind === 'list', lifecycleActionCount),
+          ? errorStatus
+          : lifecycleSection.kind === 'preset-error'
+            ? ({ label: t(m.project_setup_status_unknown), variant: 'outline' } satisfies ItemStatus)
+            : setStatus(lifecycleSection.kind === 'list', countLifecycleActions(lifecycleSection) ?? 0),
     };
   });
 
@@ -147,6 +173,7 @@
   docsHref: string,
   docsLabel: string,
   openTarget: PlanningConfigTarget | null,
+  moreDocs: Array<{ href: string; label: string }> = [],
 )}
   <SectionHeader>
     <div class="flex items-start justify-between gap-3">
@@ -161,6 +188,10 @@
           <Info class="h-5 w-5 shrink-0 text-info" />
           {t(m.docs_intro)}
           {@render docsLink(docsHref, docsLabel)}
+          {#each moreDocs as doc (doc.href)}
+            <span aria-hidden="true">·</span>
+            {@render docsLink(doc.href, doc.label)}
+          {/each}
         </p>
       </div>
       <Button
@@ -175,6 +206,54 @@
       </Button>
     </div>
   </SectionHeader>
+{/snippet}
+
+<!-- Preset problems as the CLI reports them: messages, then how to fix them -->
+{#snippet presetProblemsCallout()}
+  <Callout variant="error" data-testid="preset-problems">
+    <p class="text-sm">{t(m.project_setup_presets_problem)}</p>
+    {#each presetProblems as problem, index (`${problem.name ?? ''}:${index}`)}
+      <div class="mt-2 text-sm">
+        {#if problem.name}
+          <p class="font-medium">{t(m.project_setup_presets_problem_named, { name: problem.name })}</p>
+        {/if}
+        <ul class="list-disc space-y-1 pl-5">
+          {#each problem.issues as issue}
+            <li class="whitespace-pre-wrap">{issue}</li>
+          {/each}
+        </ul>
+        {#if problem.fix}
+          <p class="mt-1 whitespace-pre-wrap"><span class="font-medium">{t(m.project_setup_presets_fix)}</span> {problem.fix}</p>
+        {/if}
+      </div>
+    {/each}
+  </Callout>
+{/snippet}
+
+<!-- Lifecycle hooks with their actions -->
+{#snippet hookList(hooks: LifecycleHookActions[])}
+  {#each hooks as hookEntry (hookEntry.hook)}
+    <InsetPanel>
+      <Badge variant="outline" class="font-mono">{hookEntry.hook}</Badge>
+      <div class="mt-3 space-y-3">
+        {#each hookEntry.actions as action, index (`${action.id}:${index}`)}
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-sm font-medium text-foreground">{action.title}</span>
+              <Badge
+                variant={action.mode === 'auto' ? 'warning' : 'secondary'}
+                title={action.mode === 'auto' ? t(m.dashboard_lifecycle_mode_auto) : t(m.dashboard_lifecycle_mode_suggest)}
+              >{action.mode}</Badge>
+            </div>
+            {#if action.description}
+              <p class="mt-1 text-sm text-muted-foreground">{action.description}</p>
+            {/if}
+            <div class="mt-1 rounded-md bg-secondary/50 px-3 py-2 text-sm whitespace-pre-wrap text-foreground">{action.instructions}</div>
+          </div>
+        {/each}
+      </div>
+    </InsetPanel>
+  {/each}
 {/snippet}
 
 <!-- An unset item: say so, then how to start using it -->
@@ -309,6 +388,55 @@
   </SurfaceCard>
 
   {#if parsedPlanningContext && !planningStore}
+    <!-- Presets feed every item below, so they come first -->
+    <SurfaceCard id={planningSubsectionId('presets')} shadow="sm" class="scroll-mt-4" data-testid="planning-item-presets">
+      {@render itemHeader(
+        Layers,
+        FIXED_LABELS.dashboard.presets,
+        t(m.project_setup_presets_description),
+        statuses.presets,
+        OPENSPEC_PRESETS_DOCS_URL,
+        t(m.project_setup_docs_presets),
+        getPlanningConfigTarget(parsedPlanningContext, 'presets'),
+        [{ href: OPENSPEC_PRESETS_COMBINE_URL, label: t(m.project_setup_docs_presets_combine) }],
+      )}
+      <div class="space-y-3 px-6 py-4">
+        {#if presetProblems.length > 0}
+          {@render presetProblemsCallout()}
+        {/if}
+        {#if presetLinks.length > 0}
+          <div class="space-y-2">
+            {#each presetLinks as link, index (index)}
+              <InsetPanel class="py-3" data-preset-link={link.kind}>
+                <p class="text-sm break-all text-foreground">
+                  <span class="font-mono">{link.kind === 'repo' ? link.repo : link.path}</span>
+                  {#if link.kind === 'repo'}
+                    <span class="font-mono text-muted-foreground" title={link.sha}>@ {link.sha.slice(0, 7)}</span>
+                  {/if}
+                </p>
+                {#if link.use.length > 0}
+                  <div class="mt-2 flex flex-wrap items-center gap-2">
+                    {#each link.use as name (name)}
+                      <Badge variant="outline" class="font-mono">{name}</Badge>
+                      {#if index === presetLinks.findIndex((each) => each.use.length > 0) && name === defaultPreset}
+                        <Badge variant="info" data-testid="preset-default">{t(m.project_setup_presets_default)}</Badge>
+                      {/if}
+                    {/each}
+                  </div>
+                {/if}
+              </InsetPanel>
+            {/each}
+          </div>
+          <div class="space-y-1 text-sm text-muted-foreground">
+            <p data-testid="presets-combine">{t(m.project_setup_presets_combine)}</p>
+            <p data-testid="presets-team">{t(m.project_setup_presets_team)}</p>
+          </div>
+        {:else}
+          {@render notSet(t(m.project_setup_presets_unset), t(m.project_setup_presets_how))}
+        {/if}
+      </div>
+    </SurfaceCard>
+
     <SurfaceCard id={planningSubsectionId('aiContext')} shadow="sm" class="scroll-mt-4" data-testid="planning-item-ai-context">
       {@render itemHeader(
         Sparkles,
@@ -325,11 +453,24 @@
           <p>{t(m.project_setup_artifact_language)}</p>
           <p>{t(m.settings_language_structural_keywords)}</p>
         </div>
+        {#if presetContextPart}
+          <!-- The default preset's context reaches the AI first -->
+          <InsetPanel data-testid="ai-context-from-preset">
+            <p class="mb-2 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+              <Layers class="h-4 w-4" />
+              {t(m.project_setup_lifecycle_from_preset, { name: defaultPreset ?? '' })}
+            </p>
+            <MarkdownRenderer content={presetContextPart} sourcePath={parsedPlanningContext.source.path} />
+          </InsetPanel>
+        {/if}
         {#if parsedPlanningContext.aiContext}
           <InsetPanel>
+            {#if presetContextPart}
+              <p class="mb-2 text-xs font-semibold text-muted-foreground">{t(m.project_setup_ai_context_own)}</p>
+            {/if}
             <MarkdownRenderer content={parsedPlanningContext.aiContext} sourcePath={parsedPlanningContext.source.path} />
           </InsetPanel>
-        {:else}
+        {:else if !presetContextPart}
           {@render notSet(t(m.dashboard_no_ai_context), t(m.project_setup_ai_context_how))}
         {/if}
       </div>
@@ -366,6 +507,16 @@
               </InsetPanel>
             {/each}
           </div>
+          {#if defaultPreset}
+            <p class="mt-3 text-sm text-muted-foreground" data-testid="rules-preset-first">
+              {t(m.project_setup_rules_preset_first, { name: defaultPreset })}
+            </p>
+          {/if}
+        {:else if defaultPreset}
+          <!-- No rules here; the preset may set them, in its own file -->
+          <InsetPanel dashed class="text-sm text-muted-foreground" data-testid="rules-in-preset">
+            {t(m.project_setup_rules_in_preset, { name: defaultPreset })}
+          </InsetPanel>
         {:else}
           {@render notSet(t(m.dashboard_no_artifact_rules), t(m.project_setup_artifact_rules_how))}
         {/if}
@@ -388,8 +539,16 @@
             <span class="font-medium text-foreground">{parsedPlanningContext.workflowSchema}</span>
           </InsetPanel>
           <p class="text-sm text-muted-foreground">{t(m.project_setup_workflow_schema_how)}</p>
-        {:else}
+        {:else if !defaultPreset}
+          <!-- With a preset, the built-in spec-driven schema is not what new changes use -->
           {@render notSet(t(m.project_setup_workflow_schema_unset), t(m.project_setup_workflow_schema_how))}
+        {/if}
+        {#if defaultPreset}
+          <!-- A linked preset brings its own schema for new changes -->
+          <p class="flex items-start gap-2 text-sm text-muted-foreground" data-testid="workflow-schema-preset-note">
+            <Layers class="mt-0.5 h-4 w-4 shrink-0" />
+            {t(m.project_setup_workflow_schema_preset, { name: defaultPreset })}
+          </p>
         {/if}
       </div>
     </SurfaceCard>
@@ -406,7 +565,11 @@
         t(m.project_setup_docs_lifecycle),
         lifecycleSection.target,
       )}
-      <div class="px-6 py-4">
+      <div class="space-y-3 px-6 py-4">
+          {#if planningStore && presetProblems.length > 0}
+            <!-- A pointer project has no Presets card; its presets are the Store's -->
+            {@render presetProblemsCallout()}
+          {/if}
           {#if lifecycleSection.kind === 'invalid'}
             <Callout variant="error">
               <p class="text-sm">{t(m.dashboard_lifecycle_invalid_description)}</p>
@@ -416,29 +579,22 @@
                 {/each}
               </ul>
             </Callout>
+          {:else if lifecycleSection.kind === 'preset-error'}
+            <!-- The lookup failed on the presets, so no action can be listed yet -->
+            <Callout variant="info" data-testid="lifecycle-preset-error">
+              <p class="text-sm">{t(m.project_setup_lifecycle_preset_error)}</p>
+            </Callout>
           {:else if lifecycleSection.kind === 'list'}
             <div class="space-y-3">
-              {#each lifecycleSection.hooks as hookEntry (hookEntry.hook)}
-                <InsetPanel>
-                  <Badge variant="outline" class="font-mono">{hookEntry.hook}</Badge>
-                  <div class="mt-3 space-y-3">
-                    {#each hookEntry.actions as action, index (`${action.id}:${index}`)}
-                      <div>
-                        <div class="flex flex-wrap items-center gap-2">
-                          <span class="text-sm font-medium text-foreground">{action.title}</span>
-                          <Badge
-                            variant={action.mode === 'auto' ? 'warning' : 'secondary'}
-                            title={action.mode === 'auto' ? t(m.dashboard_lifecycle_mode_auto) : t(m.dashboard_lifecycle_mode_suggest)}
-                          >{action.mode}</Badge>
-                        </div>
-                        {#if action.description}
-                          <p class="mt-1 text-sm text-muted-foreground">{action.description}</p>
-                        {/if}
-                        <div class="mt-1 rounded-md bg-secondary/50 px-3 py-2 text-sm whitespace-pre-wrap text-foreground">{action.instructions}</div>
-                      </div>
-                    {/each}
-                  </div>
-                </InsetPanel>
+              {@render hookList(lifecycleSection.hooks)}
+              {#each lifecycleSection.presets as preset (preset.name)}
+                <section class="space-y-3" data-testid="lifecycle-preset-group">
+                  <h3 class="flex items-center gap-2 pt-1 text-sm font-semibold text-foreground">
+                    <Layers class="h-4 w-4 text-muted-foreground" />
+                    {t(m.project_setup_lifecycle_from_preset, { name: preset.name })}
+                  </h3>
+                  {@render hookList(preset.hooks)}
+                </section>
               {/each}
             </div>
           {:else}
