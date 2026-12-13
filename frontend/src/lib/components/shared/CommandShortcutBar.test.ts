@@ -376,9 +376,9 @@ test('CommandShortcutBar outer wrapper has no onpointerdown or onkeydown handler
 // 10. Settings > Tools source: warning for active repo + 0 integrations
 // ---------------------------------------------------------------------------
 
-test('SettingsView shows warning variant when active repo has zero integrations', async () => {
+test('Skills & Tools shows warning variant when active repo has zero integrations', async () => {
   const source = await readFile(
-    new URL('../layout/SettingsView.svelte', import.meta.url),
+    new URL('../project-setup/SkillsAndTools.svelte', import.meta.url),
     'utf8',
   );
 

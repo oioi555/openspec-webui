@@ -10,7 +10,6 @@
     deriveToolsStatus,
     skillsTone,
     toolsTone,
-    type SkillsStatus,
     type StoreStatus,
     type ToolsStatus,
   } from '$lib/projectStatusCore';
@@ -22,6 +21,7 @@
   import { tabStore } from '$lib/state/tabs.svelte.ts';
   import { toolReferenceStore } from '$lib/state/toolReference.svelte.ts';
   import { resolveStoreRelationship } from '$lib/storeHelpers';
+  import { skillsStatusText } from '$lib/projectStatusText';
   import { PROJECT_SETUP_OUTLINE_IDS } from '$lib/outlineEntries';
 
   interface Props {
@@ -62,22 +62,6 @@
     ),
   );
 
-  function skillsText(status: SkillsStatus): string {
-    if (status.kind === 'unknown') return t(m.project_status_unknown);
-    if (status.kind === 'none') return t(m.project_status_skills_none);
-
-    const version = status.cliVersion ?? '?';
-    const state =
-      status.kind === 'current'
-        ? `v${version}`
-        : status.kind === 'outdated'
-          ? t(m.project_status_skills_outdated, { version })
-          : t(m.project_status_skills_legacy);
-    return status.scope === 'shared'
-      ? t(m.project_status_skills_shared, { status: state })
-      : t(m.project_status_skills_project, { status: state });
-  }
-
   function toolsText(status: ToolsStatus): string {
     switch (status.kind) {
       case 'detected':
@@ -97,14 +81,10 @@
     return parts.join(' · ');
   }
 
-  function openSettings(section: 'versions' | 'tools') {
+  // Each row opens the Project Setup section that shows it in full.
+  function openProjectSetupAt(section: string) {
     onNavigate?.();
-    tabStore.openSettings({ initialSection: section });
-  }
-
-  function openProjectSetupStore() {
-    onNavigate?.();
-    tabStore.openProjectSetup({ initialSection: PROJECT_SETUP_OUTLINE_IDS.store });
+    tabStore.openProjectSetup({ initialSection: section });
   }
 
   const rowClass =
@@ -114,17 +94,17 @@
 
 <ul data-testid="outline-project-status">
   <li>
-    <button type="button" class={rowClass} data-testid="project-status-skills" onclick={() => openSettings('versions')}>
+    <button type="button" class={rowClass} data-testid="project-status-skills" onclick={() => openProjectSetupAt(PROJECT_SETUP_OUTLINE_IDS.skillsAndTools)}>
       <span class="flex w-full min-w-0 items-center gap-2">
         <IconBox icon={PackageCheck} variant={skillsTone(skills)} size="sm" />
         <span class="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{t(m.project_status_skills)}</span>
       </span>
-      <span class={valueClass}>{skillsText(skills)}</span>
+      <span class={valueClass}>{skillsStatusText(skills)}</span>
     </button>
   </li>
 
   <li>
-    <button type="button" class={rowClass} data-testid="project-status-tools" onclick={() => openSettings('tools')}>
+    <button type="button" class={rowClass} data-testid="project-status-tools" onclick={() => openProjectSetupAt(PROJECT_SETUP_OUTLINE_IDS.skillsAndTools)}>
       <span class="flex w-full min-w-0 items-center gap-2">
         <IconBox icon={Wrench} variant={toolsTone(tools)} size="sm" />
         <span class="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{t(m.project_status_tools)}</span>
@@ -135,7 +115,7 @@
 
   {#if store}
     <li>
-      <button type="button" class={rowClass} data-testid="project-status-store" onclick={openProjectSetupStore}>
+      <button type="button" class={rowClass} data-testid="project-status-store" onclick={() => openProjectSetupAt(PROJECT_SETUP_OUTLINE_IDS.store)}>
         <span class="flex w-full min-w-0 items-center gap-2">
           <IconBox icon={Store} variant="info" size="sm" />
           <span class="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{t(m.project_status_store)}</span>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { CircleHelp, CircleOff, Copy, ExternalLink, Info, Monitor, Moon, Network, RefreshCw, Search, Sun } from '@lucide/svelte';
+  import { CircleOff, Copy, ExternalLink, FolderCog, Info, Monitor, Moon, Network, RefreshCw, Sun } from '@lucide/svelte';
   import { toolReferenceStore } from '$lib/state/toolReference.svelte.ts';
   import {
     PROJECT_UPDATE_COMMAND,
@@ -11,6 +11,8 @@
   import { projectVersionStatusStore } from '$lib/state/projectVersionStatus.svelte.ts';
   import { Callout } from '$lib/components/shared/callout';
   import ToolCompatibilityDialog from './ToolCompatibilityDialog.svelte';
+  import IntegrationRows from '$lib/components/project-setup/IntegrationRows.svelte';
+  import AddToolCommand from '$lib/components/project-setup/AddToolCommand.svelte';
   import { OptionCard } from '$lib/components/shared/option-card';
   import { InsetPanel, SectionHeader, SurfaceCard } from '$lib/components/shared/surface';
   import { Badge } from '$lib/components/ui/badge';
@@ -18,7 +20,6 @@
   import * as Select from '$lib/components/ui/select';
   import { Input } from '$lib/components/ui/input';
   import { isValidEditorTemplate, OPEN_FILES_WITH_OPTIONS, type OpenFilesWith } from '$lib/markdownLinks';
-  import * as Tooltip from '$lib/components/ui/tooltip';
   import { t } from '$lib/i18n';
   import {
     OPENSPEC_COMMANDS_DOCS_URL,
@@ -29,16 +30,7 @@
     OPENSPEC_WORKFLOWS_DOCS_URL,
   } from '$lib/openspecDocs';
   import { projectStore } from '$lib/state/projects.svelte.ts';
-  import { filterOfficialToolDefinitions } from '$lib/toolCompatibilityReference';
-  import {
-    buildInitCommand,
-    groupIntegrationsByScope,
-    integrationScopeKind,
-    isLegacyCommandOnly,
-    toolAddChoices,
-    resolveToolCommandState,
-    sharedTargetNames,
-  } from '$lib/toolsGuidance';
+  import { groupIntegrationsByScope, projectSkillsMode } from '$lib/toolsGuidance';
   import { buildArtifactLanguageInitCommand } from '$lib/locale';
   import { LOCALE_LABELS, localeStore, type AppLocale } from '$lib/state/locale.svelte.ts';
   import * as m from '$lib/paraglide/messages.js';
@@ -46,7 +38,7 @@
   import { copyToClipboard } from '$lib/utils';
   import { versionStatusStore } from '$lib/state/versionStatus.svelte.ts';
   import { RELEASE_PAGE_URLS, resolveUpdateCommand, UPDATE_COMMANDS, type VersionedToolId } from '$lib/state/versionStatusCore';
-  import type { DetectedIntegration, MachineSkillsStatus, ProjectVersionUpdateStatus, ToolScopeKind, ToolVersionStatus } from '$lib/types/api';
+  import type { MachineSkillsStatus, ProjectVersionUpdateStatus, ToolVersionStatus } from '$lib/types/api';
   import type { WorkflowCommand } from '$lib/types/commandTypes';
   import {
     CORE_COMMANDS,
@@ -55,6 +47,7 @@
   import { commandPreferencesStore } from '$lib/state/commandPreferences.svelte.ts';
   import { tabStore } from '$lib/state/tabs.svelte.ts';
   import { outlineStore } from '$lib/state/outline.svelte.ts';
+  import { PROJECT_SETUP_OUTLINE_IDS } from '$lib/outlineEntries';
   import { themeStore, type Theme } from '$lib/state/theme.svelte.ts';
   import { uiPreferencesStore } from '$lib/state/uiPreferences.svelte.ts';
   import { validationPreferencesStore } from '$lib/state/validationPreferences.svelte.ts';
@@ -208,30 +201,9 @@
   let availabilityReady = $derived(commandPreferencesStore.availability.status === 'ready');
   let artifactLanguageCommand = $derived(buildArtifactLanguageInitCommand(localeStore.value));
   let integrations = $derived(commandPreferencesStore.availability.integrations);
-  let skillsScope = $derived(commandPreferencesStore.availability.skillsScope);
   let toolNames = $derived(toolReferenceStore.toolNames);
   let toolGroups = $derived(groupIntegrationsByScope(integrations));
-  let toolCommandState = $derived(resolveToolCommandState({
-    integrations,
-    copilotCloud: commandPreferencesStore.availability.copilotCloud,
-    toolNames,
-    scopeSupport: toolReference?.scopeSupport,
-  }));
-
-  // Add-tool picker: project-only tools are excluded only for a machine add.
-  let machineToolQuery = $state('');
-  let machineToolId = $state('claude');
-  let filteredMachineToolChoices = $derived(
-    filterOfficialToolDefinitions(
-      toolAddChoices(toolReference?.officialDefinitions ?? [], toolReference?.scopeSupport, toolCommandState.toolAdd),
-      machineToolQuery,
-    ),
-  );
-  let selectedMachineToolId = $derived(
-    filteredMachineToolChoices.some((definition) => definition.id === machineToolId)
-      ? machineToolId
-      : (filteredMachineToolChoices[0]?.id ?? machineToolId),
-  );
+  let activeSkillsMode = $derived(projectSkillsMode(integrations));
 
   // Scope support and display names come from the served tool reference.
   $effect(() => {
@@ -250,55 +222,6 @@
     if (!iso) return t(m.settings_versions_never_checked);
     return t(m.settings_versions_last_checked, { time: new Date(iso).toLocaleString() });
   });
-
-  function getDeliveryLabel(integration: DetectedIntegration): string {
-    switch (integration.delivery) {
-      case 'commands':
-        return t(m.settings_tools_delivery_commands);
-      case 'skills':
-        return t(m.settings_tools_delivery_skills);
-      case 'both':
-        return t(m.settings_tools_delivery_both);
-    }
-  }
-
-  function formatToolList(names: string[]): string {
-    try {
-      return new Intl.ListFormat(localeStore.value, { style: 'long', type: 'conjunction' }).format(names);
-    } catch {
-      return names.join(', ');
-    }
-  }
-
-  function getScopeKindLabel(kind: ToolScopeKind): string {
-    switch (kind) {
-      case 'universal':
-        return t(m.settings_tools_scope_kind_universal);
-      case 'linked':
-        return t(m.settings_tools_scope_kind_linked);
-      case 'project-only':
-        return t(m.settings_tools_scope_kind_project_only);
-    }
-  }
-
-  function getIntegrationLabel(integration: DetectedIntegration): string {
-    const targetNames = sharedTargetNames(integration, toolNames);
-    if (targetNames) {
-      return t(m.settings_tools_shared_targets, { tools: formatToolList(targetNames) });
-    }
-    switch (integration.sharedSkillTarget) {
-      case 'zed':
-        return t(m.settings_tools_shared_target_zed);
-      case 'agents':
-        return t(m.settings_tools_shared_target_agents);
-      case 'codex':
-        return t(m.settings_tools_shared_target_codex);
-      case 'legacy':
-        return t(m.settings_tools_shared_target_legacy);
-      default:
-        return integration.tool;
-    }
-  }
 
   function getVersionStatusLabel(status: ToolVersionStatus) {
     if (status.notInstalled) {
@@ -576,20 +499,7 @@
 
         <div class="space-y-3 border-t border-border pt-5">
           <div>
-            <div class="flex items-center gap-1.5">
-              <h3 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t(m.settings_language_artifact_heading)}</h3>
-              <Tooltip.Root>
-                <Tooltip.Trigger class="text-muted-foreground hover:text-foreground" aria-label={t(m.settings_language_artifact_heading)}>
-                  <CircleHelp class="h-4 w-4" />
-                </Tooltip.Trigger>
-                <Tooltip.Content class="max-w-xs">
-                  <div class="space-y-1 text-xs">
-                    <p>{t(m.settings_language_existing_project)}</p>
-                    <p>{t(m.settings_language_structural_keywords)}</p>
-                  </div>
-                </Tooltip.Content>
-              </Tooltip.Root>
-            </div>
+            <h3 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t(m.settings_language_artifact_heading)}</h3>
             <p class="mt-1 text-sm text-muted-foreground">{t(m.settings_language_artifact_description)}</p>
           </div>
         </div>
@@ -669,155 +579,37 @@
             {t(m.settings_commands_checking)}
           </Callout>
         {:else if activeRepositoryPath}
-          {#if integrations.length === 0}
-            <Callout variant="warning">
-              {t(m.settings_tools_no_integrations)}
-            </Callout>
-          {/if}
-
-          <!-- machine group -->
+          <!-- machine group: the only skills that do not belong to one project -->
           <div data-tools-group="machine">
             <h3 class="text-sm font-semibold text-foreground">{t(m.settings_tools_group_machine)}</h3>
             <p class="mt-0.5 text-xs text-muted-foreground">{t(m.settings_tools_group_machine_description)}</p>
             {#if toolGroups.machine.length > 0}
-              {@render integrationRows(toolGroups.machine)}
+              <IntegrationRows rows={toolGroups.machine} {toolNames} scopeSupport={toolReference?.scopeSupport} />
             {:else}
               <p class="mt-2 text-xs text-muted-foreground">{t(m.settings_tools_group_machine_empty)}</p>
             {/if}
           </div>
 
-          <!-- repository group -->
-          <div data-tools-group="repository">
-            <h3 class="text-sm font-semibold text-foreground">{t(m.settings_tools_group_repository)}</h3>
-            <p class="mt-0.5 text-xs text-muted-foreground">{t(m.settings_tools_group_repository_description)}</p>
-            <p class="mt-1 text-xs text-muted-foreground" data-skills-scope={skillsScope ?? 'none'}>
-              {skillsScope === 'project' ? t(m.settings_tools_skills_scope_recorded) : t(m.settings_tools_skills_scope_not_recorded)}
-            </p>
-            {#if toolGroups.repository.length > 0}
-              {@render integrationRows(toolGroups.repository)}
-            {:else}
-              <p class="mt-2 text-xs text-muted-foreground">{t(m.settings_tools_group_repository_empty)}</p>
-            {/if}
-          </div>
+          <!-- Adding a machine-shared tool goes through a project that uses the machine-shared skills -->
+          {#if activeSkillsMode === 'shared'}
+            <AddToolCommand projectPath={activeRepositoryPath} target="machine" />
+          {/if}
 
-          <!-- state-based command blocks -->
-          <div class="space-y-3">
-            <div class="text-xs uppercase tracking-wide text-muted-foreground">{t(m.settings_tools_actions_heading)}</div>
-
-            {#if toolCommandState.init}
-              {@render commandBlock(t(m.settings_tools_cmd_init), buildInitCommand(activeRepositoryPath))}
-            {/if}
-
-            <div data-tools-command={toolCommandState.toolAdd === 'repository' ? 'repository-add' : 'machine-add'}>
-                <div class="text-xs text-muted-foreground">
-                  {toolCommandState.toolAdd === 'repository' ? t(m.settings_tools_cmd_repository_add) : t(m.settings_tools_cmd_machine_add)}
-                </div>
-                <div class="mt-1 flex flex-wrap items-center gap-2">
-                  <label class="relative min-w-0 flex-1 sm:max-w-xs">
-                    <span class="sr-only">{t(m.tool_reference_search_label)}</span>
-                    <Search class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                      type="search"
-                      value={machineToolQuery}
-                      oninput={(event) => machineToolQuery = event.currentTarget.value}
-                      placeholder={t(m.tool_reference_search_placeholder)}
-                      class="h-8 w-full rounded-sm border border-border bg-background pl-8 pr-2 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring"
-                    />
-                  </label>
-                  <select
-                    aria-label={t(m.settings_tools_cmd_tool_label)}
-                    value={machineToolId}
-                    onchange={(event) => machineToolId = event.currentTarget.value}
-                    class="h-8 min-w-0 rounded-sm border border-border bg-background px-2 text-xs text-foreground"
-                  >
-                    {#each filteredMachineToolChoices as definition (definition.id)}
-                      <option value={definition.id}>{definition.name} ({definition.id})</option>
-                    {/each}
-                  </select>
-                </div>
-                {@render commandBlock(null, buildInitCommand(activeRepositoryPath, ['--tools', selectedMachineToolId]))}
-              </div>
-
-            {#if toolCommandState.keepInRepository}
-              {@render commandBlock(t(m.settings_tools_cmd_keep_in_repository), buildInitCommand(activeRepositoryPath, ['--scope', 'project']))}
-            {/if}
-
-            {#if toolCommandState.moveToGlobal}
-              {#if toolCommandState.moveToGlobal.offered}
-                {@render commandBlock(t(m.settings_tools_cmd_move_to_global), buildInitCommand(activeRepositoryPath, ['--scope', 'global']))}
-              {/if}
-              {#if toolCommandState.moveToGlobal.blockingTools.length > 0}
-                <Callout variant="info">
-                  {t(m.settings_tools_cmd_move_blocked_tools, { tools: formatToolList(toolCommandState.moveToGlobal.blockingTools) })}
-                </Callout>
-              {/if}
-              {#if toolCommandState.moveToGlobal.copilotCloud}
-                <Callout variant="info">
-                  {t(m.settings_tools_cmd_move_blocked_copilot)}
-                </Callout>
-              {/if}
-            {/if}
-          </div>
+          <!-- The project's own skills, its skillsScope, and every init command are in Project Setup -->
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline"
+            data-testid="settings-tools-open-project-setup"
+            onclick={() => tabStore.openProjectSetup({ initialSection: PROJECT_SETUP_OUTLINE_IDS.skillsAndTools })}
+          >
+            <FolderCog class="h-4 w-4" />
+            {t(m.settings_tools_open_project_setup)}
+          </button>
         {:else}
           <p class="text-xs text-muted-foreground">{t(m.settings_tools_no_active_project)}</p>
         {/if}
       </div>
     </SurfaceCard>
-
-    {#snippet integrationRows(rows: DetectedIntegration[])}
-      <div class="mt-2 divide-y divide-border overflow-hidden rounded-md border border-border bg-secondary/50">
-        {#each rows as integration (integration.scope + integration.tool + integration.source)}
-          {@const scopeKind = integrationScopeKind(integration, toolNames, toolReference?.scopeSupport)}
-          <div class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
-            <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-medium text-foreground">{getIntegrationLabel(integration)}</span>
-                <Badge variant="secondary">{getDeliveryLabel(integration)}</Badge>
-                {#if scopeKind}
-                  <Badge variant="outline" data-scope-kind={scopeKind}>{getScopeKindLabel(scopeKind)}</Badge>
-                {/if}
-                {#if isLegacyCommandOnly(integration)}
-                  <Badge variant="warning">{t(m.settings_tools_legacy_label)}</Badge>
-                {/if}
-              </div>
-              <div class="mt-1 text-xs text-muted-foreground">
-                {t(m.settings_tools_detected)}: <code class="rounded bg-background px-1 py-0.5">{integration.source}</code>
-              </div>
-              {#if isLegacyCommandOnly(integration)}
-                <p class="mt-1 text-xs text-muted-foreground">{t(m.settings_tools_legacy_hint)}</p>
-              {/if}
-              {#if scopeKind === 'project-only'}
-                <p class="mt-1 text-xs text-muted-foreground">{t(m.settings_tools_scope_kind_project_only_hint)}</p>
-              {/if}
-            </div>
-            <div class="min-w-0 shrink-0 sm:text-right">
-              <div class="text-xs uppercase tracking-wide text-muted-foreground">{t(m.settings_tools_example)}</div>
-              <code class="mt-0.5 block max-w-full overflow-x-auto rounded bg-background px-1.5 py-0.5 text-xs text-primary">{integration.example}</code>
-            </div>
-          </div>
-        {/each}
-      </div>
-    {/snippet}
-
-    {#snippet commandBlock(caption: string | null, command: string)}
-      <div>
-        {#if caption}
-          <div class="text-xs text-muted-foreground">{caption}</div>
-        {/if}
-        <div class="mt-1 flex items-center gap-2 rounded-sm border border-border bg-background px-3 py-2">
-          <code class="min-w-0 flex-1 overflow-x-auto text-xs text-primary" title={activeRepositoryPath}>{command}</code>
-          <Button
-            variant="ghost"
-            size="icon"
-            class="size-8 shrink-0 text-muted-foreground hover:text-foreground"
-            aria-label={t(m.settings_tools_command_copy_aria, { command })}
-            onclick={() => handleCopyCommand(command, command)}
-          >
-            <Copy class="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
-    {/snippet}
 
     <!-- commands section -->
     <SurfaceCard id="settings-commands" data-settings-section="commands">

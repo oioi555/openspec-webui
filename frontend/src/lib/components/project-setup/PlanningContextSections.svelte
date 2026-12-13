@@ -1,10 +1,23 @@
 <script lang="ts">
-  import { ChevronDown, ChevronRight, Copy, FilePenLine } from '@lucide/svelte';
+  import type { Component } from 'svelte';
+  import {
+    Bookmark,
+    ChevronDown,
+    ChevronRight,
+    Copy,
+    ExternalLink,
+    FilePenLine,
+    Info,
+    ListChecks,
+    Sparkles,
+    Workflow,
+    Zap,
+  } from '@lucide/svelte';
   import { Badge } from '$lib/components/ui/badge';
   import { Button } from '$lib/components/ui/button';
   import * as Collapsible from '$lib/components/ui/collapsible';
   import { Callout } from '$lib/components/shared/callout';
-  import { InsetPanel } from '$lib/components/shared/surface';
+  import { InsetPanel, SectionHeader, SurfaceCard } from '$lib/components/shared/surface';
   import MarkdownRenderer from '$lib/components/shared/MarkdownRenderer.svelte';
   import { project } from '$lib/state/appData.svelte.ts';
   import { localeStore } from '$lib/state/locale.svelte.ts';
@@ -19,13 +32,24 @@
   } from '$lib/projectPlanningContext';
   import { localFileAction } from '$lib/localFiles';
   import { openLocalFile, openLocalFileLabel } from '$lib/localFileActions';
-  import { planningSubsectionId } from '$lib/outlineEntries';
+  import { planningSubsectionId, PROJECT_SETUP_OUTLINE_IDS } from '$lib/outlineEntries';
+  import {
+    OPENSPEC_CONFIG_CONTEXT_DOCS_URL,
+    OPENSPEC_CONFIG_RULES_DOCS_URL,
+    OPENSPEC_CUSTOMIZE_DOCS_URL,
+    OPENSPEC_LIFECYCLE_ACTIONS_DOCS_URL,
+    OPENSPEC_SCHEMAS_DOCS_URL,
+  } from '$lib/openspecDocs';
   import { t } from '$lib/i18n';
   import * as m from '$lib/paraglide/messages.js';
-  import { FIXED_LABELS, getWorkflowSchemaFallbackLabel } from '$lib/uiText';
+  import { FIXED_LABELS } from '$lib/uiText';
 
   // The active project's planning context: what its OpenSpec config gives the
-  // AI and the workflow. Read-only; each section opens the config in the editor.
+  // AI and the workflow. The Planning Context card names the config file and
+  // its problems; each config item (AI Context, Artifact Rules, Workflow
+  // Schema, Lifecycle Actions) is a card of its own that says whether it is
+  // set, how to use it, and where the official docs explain it. Read-only;
+  // each card opens the config in the editor.
   interface Props {
     lifecycleSection: LifecycleSectionState;
     /**
@@ -63,6 +87,35 @@
   let legacyProjectDoc = $derived(project.value?.legacyProjectDoc ?? null);
   let migrationState = $derived(project.value?.migrationState ?? 'config-only');
   let hasArtifactRules = $derived((parsedPlanningContext?.artifactRules.length ?? 0) > 0);
+  // Whether each config item is set, as a header badge: a missing item reads
+  // "Not set" so the operator notices it exists and can try it.
+  type ItemStatus = { label: string; variant: 'success' | 'outline' | 'destructive' };
+  function setStatus(set: boolean, count?: number): ItemStatus {
+    if (!set) return { label: t(m.project_setup_status_unset), variant: 'outline' };
+    return {
+      label: count === undefined ? t(m.project_setup_status_set) : t(m.project_setup_status_count, { count }),
+      variant: 'success',
+    };
+  }
+  let lifecycleActionCount = $derived(
+    lifecycleSection.kind === 'list'
+      ? lifecycleSection.hooks.reduce((total, hook) => total + hook.actions.length, 0)
+      : 0
+  );
+  let statuses = $derived.by(() => {
+    void localeStore.version;
+    const rulesCount = parsedPlanningContext?.artifactRules.length ?? 0;
+    return {
+      aiContext: setStatus(Boolean(parsedPlanningContext?.aiContext)),
+      artifactRules: setStatus(rulesCount > 0, rulesCount),
+      workflowSchema: setStatus(Boolean(parsedPlanningContext?.workflowSchema)),
+      lifecycleActions:
+        lifecycleSection.kind === 'invalid'
+          ? ({ label: t(m.project_setup_status_invalid), variant: 'destructive' } satisfies ItemStatus)
+          : setStatus(lifecycleSection.kind === 'list', lifecycleActionCount),
+    };
+  });
+
   let planningContextNotice = $derived(
     project.value
       ? getPlanningContextNotice(
@@ -73,160 +126,287 @@
   );
 </script>
 
-{#if planningContext}
-  <div class="space-y-6">
-    <div class="space-y-2">
-      <p class="text-sm text-muted-foreground">
-        {t(m.dashboard_planning_uses, { path: planningContext.source.path })}
-      </p>
+{#snippet docsLink(href: string, label: string)}
+  <a
+    href={href}
+    target="_blank"
+    rel="noopener noreferrer"
+    class="inline-flex items-center gap-1 underline hover:text-foreground"
+  >
+    {label}
+    <ExternalLink class="h-3.5 w-3.5" />
+  </a>
+{/snippet}
 
-      {#if planningContextNotice.variant === 'error'}
-        <Callout variant={planningContextNotice.variant}>
-          <p class="font-medium">{planningContextNotice.title}</p>
-          <p class="mt-1 text-sm">
-            {t(m.dashboard_invalid_config_description)}
-          </p>
-        </Callout>
-      {:else if planningContextNotice.variant === 'warning'}
-        <Callout variant={planningContextNotice.variant}>
-          <p class="font-medium">{planningContextNotice.title}</p>
-          <p class="mt-1 text-sm">
-            {t(m.dashboard_migration_needed_description)}
-          </p>
-        </Callout>
-      {:else if planningContextNotice.variant === 'info'}
-        <Callout variant={planningContextNotice.variant}>
-          <p>{t(m.dashboard_legacy_present_description)}</p>
-        </Callout>
-      {/if}
+<!-- Header of a config item card: what it is, whether it is set, and its docs -->
+{#snippet itemHeader(
+  Icon: Component<{ class?: string }>,
+  title: string,
+  description: string,
+  status: ItemStatus,
+  docsHref: string,
+  docsLabel: string,
+  openTarget: PlanningConfigTarget | null,
+)}
+  <SectionHeader>
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <h2 class="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
+          <Icon class="h-5 w-5 text-muted-foreground" />
+          {title}
+          <Badge variant={status.variant} data-item-status>{status.label}</Badge>
+        </h2>
+        <p class="mt-1 text-sm text-muted-foreground">{description}</p>
+        <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <Info class="h-5 w-5 shrink-0 text-info" />
+          {t(m.docs_intro)}
+          {@render docsLink(docsHref, docsLabel)}
+        </p>
+      </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        class="h-7 w-7 shrink-0 p-0"
+        title={openConfigLabel}
+        aria-label={`${openConfigLabel}: ${title}`}
+        onclick={() => openConfigAt(openTarget)}
+      >
+        {#if openConfigOpensEditor}<FilePenLine class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
+      </Button>
     </div>
+  </SectionHeader>
+{/snippet}
 
-    {#if parsedPlanningContext}
-      {#if planningStore}
+<!-- An unset item: say so, then how to start using it -->
+{#snippet notSet(message: string, how: string)}
+  <InsetPanel dashed class="space-y-1 text-sm text-muted-foreground" data-item-not-set>
+    <p class="font-medium text-foreground">{message}</p>
+    <p>{how}</p>
+  </InsetPanel>
+{/snippet}
+
+{#if planningContext}
+  <SurfaceCard id={PROJECT_SETUP_OUTLINE_IDS.planningContext} shadow="sm" class="scroll-mt-4">
+    <SectionHeader>
+      <h2 class="flex items-center gap-2 text-lg font-semibold text-foreground">
+        <Bookmark class="h-5 w-5 text-muted-foreground" />
+        {FIXED_LABELS.dashboard.planningContext}
+      </h2>
+      {#if parsedPlanningContext && !planningStore}
+        <p class="mt-1 text-sm text-muted-foreground" data-testid="planning-intro">{t(m.project_setup_planning_intro)}</p>
+        <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <Info class="h-5 w-5 shrink-0 text-info" />
+          {t(m.docs_intro)}
+          {@render docsLink(OPENSPEC_CUSTOMIZE_DOCS_URL, t(m.project_setup_docs_customize))}
+        </p>
+      {/if}
+    </SectionHeader>
+    <div class="space-y-6 px-6 py-4">
+      <div class="space-y-2">
+        <p class="text-sm text-muted-foreground">
+          {t(m.dashboard_planning_uses, { path: planningContext.source.path })}
+        </p>
+        {#if planningContextNotice.variant === 'error'}
+          <Callout variant={planningContextNotice.variant}>
+            <p class="font-medium">{planningContextNotice.title}</p>
+            <p class="mt-1 text-sm">
+              {t(m.dashboard_invalid_config_description)}
+            </p>
+          </Callout>
+        {:else if planningContextNotice.variant === 'warning'}
+          <Callout variant={planningContextNotice.variant}>
+            <p class="font-medium">{planningContextNotice.title}</p>
+            <p class="mt-1 text-sm">
+              {t(m.dashboard_migration_needed_description)}
+            </p>
+          </Callout>
+        {:else if planningContextNotice.variant === 'info'}
+          <Callout variant={planningContextNotice.variant}>
+            <p>{t(m.dashboard_legacy_present_description)}</p>
+          </Callout>
+        {/if}
+      </div>
+
+      {#if parsedPlanningContext && planningStore}
         <!-- Planning runs in the Store: its config, not this project's, holds these. -->
         <InsetPanel class="text-sm text-muted-foreground" data-testid="planning-in-store">
           {planningStore.storeId
             ? t(m.project_setup_planning_in_store, { storeId: planningStore.storeId })
             : t(m.project_setup_planning_in_store_no_id)}
         </InsetPanel>
-      {:else}
-        <section id={planningSubsectionId('aiContext')} class="space-y-3 scroll-mt-4">
+      {:else if invalidPlanningContext}
+        <section id={planningSubsectionId('parseErrors')} class="space-y-3 scroll-mt-4">
           <div class="flex items-start justify-between gap-3">
-            <div>
-              <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.aiContext}</h3>
-              <p class="mt-1 text-sm text-muted-foreground">{t(m.dashboard_ai_context_description)}</p>
-            </div>
+            <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.parseErrors}</h3>
             <Button
               variant="ghost"
               size="sm"
               class="h-7 w-7 shrink-0 p-0"
               title={openConfigLabel}
-              aria-label={`${openConfigLabel}: ${FIXED_LABELS.dashboard.aiContext}`}
-              onclick={() => openConfigAt(getPlanningConfigTarget(parsedPlanningContext, 'context'))}
+              aria-label={`${openConfigLabel}: ${FIXED_LABELS.dashboard.parseErrors}`}
+              onclick={() => openConfigAt(getPlanningConfigTarget(invalidPlanningContext, null))}
             >
               {#if openConfigOpensEditor}<FilePenLine class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
             </Button>
           </div>
 
-          {#if parsedPlanningContext.aiContext}
-            <InsetPanel>
-              <MarkdownRenderer content={parsedPlanningContext.aiContext} sourcePath={parsedPlanningContext.source.path} />
-            </InsetPanel>
-          {:else}
-            <InsetPanel dashed class="text-sm text-muted-foreground">
-              {t(m.dashboard_no_ai_context)}
-            </InsetPanel>
-          {/if}
+          <InsetPanel class="space-y-3">
+            {#each invalidPlanningContext.parseErrors as parseError}
+              <div class="rounded-md bg-danger-bg/50 px-3 py-2 text-sm whitespace-pre-wrap text-foreground">
+                {parseError}
+              </div>
+            {/each}
+          </InsetPanel>
         </section>
 
-        <section id={planningSubsectionId('artifactRules')} class="space-y-3 scroll-mt-4">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.artifactRules}</h3>
-              <p class="mt-1 text-sm text-muted-foreground">{t(m.dashboard_artifact_rules_description)}</p>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              class="h-7 w-7 shrink-0 p-0"
-              title={openConfigLabel}
-              aria-label={`${openConfigLabel}: ${FIXED_LABELS.dashboard.artifactRules}`}
-              onclick={() => openConfigAt(getPlanningConfigTarget(parsedPlanningContext, 'rules'))}
-            >
-              {#if openConfigOpensEditor}<FilePenLine class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
-            </Button>
+        <section id={planningSubsectionId('rawConfig')} class="space-y-3 scroll-mt-4">
+          <div>
+            <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.rawConfig}</h3>
           </div>
 
-          {#if hasArtifactRules}
-            <div class="space-y-3">
-              {#each parsedPlanningContext.artifactRules as ruleSection}
-                <InsetPanel>
-                  <div class="flex items-center gap-2">
-                    <Badge variant="outline">{ruleSection.artifactId}</Badge>
-                    <span class="text-sm font-medium text-foreground">{ruleSection.title}</span>
-                  </div>
-
-                  <div class="mt-3 space-y-3">
-                    {#each ruleSection.items as item}
-                      <div>
-                        <div class="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{item.label}</div>
-                        <div class="mt-1 rounded-md bg-secondary/50 px-3 py-2 text-sm whitespace-pre-wrap text-foreground">{item.value}</div>
-                      </div>
-                    {/each}
-                  </div>
-                </InsetPanel>
-              {/each}
-            </div>
-          {:else}
-            <InsetPanel dashed class="text-sm text-muted-foreground">
-              {t(m.dashboard_no_artifact_rules)}
-            </InsetPanel>
-          {/if}
-        </section>
-
-        <section id={planningSubsectionId('workflowSchema')} class="space-y-3 scroll-mt-4">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.workflowSchema}</h3>
-              <p class="mt-1 text-sm text-muted-foreground">{t(m.dashboard_workflow_schema_description)}</p>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              class="h-7 w-7 shrink-0 p-0"
-              title={openConfigLabel}
-              aria-label={`${openConfigLabel}: ${FIXED_LABELS.dashboard.workflowSchema}`}
-              onclick={() => openConfigAt(getPlanningConfigTarget(parsedPlanningContext, 'schema'))}
-            >
-              {#if openConfigOpensEditor}<FilePenLine class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
-            </Button>
-          </div>
-
-          <InsetPanel class="py-3">
-            <span class="font-medium text-foreground">{parsedPlanningContext.workflowSchema || getWorkflowSchemaFallbackLabel()}</span>
+          <InsetPanel>
+            <pre class="overflow-x-auto text-sm whitespace-pre-wrap text-foreground"><code>{invalidPlanningContext.rawConfig}</code></pre>
           </InsetPanel>
         </section>
       {/if}
 
-    {#if lifecycleSection.kind !== 'hidden'}
-        <section id={planningSubsectionId('lifecycleActions')} class="space-y-3 scroll-mt-4" data-testid="lifecycle-actions">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.lifecycleActions}</h3>
-              <p class="mt-1 text-sm text-muted-foreground">{t(m.dashboard_lifecycle_actions_description)}</p>
-            </div>
-            <Button
-            variant="ghost"
-            size="sm"
-            class="h-7 w-7 shrink-0 p-0"
-            title={openConfigLabel}
-            aria-label={`${openConfigLabel}: ${FIXED_LABELS.dashboard.lifecycleActions}`}
-            onclick={() => openConfigAt(lifecycleSection.target)}
-          >
-            {#if openConfigOpensEditor}<FilePenLine class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
-          </Button>
-          </div>
+      {#if legacyProjectDoc}
+        <section id={planningSubsectionId('legacyProjectDoc')} class="space-y-3 scroll-mt-4">
+          <InsetPanel class="overflow-hidden px-0 py-0">
+            <Collapsible.Root
+              open={legacyProjectDocOpen}
+              onOpenChange={(open) => {
+                legacyProjectDocOpen = open;
+              }}
+            >
+              <div class="border-b border-border/70 px-4 py-3">
+                <Collapsible.Trigger class="flex w-full items-center justify-between px-0 py-0 text-left">
+                  <span class="flex items-center gap-2">
+                    <span class="text-sm font-semibold text-foreground">{FIXED_LABELS.dashboard.legacyProjectDoc}</span>
+                    <Badge variant="outline">{FIXED_LABELS.dashboard.badges.legacy}</Badge>
+                  </span>
+                  {#if legacyProjectDocOpen}
+                    <ChevronDown class="h-4 w-4 text-muted-foreground" />
+                  {:else}
+                    <ChevronRight class="h-4 w-4 text-muted-foreground" />
+                  {/if}
+                </Collapsible.Trigger>
+              </div>
 
+              <Collapsible.Content>
+                <div class="space-y-3 px-4 py-4">
+                  <p class="text-sm text-muted-foreground">
+                    {t(m.dashboard_legacy_doc_description)}
+                  </p>
+                  <MarkdownRenderer content={legacyProjectDoc.content} sourcePath={legacyProjectDoc.path} />
+                </div>
+              </Collapsible.Content>
+            </Collapsible.Root>
+          </InsetPanel>
+        </section>
+      {/if}
+    </div>
+  </SurfaceCard>
+
+  {#if parsedPlanningContext && !planningStore}
+    <SurfaceCard id={planningSubsectionId('aiContext')} shadow="sm" class="scroll-mt-4" data-testid="planning-item-ai-context">
+      {@render itemHeader(
+        Sparkles,
+        FIXED_LABELS.dashboard.aiContext,
+        t(m.dashboard_ai_context_description),
+        statuses.aiContext,
+        OPENSPEC_CONFIG_CONTEXT_DOCS_URL,
+        `${t(m.project_setup_docs_project_config)} › context`,
+        getPlanningConfigTarget(parsedPlanningContext, 'context'),
+      )}
+      <div class="space-y-3 px-6 py-4">
+        <!-- Artifact language is per project, so its guidance lives here, not in Settings -->
+        <div class="space-y-0.5 text-xs text-muted-foreground" data-testid="artifact-language-hint">
+          <p>{t(m.project_setup_artifact_language)}</p>
+          <p>{t(m.settings_language_structural_keywords)}</p>
+        </div>
+        {#if parsedPlanningContext.aiContext}
+          <InsetPanel>
+            <MarkdownRenderer content={parsedPlanningContext.aiContext} sourcePath={parsedPlanningContext.source.path} />
+          </InsetPanel>
+        {:else}
+          {@render notSet(t(m.dashboard_no_ai_context), t(m.project_setup_ai_context_how))}
+        {/if}
+      </div>
+    </SurfaceCard>
+
+    <SurfaceCard id={planningSubsectionId('artifactRules')} shadow="sm" class="scroll-mt-4" data-testid="planning-item-artifact-rules">
+      {@render itemHeader(
+        ListChecks,
+        FIXED_LABELS.dashboard.artifactRules,
+        t(m.dashboard_artifact_rules_description),
+        statuses.artifactRules,
+        OPENSPEC_CONFIG_RULES_DOCS_URL,
+        `${t(m.project_setup_docs_project_config)} › rules`,
+        getPlanningConfigTarget(parsedPlanningContext, 'rules'),
+      )}
+      <div class="px-6 py-4">
+        {#if hasArtifactRules}
+          <div class="space-y-3">
+            {#each parsedPlanningContext.artifactRules as ruleSection}
+              <InsetPanel>
+                <div class="flex items-center gap-2">
+                  <Badge variant="outline">{ruleSection.artifactId}</Badge>
+                  <span class="text-sm font-medium text-foreground">{ruleSection.title}</span>
+                </div>
+
+                <div class="mt-3 space-y-3">
+                  {#each ruleSection.items as item}
+                    <div>
+                      <div class="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{item.label}</div>
+                      <div class="mt-1 rounded-md bg-secondary/50 px-3 py-2 text-sm whitespace-pre-wrap text-foreground">{item.value}</div>
+                    </div>
+                  {/each}
+                </div>
+              </InsetPanel>
+            {/each}
+          </div>
+        {:else}
+          {@render notSet(t(m.dashboard_no_artifact_rules), t(m.project_setup_artifact_rules_how))}
+        {/if}
+      </div>
+    </SurfaceCard>
+
+    <SurfaceCard id={planningSubsectionId('workflowSchema')} shadow="sm" class="scroll-mt-4" data-testid="planning-item-workflow-schema">
+      {@render itemHeader(
+        Workflow,
+        FIXED_LABELS.dashboard.workflowSchema,
+        t(m.dashboard_workflow_schema_description),
+        statuses.workflowSchema,
+        OPENSPEC_SCHEMAS_DOCS_URL,
+        t(m.project_setup_docs_schemas),
+        getPlanningConfigTarget(parsedPlanningContext, 'schema'),
+      )}
+      <div class="space-y-3 px-6 py-4">
+        {#if parsedPlanningContext.workflowSchema}
+          <InsetPanel class="py-3">
+            <span class="font-medium text-foreground">{parsedPlanningContext.workflowSchema}</span>
+          </InsetPanel>
+          <p class="text-sm text-muted-foreground">{t(m.project_setup_workflow_schema_how)}</p>
+        {:else}
+          {@render notSet(t(m.project_setup_workflow_schema_unset), t(m.project_setup_workflow_schema_how))}
+        {/if}
+      </div>
+    </SurfaceCard>
+  {/if}
+
+  {#if parsedPlanningContext && lifecycleSection.kind !== 'hidden'}
+    <SurfaceCard id={planningSubsectionId('lifecycleActions')} shadow="sm" class="scroll-mt-4" data-testid="lifecycle-actions">
+      {@render itemHeader(
+        Zap,
+        FIXED_LABELS.dashboard.lifecycleActions,
+        t(m.dashboard_lifecycle_actions_description),
+        statuses.lifecycleActions,
+        OPENSPEC_LIFECYCLE_ACTIONS_DOCS_URL,
+        t(m.project_setup_docs_lifecycle),
+        lifecycleSection.target,
+      )}
+      <div class="px-6 py-4">
           {#if lifecycleSection.kind === 'invalid'}
             <Callout variant="error">
               <p class="text-sm">{t(m.dashboard_lifecycle_invalid_description)}</p>
@@ -262,82 +442,9 @@
               {/each}
             </div>
           {:else}
-            <InsetPanel dashed class="text-sm text-muted-foreground">
-              {t(m.dashboard_no_lifecycle_actions)}
-            </InsetPanel>
+            {@render notSet(t(m.dashboard_no_lifecycle_actions), t(m.project_setup_lifecycle_how))}
           {/if}
-        </section>
-      {/if}
-    {:else if invalidPlanningContext}
-      <section id={planningSubsectionId('parseErrors')} class="space-y-3 scroll-mt-4">
-        <div class="flex items-start justify-between gap-3">
-          <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.parseErrors}</h3>
-          <Button
-            variant="ghost"
-            size="sm"
-            class="h-7 w-7 shrink-0 p-0"
-            title={openConfigLabel}
-            aria-label={`${openConfigLabel}: ${FIXED_LABELS.dashboard.parseErrors}`}
-            onclick={() => openConfigAt(getPlanningConfigTarget(invalidPlanningContext, null))}
-          >
-            {#if openConfigOpensEditor}<FilePenLine class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
-          </Button>
-        </div>
-
-        <InsetPanel class="space-y-3">
-          {#each invalidPlanningContext.parseErrors as parseError}
-            <div class="rounded-md bg-danger-bg/50 px-3 py-2 text-sm whitespace-pre-wrap text-foreground">
-              {parseError}
-            </div>
-          {/each}
-        </InsetPanel>
-      </section>
-
-      <section id={planningSubsectionId('rawConfig')} class="space-y-3 scroll-mt-4">
-        <div>
-          <h3 class="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{FIXED_LABELS.dashboard.rawConfig}</h3>
-        </div>
-
-        <InsetPanel>
-          <pre class="overflow-x-auto text-sm whitespace-pre-wrap text-foreground"><code>{invalidPlanningContext.rawConfig}</code></pre>
-        </InsetPanel>
-      </section>
-    {/if}
-
-    {#if legacyProjectDoc}
-      <section id={planningSubsectionId('legacyProjectDoc')} class="space-y-3 scroll-mt-4">
-        <InsetPanel class="overflow-hidden px-0 py-0">
-          <Collapsible.Root
-            open={legacyProjectDocOpen}
-            onOpenChange={(open) => {
-              legacyProjectDocOpen = open;
-            }}
-          >
-            <div class="border-b border-border/70 px-4 py-3">
-              <Collapsible.Trigger class="flex w-full items-center justify-between px-0 py-0 text-left">
-                <span class="flex items-center gap-2">
-                  <span class="text-sm font-semibold text-foreground">{FIXED_LABELS.dashboard.legacyProjectDoc}</span>
-                  <Badge variant="outline">{FIXED_LABELS.dashboard.badges.legacy}</Badge>
-                </span>
-                {#if legacyProjectDocOpen}
-                  <ChevronDown class="h-4 w-4 text-muted-foreground" />
-                {:else}
-                  <ChevronRight class="h-4 w-4 text-muted-foreground" />
-                {/if}
-              </Collapsible.Trigger>
-            </div>
-
-            <Collapsible.Content>
-              <div class="space-y-3 px-4 py-4">
-                <p class="text-sm text-muted-foreground">
-                  {t(m.dashboard_legacy_doc_description)}
-                </p>
-                <MarkdownRenderer content={legacyProjectDoc.content} sourcePath={legacyProjectDoc.path} />
-              </div>
-            </Collapsible.Content>
-          </Collapsible.Root>
-        </InsetPanel>
-      </section>
-    {/if}
-  </div>
+      </div>
+    </SurfaceCard>
+  {/if}
 {/if}

@@ -37,7 +37,7 @@ const LANGUAGE_AND_ZED_KEYS = [
   'settings_language_display_heading',
   'settings_language_artifact_heading',
   'settings_language_artifact_description',
-  'settings_language_existing_project',
+  'project_setup_artifact_language',
   'settings_language_structural_keywords',
   'settings_language_docs',
   'settings_language_new_project_caption',
@@ -306,8 +306,8 @@ test('every locale has complete Language and Zed copy with fixed OpenSpec tokens
       assert.notEqual(messages[key].trim(), '', `${locale} has empty ${key}`);
     }
 
-    assert.match(messages.settings_language_existing_project, /`context`/);
-    assert.match(messages.settings_language_existing_project, /openspec\/config\.yaml/);
+    assert.match(messages.project_setup_artifact_language, /`context`/);
+    assert.match(messages.project_setup_artifact_language, /openspec\/config\.yaml/);
     assert.match(messages.settings_language_structural_keywords, /`SHALL`/);
     assert.match(messages.settings_language_structural_keywords, /`MUST`/);
     assert.match(messages.settings_tools_shared_target_zed, /Zed/);

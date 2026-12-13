@@ -111,20 +111,23 @@ test('dashboardOutlineEntries lists no planning context entry or subsection', as
   assert.equal(planningSubsectionId('lifecycleActions'), 'planning-lifecycle-actions');
 });
 
-test('projectSetupOutlineEntries lists the Store first, then the planning context and its shown subsections', async () => {
+test('projectSetupOutlineEntries lists the Store, the planning context with its parts, then one entry per config item card', async () => {
   const { projectSetupOutlineEntries, planningSubsectionId, PROJECT_SETUP_OUTLINE_IDS } = await import('./outlineEntries');
   const entries = projectSetupOutlineEntries({
     hasStore: true,
     hasPlanningContext: true,
     // Order given here must not matter; display order is fixed.
-    planningSubsections: ['workflowSchema', 'aiContext', 'artifactRules'],
+    planningSubsections: ['lifecycleActions', 'workflowSchema', 'legacyProjectDoc', 'aiContext', 'artifactRules'],
   });
   assert.deepEqual(entries.map((entry) => [entry.id, entry.level]), [
     [PROJECT_SETUP_OUTLINE_IDS.store, 1],
     [PROJECT_SETUP_OUTLINE_IDS.planningContext, 1],
-    [planningSubsectionId('aiContext'), 2],
-    [planningSubsectionId('artifactRules'), 2],
-    [planningSubsectionId('workflowSchema'), 2],
+    [planningSubsectionId('legacyProjectDoc'), 2],
+    // Each config item is a card of its own, so a top-level entry.
+    [planningSubsectionId('aiContext'), 1],
+    [planningSubsectionId('artifactRules'), 1],
+    [planningSubsectionId('workflowSchema'), 1],
+    [planningSubsectionId('lifecycleActions'), 1],
   ]);
   assert.ok(!entries.some((entry) => entry.id === planningSubsectionId('parseErrors')));
 
@@ -135,5 +138,13 @@ test('projectSetupOutlineEntries lists the Store first, then the planning contex
   assert.deepEqual(
     projectSetupOutlineEntries({ hasStore: false, hasPlanningContext: true }).map((entry) => entry.id),
     [PROJECT_SETUP_OUTLINE_IDS.planningContext],
+  );
+});
+
+test('projectSetupOutlineEntries follows the setup flow: Skills & Tools, Store, planning context', async () => {
+  const { projectSetupOutlineEntries, PROJECT_SETUP_OUTLINE_IDS } = await import('./outlineEntries');
+  assert.deepEqual(
+    projectSetupOutlineEntries({ hasSkillsAndTools: true, hasStore: true, hasPlanningContext: true }).map((entry) => entry.id),
+    [PROJECT_SETUP_OUTLINE_IDS.skillsAndTools, PROJECT_SETUP_OUTLINE_IDS.store, PROJECT_SETUP_OUTLINE_IDS.planningContext],
   );
 });

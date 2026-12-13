@@ -41,4 +41,9 @@ test('documentation links map to the current pages', () => {
   assert.equal(OPENSPEC_MULTI_LANGUAGE_DOCS_URL, 'https://openspec.dev/docs/cli#openspec-init');
   assert.equal(OPENSPEC_STORES_GUIDE_URL, 'https://openspec.dev/docs/stores');
   assert.equal(OPENSPEC_STORE_CLI_REFERENCE_URL, 'https://openspec.dev/docs/cli#openspec-store');
+  assert.equal(docs.OPENSPEC_CUSTOMIZE_DOCS_URL, 'https://openspec.dev/docs/customize');
+  assert.equal(docs.OPENSPEC_CONFIG_CONTEXT_DOCS_URL, 'https://openspec.dev/docs/project-config#context');
+  assert.equal(docs.OPENSPEC_CONFIG_RULES_DOCS_URL, 'https://openspec.dev/docs/project-config#rules');
+  assert.equal(docs.OPENSPEC_SCHEMAS_DOCS_URL, 'https://openspec.dev/docs/customize-schemas');
+  assert.equal(docs.OPENSPEC_LIFECYCLE_ACTIONS_DOCS_URL, 'https://openspec.dev/docs/lifecycle-actions');
 });

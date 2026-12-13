@@ -26,6 +26,7 @@ export const FIXED_LABELS = {
     path: 'Path',
     progress: 'Progress',
     projectSetup: 'Project Setup',
+    skillsAndTools: 'Skills & Tools',
     projects: 'Projects',
     quoteCopy: 'Quote Copy',
     remove: 'Remove',

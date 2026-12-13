@@ -26,6 +26,19 @@ export function groupIntegrationsByScope(integrations: readonly DetectedIntegrat
   };
 }
 
+/**
+ * Which skills the project uses: `project` when the repository keeps any
+ * OpenSpec integration of its own (the same rule as the version check's
+ * skills scope), `shared` when only machine-wide ones are found, `none` when
+ * nothing is found.
+ */
+export type ProjectSkillsMode = 'none' | 'shared' | 'project';
+
+export function projectSkillsMode(integrations: readonly DetectedIntegration[]): ProjectSkillsMode {
+  if (integrations.length === 0) return 'none';
+  return integrations.some((integration) => integration.scope !== 'global') ? 'project' : 'shared';
+}
+
 /** Rows of the shared `.agents/skills` tree (not a single tool's own folder). */
 const SHARED_AGENTS_TARGETS = new Set(['agents', 'codex', 'multi', 'legacy']);
 
@@ -178,4 +191,13 @@ function quotePath(path: string): string {
 /** `openspec init <flags> <path>`; command tokens stay in English. */
 export function buildInitCommand(path: string, flags: readonly string[] = []): string {
   return [PROJECT_INIT_COMMAND, ...flags, quotePath(path)].join(' ');
+}
+
+/** Tool names as a localized list ("A, B, and C"), falling back to commas. */
+export function formatToolList(names: readonly string[], locale: string): string {
+  try {
+    return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(names);
+  } catch {
+    return names.join(', ');
+  }
 }

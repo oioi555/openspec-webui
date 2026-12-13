@@ -135,25 +135,25 @@ The system SHALL expose repository-local integration evidence through the comman
 - **THEN** candidate selection does not use those fields
 
 ### Requirement: Warn when the active repository has no detected integrations
-The Settings Tools section SHALL render a warning-style placeholder when an active repository has no detected OpenSpec integration artifacts in either the project scope or the global scope. The placeholder SHALL explain that no repository integrations were found and SHALL direct the operator to the existing `openspec init <active-repository-path>` guidance without claiming the repository is unsupported.
+Project Setup's Skills & Tools section SHALL render a warning-style placeholder when an active repository has no detected OpenSpec integration artifacts in either the project scope or the global scope. The placeholder SHALL explain that no repository integrations were found and SHALL direct the operator to the existing `openspec init <active-repository-path>` guidance without claiming the repository is unsupported.
 
 #### Scenario: Tools shows a warning placeholder for zero detection
 - **WHEN** an active repository is selected and detection returns no project or global integrations
-- **THEN** the Tools integration list area shows a warning-style placeholder
+- **THEN** the Skills & Tools integration list area shows a warning-style placeholder
 - **AND** the existing copyable `openspec init <active-repository-path>` guidance remains available
 
 #### Scenario: Tools does not show the warning when integrations exist
 - **WHEN** one or more OpenSpec integration artifacts are detected for the active repository
-- **THEN** the Tools section lists the detected integrations
+- **THEN** Skills & Tools lists the detected integrations
 - **AND** does not show the zero-detection warning placeholder
 
 #### Scenario: Global-only evidence does not trigger the warning
 - **WHEN** the repository has no OpenSpec skills but global OpenSpec skills are detected
-- **THEN** the Tools section lists the global integrations with a Global badge
-- **AND** shows a note that the skills come from the machine-wide install instead of the zero-detection warning
+- **THEN** Skills & Tools says that the project uses the machine-shared skills instead of the zero-detection warning
+- **AND** the Settings Tools section lists the global integrations under "Machine-shared skills"
 
 ### Requirement: Tools section is read-only with guidance and detected integrations
-The Settings sidebar SHALL label the section previously labeled `Workflow` as `Tools`; a more descriptive in-page heading is permitted. The section SHALL be read-only with no selection or format-fixing setting. It SHALL explain how OpenSpec installs per-tool commands and skills and that re-running `openspec init` adds or removes them, SHALL link the supported-tools and `openspec init` CLI docs, SHALL list detected integrations with a refresh control, and SHALL NOT call them installed tools.
+The Settings sidebar SHALL label the section previously labeled `Workflow` as `Tools`; a more descriptive in-page heading is permitted. The section SHALL be read-only with no selection or format-fixing setting. It SHALL explain how OpenSpec installs per-tool commands and skills and that re-running `openspec init` adds or removes them, SHALL link the supported-tools and `openspec init` CLI docs, SHALL list machine integrations with a refresh control, and SHALL NOT call them installed tools.
 
 #### Scenario: Tools section shows explanation and documentation link
 - **WHEN** the operator opens the Tools section in Settings
@@ -168,7 +168,8 @@ The Settings sidebar SHALL label the section previously labeled `Workflow` as `T
 
 #### Scenario: Tools section lists detected integrations
 - **WHEN** the active repository has detected integrations
-- **THEN** the section lists each detected integration with tool name, Commands/Skills delivery, example invocation, and detection source
+- **THEN** the Settings section lists each machine-wide integration with tool name, Commands/Skills delivery, example invocation, and detection source
+- **AND** Project Setup's Skills & Tools lists the repository's own integrations with the same fields
 
 #### Scenario: Tools section refresh re-runs detection
 - **WHEN** the operator activates the refresh control in the Tools section
@@ -191,18 +192,19 @@ The Settings sidebar SHALL label the section previously labeled `Workflow` as `T
 - **AND** the init link targets `https://github.com/Fission-AI/OpenSpec/blob/main/docs/cli.md#openspec-init`
 
 #### Scenario: Tools section shows the active repository path
-- **WHEN** an active project is selected while the operator views the Tools section
-- **THEN** the section surfaces the active repository path inside the copyable init command block below the detected-integration list
+- **WHEN** an active project is selected while the operator views Project Setup's Skills & Tools section
+- **THEN** the section surfaces the active repository path inside each copyable `openspec init` command block
+- **AND** the Settings Tools section shows the repository path only in the command that adds a tool to the machine-shared skills
 - **AND** the full path is available via the element title attribute when the visible command is truncated
 
 #### Scenario: Tools section exposes a copyable init command for the active repository
-- **WHEN** an active project is selected while the operator views the Tools section
+- **WHEN** an active project with no detected integrations is selected while the operator views Project Setup's Skills & Tools section
 - **THEN** the section renders a command block containing `openspec init <active-repository-path>`
 - **AND** the block uses the same code-plus-copy-button affordance as the Versions section update command
 - **AND** activating the copy control places the command on the clipboard only and does not execute it
 
 #### Scenario: Tools section keeps init token in English
-- **WHEN** the Tools section renders the copyable init command block under a non-English active locale
+- **WHEN** Project Setup's Skills & Tools section renders the copyable init command block under a non-English active locale
 - **THEN** the `openspec init` token remains in English
 - **AND** only the surrounding label and copy-button aria text are localized
 
@@ -520,11 +522,11 @@ Detection SHALL recognize Antigravity command artifacts under the current `.agen
 - **THEN** detection does not synthesize Antigravity, Amp, or GSD evidence
 
 ### Requirement: Offer a copyable init command for the active repository
-The Tools section SHALL surface the active repository path in a copyable `openspec init <active-repository-path>` block below the detected-integration list, using the Versions section's code-plus-copy-button affordance and the shared copy-command helper, and keeping the `openspec init` token in English in every locale. Copying SHALL only place the command on the clipboard; the browser SHALL NOT run `openspec init`. With no active project, an empty-state message SHALL replace the block.
+When nothing is detected, Project Setup's Skills & Tools SHALL show a copyable `openspec init <active-repository-path>` block after the zero-detection warning, with the Versions section's code-plus-copy-button affordance and the shared copy-command helper, the `openspec init` token in English in every locale. Copying SHALL only place the command on the clipboard; the browser SHALL NOT run `openspec init`. With no active project, Project Setup's empty state replaces it.
 
 #### Scenario: Init block follows the integration list
-- **WHEN** an active project is selected in the Tools section
-- **THEN** the copyable init command block renders below the detected-integration list
+- **WHEN** an active project with no detected integrations is selected in Project Setup's Skills & Tools section
+- **THEN** the copyable init command block renders after the zero-detection warning
 - **AND** embeds the active repository path, with the full path in the title attribute when the visible command is truncated
 
 #### Scenario: Copy uses the shared helper without executing
@@ -534,5 +536,5 @@ The Tools section SHALL surface the active repository path in a copyable `opensp
 
 #### Scenario: No active project shows an empty state
 - **WHEN** no project is active
-- **THEN** an empty-state message replaces the copyable init command block
-- **AND** the supported-tools documentation link, refresh control, and read-only constraints stay visible
+- **THEN** Project Setup's empty state replaces the copyable init command block
+- **AND** the Settings Tools section keeps its supported-tools documentation link, refresh control, and read-only constraints

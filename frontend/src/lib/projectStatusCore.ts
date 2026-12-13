@@ -1,4 +1,5 @@
 import type { CommandAvailability, ProjectVersionStatusResponse } from './types/api';
+import { PROJECT_UPDATE_COMMAND, buildProjectForceUpdateCommand, buildProjectUpdateCommand } from './state/projectVersionStatusCore';
 
 /** Matches the IconBox and validation summary variants. */
 export type ProjectStatusTone = 'info' | 'success' | 'muted' | 'warning' | 'danger';
@@ -11,6 +12,18 @@ export type SkillsStatus =
    * using them; `project` skills can fall behind on their own.
    */
   | { kind: 'current' | 'outdated' | 'legacy-cleanup'; scope: 'shared' | 'project'; cliVersion: string | null };
+
+/**
+ * The update that brings stale skills up to the CLI's version: one
+ * `openspec update` for this machine's shared skills, `openspec update <path>`
+ * for the project's own, and `--force` to remove leftover 1.x files. Null when
+ * nothing needs to run.
+ */
+export function skillsUpdateCommand(status: SkillsStatus, projectPath: string): string | null {
+  if (status.kind === 'legacy-cleanup') return buildProjectForceUpdateCommand(projectPath);
+  if (status.kind !== 'outdated') return null;
+  return status.scope === 'shared' ? PROJECT_UPDATE_COMMAND : buildProjectUpdateCommand(projectPath);
+}
 
 export type ToolsStatus =
   | { kind: 'unknown' }

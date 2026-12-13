@@ -307,13 +307,10 @@ test('SettingsView renders an independent Language section with guidance before 
   assert.match(languageBlock, /OPENSPEC_MULTI_LANGUAGE_DOCS_URL/);
   assert.match(languageBlock, /settings_language_description/);
   assert.match(languageBlock, /settings_language_artifact_description/);
-  assert.match(languageBlock, /settings_language_existing_project/);
-  assert.match(languageBlock, /settings_language_structural_keywords/);
-  // New structure: docs link lives in the section header, the display row is
-  // right-aligned, and the artifact guidance lives in a help tooltip.
-  assert.match(languageBlock, /<Tooltip\.Root>/);
+  // Docs link lives in the section header and the display row is right-aligned.
+  // The per-project artifact guidance moved to Project Setup's AI Context.
   assert.match(languageBlock, /flex items-center justify-between gap-4/);
-  assert.match(languageBlock, /<CircleHelp class="h-4 w-4" \/>/);
+  assert.doesNotMatch(languageBlock, /settings_language_existing_project|settings_language_structural_keywords|<Tooltip\.Root>|CircleHelp/);
 
   const docs = languageBlock.indexOf('settings_language_docs');
   const display = languageBlock.indexOf('settings_language_display_heading');
@@ -350,12 +347,11 @@ test('Japanese Language section renders complete guidance and the Japanese CLI e
   for (const key of keys) {
     assert.ok(body.includes(catalog[key]), `ja render should contain ${key}`);
   }
-  // The one-line descriptions are visible in the body; the two artifact detail
-  // sentences live inside a tooltip that is not open during SSR, so they are
-  // not part of the render.
+  // The one-line descriptions are visible in the body; the artifact detail
+  // sentences live in Project Setup, so they are not part of the render.
   assert.ok(body.includes(catalog.settings_language_description));
   assert.ok(body.includes(catalog.settings_language_artifact_description));
-  assert.equal(body.includes(catalog.settings_language_existing_project), false);
+  assert.equal(body.includes(catalog.project_setup_artifact_language), false);
   assert.equal(body.includes(catalog.settings_language_structural_keywords), false);
   assert.ok(body.includes('openspec init --language'));
   assert.ok(body.includes('Japanese'));
@@ -585,21 +581,23 @@ test('SettingsView.svelte has Tools section with read-only content and refresh',
   assert.match(source, /commandPreferencesStore\.availabilityLoading/);
   assert.match(source, /settings_tools_refreshing/);
 
-  // Integration list rendering
-  assert.match(source, /integrations\.length/);
-  assert.match(source, /settings_tools_no_integrations/);
+  // The zero-detection warning moved to Project Setup's Skills & Tools
+  const skills = await readFile(new URL('../project-setup/SkillsAndTools.svelte', import.meta.url), 'utf8');
+  assert.match(skills, /\{:else if mode === 'none'\}\s*<Callout variant="warning">\s*\{t\(m\.settings_tools_no_integrations\)\}/);
 
-  // Integration details: tool, delivery, example, source
-  assert.match(source, /integration\.tool/);
-  assert.match(source, /integration\.delivery/);
-  assert.match(source, /integration\.example/);
-  assert.match(source, /integration\.source/);
+  // Integration details: tool, delivery, example, source (rows are a shared component)
+  const rows = await readFile(new URL('../project-setup/IntegrationRows.svelte', import.meta.url), 'utf8');
+  assert.match(rows, /integration\.tool/);
+  assert.match(rows, /integration\.delivery/);
+  assert.match(rows, /integration\.example/);
+  assert.match(rows, /integration\.source/);
 
   // Delivery label helper
-  assert.match(source, /getDeliveryLabel/);
-  assert.match(source, /t\(m\.settings_tools_delivery_commands\)/);
-  assert.match(source, /t\(m\.settings_tools_delivery_skills\)/);
-  assert.match(source, /t\(m\.settings_tools_delivery_both\)/);
+  assert.match(rows, /getDeliveryLabel/);
+  assert.match(rows, /t\(m\.settings_tools_delivery_commands\)/);
+  assert.match(rows, /t\(m\.settings_tools_delivery_skills\)/);
+  assert.match(rows, /t\(m\.settings_tools_delivery_both\)/);
+  assert.equal(rows.toLowerCase().includes('installed tools'), false, 'Must not use "installed tools"');
 
   // ExternalLink icon for docs
   assert.match(source, /ExternalLink/);
@@ -608,8 +606,8 @@ test('SettingsView.svelte has Tools section with read-only content and refresh',
   assert.equal(source.toLowerCase().includes('installed tools'), false, 'Must not use "installed tools"');
 });
 
-test('SettingsView.svelte distinguishes every shared target without executable-install wording', async () => {
-  const source = await readFile(new URL('./SettingsView.svelte', import.meta.url), 'utf8');
+test('Integration rows distinguish every shared target without executable-install wording', async () => {
+  const source = await readFile(new URL('../project-setup/IntegrationRows.svelte', import.meta.url), 'utf8');
 
   assert.match(source, /case 'zed':\s*return t\(m\.settings_tools_shared_target_zed\)/);
   assert.match(source, /case 'agents':\s*return t\(m\.settings_tools_shared_target_agents\)/);
@@ -619,8 +617,14 @@ test('SettingsView.svelte distinguishes every shared target without executable-i
   assert.equal(source.toLowerCase().includes('installed executable'), false);
 });
 
-test('SettingsView.svelte Tools section shows active repository and copyable openspec init commands', async () => {
-  const source = await readFile(new URL('./SettingsView.svelte', import.meta.url), 'utf8');
+test('Skills & Tools shows the active repository and copyable openspec init commands; Settings links the docs', async () => {
+  const settings = await readFile(new URL('./SettingsView.svelte', import.meta.url), 'utf8');
+  const settingsTools = getToolsBlock(settings);
+  // Settings keeps both documentation links in its Tools header.
+  assert.match(settingsTools, /OPENSPEC_SUPPORTED_TOOLS_DOCS_URL/);
+  assert.match(settingsTools, /OPENSPEC_INIT_DOCS_URL/);
+
+  const source = await readFile(new URL('../project-setup/SkillsAndTools.svelte', import.meta.url), 'utf8');
 
   // OPENSPEC_INIT_DOCS_URL is imported from openspecDocs
   assert.match(source, /import.*?OPENSPEC_INIT_DOCS_URL.*?from '\$lib\/openspecDocs'/s);
@@ -629,16 +633,14 @@ test('SettingsView.svelte Tools section shows active repository and copyable ope
   assert.match(source, /activeRepositoryPath.*=.*\$derived/);
   assert.match(source, /projectStore\.projects\.find\(\(p\) => p\.id === projectStore\.activeProjectId\)\?\.path \?\? null/);
 
-  const toolsStart = source.indexOf('id="settings-tools"');
-  const toolsEnd = source.indexOf('<!-- commands section -->', toolsStart);
-  assert.ok(toolsStart > 0, 'tools section should exist');
-  const toolsBlock = source.slice(toolsStart, toolsEnd);
+  const toolsBlock = source;
 
-  // Command blocks: full path as tooltip, Versions-style border, copy wired to handleCopyCommand
-  assert.match(toolsBlock, /title=\{activeRepositoryPath\}/);
-  assert.match(toolsBlock, /rounded-sm border border-border bg-background px-3 py-2/);
-  assert.match(toolsBlock, /handleCopyCommand\(command, command\)/);
-  assert.match(toolsBlock, /settings_tools_command_copy_aria/);
+  // Command blocks: full path as tooltip, Versions-style border, copy-only
+  assert.match(toolsBlock, /<CopyCommandBlock [^>]*title=\{activeRepositoryPath\}/);
+  const block = await readFile(new URL('../shared/CopyCommandBlock.svelte', import.meta.url), 'utf8');
+  assert.match(block, /rounded-sm border border-border bg-background px-3 py-2/);
+  assert.match(block, /copyToClipboard\(command, command\)/);
+  assert.match(block, /settings_tools_command_copy_aria/);
 
   // Both documentation links render: supported-tools and openspec init reference
   assert.match(toolsBlock, /OPENSPEC_SUPPORTED_TOOLS_DOCS_URL/);
@@ -656,51 +658,61 @@ function getToolsBlock(source: string): string {
   return source.slice(toolsStart, toolsEnd);
 }
 
-test('SettingsView.svelte Tools section groups rows into This machine and This repository', async () => {
-  const source = await readFile(new URL('./SettingsView.svelte', import.meta.url), 'utf8');
-  const toolsBlock = getToolsBlock(source);
+test('Skills & Tools shows only the project-specific skills; Settings lists the machine-shared ones', async () => {
+  const source = await readFile(new URL('../project-setup/SkillsAndTools.svelte', import.meta.url), 'utf8');
+  const settings = getToolsBlock(await readFile(new URL('./SettingsView.svelte', import.meta.url), 'utf8'));
 
   assert.match(source, /toolGroups = \$derived\(groupIntegrationsByScope\(integrations\)\)/);
-  assert.match(toolsBlock, /data-tools-group="machine"[\s\S]*settings_tools_group_machine_description[\s\S]*toolGroups\.machine\.length > 0[\s\S]*integrationRows\(toolGroups\.machine\)[\s\S]*settings_tools_group_machine_empty/);
-  assert.match(toolsBlock, /data-tools-group="repository"[\s\S]*settings_tools_group_repository_description[\s\S]*settings_tools_skills_scope_recorded[\s\S]*toolGroups\.repository\.length > 0[\s\S]*integrationRows\(toolGroups\.repository\)[\s\S]*settings_tools_group_repository_empty/);
-  assert.match(toolsBlock, /skillsScope === 'project' \? t\(m\.settings_tools_skills_scope_recorded\) : t\(m\.settings_tools_skills_scope_not_recorded\)/);
+  assert.match(source, /mode = \$derived\(projectSkillsMode\(integrations\)\)/);
+  // Project Setup never lists the machine-shared rows
+  assert.equal(source.includes('data-tools-group="machine"'), false);
+  assert.equal(source.includes('toolGroups.machine'), false);
+  assert.match(source, /\{#if mode === 'project'\}[\s\S]*data-tools-group="repository"[\s\S]*settings_tools_group_repository[\s\S]*settings_tools_skills_scope_recorded[\s\S]*<IntegrationRows rows=\{toolGroups\.repository\}/);
+  assert.match(source, /skillsScope === 'project' \? t\(m\.settings_tools_skills_scope_recorded\) : t\(m\.settings_tools_skills_scope_not_recorded\)/);
   assert.match(source, /skillsScope = \$derived\(commandPreferencesStore\.availability\.skillsScope\)/);
 
-  // The zero-detection warning appears only when both groups are empty
-  assert.match(toolsBlock, /\{#if integrations\.length === 0\}\s*<Callout variant="warning">\s*\{t\(m\.settings_tools_no_integrations\)\}/);
+  // Settings lists the machine-shared rows
+  assert.match(settings, /data-tools-group="machine"[\s\S]*settings_tools_group_machine_description[\s\S]*toolGroups\.machine\.length > 0[\s\S]*<IntegrationRows rows=\{toolGroups\.machine\}[\s\S]*settings_tools_group_machine_empty/);
 });
 
-test('SettingsView.svelte Tools section offers commands by predicate', async () => {
-  const source = await readFile(new URL('./SettingsView.svelte', import.meta.url), 'utf8');
-  const toolsBlock = getToolsBlock(source);
+test('Skills & Tools offers commands by mode', async () => {
+  const source = await readFile(new URL('../project-setup/SkillsAndTools.svelte', import.meta.url), 'utf8');
+  const settings = getToolsBlock(await readFile(new URL('./SettingsView.svelte', import.meta.url), 'utf8'));
+  const picker = await readFile(new URL('../project-setup/AddToolCommand.svelte', import.meta.url), 'utf8');
 
   assert.match(source, /toolCommandState = \$derived\(resolveToolCommandState\(\{[\s\S]*copilotCloud: commandPreferencesStore\.availability\.copilotCloud/);
-  assert.match(toolsBlock, /\{#if toolCommandState\.init\}[\s\S]*buildInitCommand\(activeRepositoryPath\)/);
-  assert.match(toolsBlock, /toolCommandState\.toolAdd === 'repository' \? t\(m\.settings_tools_cmd_repository_add\) : t\(m\.settings_tools_cmd_machine_add\)[\s\S]*filteredMachineToolChoices[\s\S]*buildInitCommand\(activeRepositoryPath, \['--tools', selectedMachineToolId\]\)/);
-  assert.match(toolsBlock, /\{#if toolCommandState\.keepInRepository\}[\s\S]*buildInitCommand\(activeRepositoryPath, \['--scope', 'project'\]\)/);
-  assert.match(toolsBlock, /\{#if toolCommandState\.moveToGlobal\.offered\}[\s\S]*buildInitCommand\(activeRepositoryPath, \['--scope', 'global'\]\)[\s\S]*\{\/if\}\s*\{#if toolCommandState\.moveToGlobal\.blockingTools\.length > 0\}[\s\S]*settings_tools_cmd_move_blocked_tools[\s\S]*\{\/if\}\s*\{#if toolCommandState\.moveToGlobal\.copilotCloud\}[\s\S]*settings_tools_cmd_move_blocked_copilot/);
-  assert.equal(toolsBlock.includes('settings_tools_cmd_move_note'), false);
-  assert.match(source, /toolAddChoices\(toolReference\?\.officialDefinitions \?\? \[\], toolReference\?\.scopeSupport, toolCommandState\.toolAdd\)/);
+  // Nothing detected: the warning and openspec init
+  assert.match(source, /\{:else if mode === 'none'\}[\s\S]*settings_tools_no_integrations[\s\S]*buildInitCommand\(activeRepositoryPath\)/);
+  // A project-specific project adds tools to itself; a machine-shared one adds them from Settings
+  assert.match(source, /\{#if mode === 'project'\}\s*<AddToolCommand projectPath=\{activeRepositoryPath\} target="repository" \/>/);
+  assert.match(settings, /\{#if activeSkillsMode === 'shared'\}\s*<AddToolCommand projectPath=\{activeRepositoryPath\} target="machine" \/>/);
+  assert.match(picker, /target === 'repository' \? t\(m\.settings_tools_cmd_repository_add\) : t\(m\.settings_tools_cmd_machine_add\)/);
+  assert.match(picker, /toolAddChoices\(toolReference\?\.officialDefinitions \?\? \[\], toolReference\?\.scopeSupport, target\)/);
+  assert.match(picker, /buildInitCommand\(projectPath, \['--tools', selectedToolId\]\)/);
+  // Switching between the two
+  assert.match(source, /\{#if toolCommandState\.keepInRepository\}[\s\S]*buildInitCommand\(activeRepositoryPath, \['--scope', 'project'\]\)/);
+  assert.match(source, /\{#if toolCommandState\.moveToGlobal\.offered\}[\s\S]*buildInitCommand\(activeRepositoryPath, \['--scope', 'global'\]\)[\s\S]*\{\/if\}\s*\{#if toolCommandState\.moveToGlobal\.blockingTools\.length > 0\}[\s\S]*settings_tools_cmd_move_blocked_tools[\s\S]*\{\/if\}\s*\{#if toolCommandState\.moveToGlobal\.copilotCloud\}[\s\S]*settings_tools_cmd_move_blocked_copilot/);
+  assert.equal(source.includes('settings_tools_cmd_move_note'), false);
   assert.match(source, /toolReferenceStore\.load\(\)/);
 });
 
-test('SettingsView.svelte Tools rows show scope support, the 1.x legacy label and the multi-target label', async () => {
-  const source = await readFile(new URL('./SettingsView.svelte', import.meta.url), 'utf8');
+test('Integration rows show scope support, the 1.x legacy label and the multi-target label', async () => {
+  const source = await readFile(new URL('../project-setup/IntegrationRows.svelte', import.meta.url), 'utf8');
 
-  assert.match(source, /integrationScopeKind\(integration, toolNames, toolReference\?\.scopeSupport\)/);
+  assert.match(source, /integrationScopeKind\(integration, toolNames, scopeSupport\)/);
   assert.match(source, /case 'universal':\s*return t\(m\.settings_tools_scope_kind_universal\)/);
   assert.match(source, /case 'linked':\s*return t\(m\.settings_tools_scope_kind_linked\)/);
   assert.match(source, /case 'project-only':\s*return t\(m\.settings_tools_scope_kind_project_only\)/);
   assert.match(source, /scopeKind === 'project-only'[\s\S]*settings_tools_scope_kind_project_only_hint/);
   assert.match(source, /\{#if isLegacyCommandOnly\(integration\)\}\s*<Badge variant="warning">\{t\(m\.settings_tools_legacy_label\)\}/);
   assert.match(source, /settings_tools_legacy_hint/);
-  assert.match(source, /sharedTargetNames\(integration, toolNames\)[\s\S]*t\(m\.settings_tools_shared_targets, \{ tools: formatToolList\(targetNames\) \}\)/);
+  assert.match(source, /sharedTargetNames\(integration, toolNames\)[\s\S]*t\(m\.settings_tools_shared_targets, \{ tools: formatToolList\(targetNames, localeStore\.value\) \}\)/);
 });
 
 test('settings_tools_shared_targets renders the 2.1.1 multi marker in English', async () => {
   const en = await readMessageCatalog('en');
   const names = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(['Codex', 'Cursor', 'Kimi Code']);
-  assert.equal(en.settings_tools_shared_targets.replace('{tools}', names), 'Shared `.agents` with Codex, Cursor, and Kimi Code');
+  assert.equal(en.settings_tools_shared_targets.replace('{tools}', names), '`.agents` folder (Codex, Cursor, and Kimi Code)');
 });
 
 test('SettingsView.svelte Tools section shows empty state and keeps docs links and refresh when no project is active', async () => {
@@ -1040,4 +1052,21 @@ test('SettingsView flags an invalid custom editor template and shows the local-m
     uiPreferencesStore.setOpenFilesWith('copy');
     uiPreferencesStore.setCustomEditorTemplate('');
   }
+});
+
+test('Settings Tools lists only this machine and points to Project Setup for the project', async () => {
+  const source = await readFile(new URL('./SettingsView.svelte', import.meta.url), 'utf8');
+  const toolsBlock = getToolsBlock(source);
+  assert.match(toolsBlock, /data-tools-group="machine"[\s\S]*<IntegrationRows rows=\{toolGroups\.machine\}[\s\S]*settings_tools_group_machine_empty/);
+  // No repository group, skillsScope line, zero-detection warning, or init command.
+  assert.doesNotMatch(toolsBlock, /data-tools-group="repository"|settings_tools_skills_scope|settings_tools_no_integrations|buildInitCommand|CopyCommandBlock/);
+  assert.match(
+    toolsBlock,
+    /data-testid="settings-tools-open-project-setup"\s*onclick=\{\(\) => tabStore\.openProjectSetup\(\{ initialSection: PROJECT_SETUP_OUTLINE_IDS\.skillsAndTools \}\)\}/,
+  );
+  // The tool reference and refresh stay in Settings.
+  assert.match(toolsBlock, /openToolReference/);
+  assert.match(toolsBlock, /commandPreferencesStore\.refreshAvailability\(\)/);
+  const en = JSON.parse(await readFile(new URL('../../../../messages/en.json', import.meta.url), 'utf8'));
+  assert.match(en.settings_tools_description, /Project Setup/);
 });

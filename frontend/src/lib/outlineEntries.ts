@@ -77,22 +77,34 @@ export const DASHBOARD_OUTLINE_IDS = {
 
 /** DOM ids of the Project Setup sections listed in the outline. */
 export const PROJECT_SETUP_OUTLINE_IDS = {
+  skillsAndTools: 'project-setup-skills-and-tools',
   store: 'project-setup-store',
   planningContext: 'project-setup-planning-context',
 } as const;
 
-/** Subsections of the planning context card, in display order. */
+/**
+ * Parts of the planning context, in display order. The first three sit in the
+ * Planning Context card; the rest are cards of their own, one per config item.
+ */
 export const PLANNING_SUBSECTIONS = [
+  'parseErrors',
+  'rawConfig',
+  'legacyProjectDoc',
   'aiContext',
   'artifactRules',
   'workflowSchema',
   'lifecycleActions',
-  'parseErrors',
-  'rawConfig',
-  'legacyProjectDoc',
 ] as const;
 
 export type PlanningSubsection = (typeof PLANNING_SUBSECTIONS)[number];
+
+/** Config items shown as cards of their own, beside the Planning Context card. */
+export const PLANNING_ITEM_CARDS: ReadonlySet<PlanningSubsection> = new Set([
+  'aiContext',
+  'artifactRules',
+  'workflowSchema',
+  'lifecycleActions',
+]);
 
 /** DOM id of a planning context subsection. */
 export function planningSubsectionId(subsection: PlanningSubsection): string {
@@ -111,15 +123,20 @@ export function dashboardOutlineEntries(options: { hasRecentActivity: boolean })
 }
 
 /**
- * Outline of Project Setup: the Store section when shown, then the planning
- * context with the subsections that are shown listed below it.
+ * Outline of Project Setup, in the order a project is set up: Skills & Tools,
+ * the Store section when shown, the Planning Context card with its shown parts
+ * below it, then one top-level entry per shown config item card.
  */
 export function projectSetupOutlineEntries(options: {
+  hasSkillsAndTools?: boolean;
   hasStore: boolean;
   hasPlanningContext: boolean;
   planningSubsections?: readonly PlanningSubsection[];
 }): OutlineEntry[] {
   const entries: OutlineEntry[] = [];
+  if (options.hasSkillsAndTools) {
+    entries.push({ id: PROJECT_SETUP_OUTLINE_IDS.skillsAndTools, label: FIXED_LABELS.common.skillsAndTools, level: 1 });
+  }
   if (options.hasStore) {
     entries.push({ id: PROJECT_SETUP_OUTLINE_IDS.store, label: FIXED_LABELS.dashboard.storeRelationship, level: 1 });
   }
@@ -128,7 +145,8 @@ export function projectSetupOutlineEntries(options: {
     const shown = new Set(options.planningSubsections ?? []);
     for (const subsection of PLANNING_SUBSECTIONS) {
       if (shown.has(subsection)) {
-        entries.push({ id: planningSubsectionId(subsection), label: FIXED_LABELS.dashboard[subsection], level: 2 });
+        const level = PLANNING_ITEM_CARDS.has(subsection) ? 1 : 2;
+        entries.push({ id: planningSubsectionId(subsection), label: FIXED_LABELS.dashboard[subsection], level });
       }
     }
   }

@@ -81,3 +81,14 @@ test('the Store row appears only with a relationship', () => {
     referenceCount: 2,
   });
 });
+
+test('skillsUpdateCommand offers the update that applies to the project skills', async () => {
+  const { skillsUpdateCommand } = await import('./projectStatusCore');
+  const path = '/work/my app';
+  assert.equal(skillsUpdateCommand({ kind: 'outdated', scope: 'shared', cliVersion: '2.4.0' }, path), 'openspec update');
+  assert.equal(skillsUpdateCommand({ kind: 'outdated', scope: 'project', cliVersion: '2.4.0' }, path), "openspec update '/work/my app'");
+  assert.equal(skillsUpdateCommand({ kind: 'legacy-cleanup', scope: 'project', cliVersion: '2.4.0' }, path), "openspec update --force '/work/my app'");
+  assert.equal(skillsUpdateCommand({ kind: 'current', scope: 'shared', cliVersion: '2.4.0' }, path), null);
+  assert.equal(skillsUpdateCommand({ kind: 'unknown' }, path), null);
+  assert.equal(skillsUpdateCommand({ kind: 'none' }, path), null);
+});

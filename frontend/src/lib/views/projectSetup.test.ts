@@ -41,7 +41,7 @@ test('Project Setup is read-only: it calls no API that writes or runs a changing
 test('Planning context Lifecycle Actions section renders hidden, empty, invalid, and list states', async () => {
   const source = await planningSectionsSource;
 
-  assert.match(source, /\{#if lifecycleSection\.kind !== 'hidden'\}/);
+  assert.match(source, /\{#if parsedPlanningContext && lifecycleSection\.kind !== 'hidden'\}/);
   assert.match(source, /\{#if lifecycleSection\.kind === 'invalid'\}[\s\S]*\{#each lifecycleSection\.issues as issue\}/);
   assert.match(source, /\{:else if lifecycleSection\.kind === 'list'\}[\s\S]*\{#each lifecycleSection\.hooks as hookEntry/);
   assert.match(source, /\{action\.title\}[\s\S]*\{action\.mode\}[\s\S]*\{#if action\.description\}[\s\S]*\{action\.instructions\}/);
@@ -51,10 +51,12 @@ test('Planning context Lifecycle Actions section renders hidden, empty, invalid,
 test('Planning context sections open config.yaml at their key line', async () => {
   const source = await planningSectionsSource;
 
+  // Each config item card hands its target to the shared header, whose button opens it.
   for (const key of ['context', 'rules', 'schema']) {
-    assert.match(source, new RegExp(`openConfigAt\\(getPlanningConfigTarget\\(parsedPlanningContext, '${key}'\\)\\)`));
+    assert.match(source, new RegExp(`getPlanningConfigTarget\\(parsedPlanningContext, '${key}'\\),\\s*\\)\\}`));
   }
-  assert.match(source, /openConfigAt\(lifecycleSection\.target\)/);
+  assert.match(source, /t\(m\.project_setup_docs_lifecycle\),\s*lifecycleSection\.target,\s*\)\}/);
+  assert.match(source, /onclick=\{\(\) => openConfigAt\(openTarget\)\}/);
   assert.match(source, /openConfigAt\(getPlanningConfigTarget\(invalidPlanningContext, null\)\)/);
   assert.match(source, /openLocalFile\(target\.path, target\.line\)/);
   assert.match(source, /title=\{openConfigLabel\}/);
@@ -75,13 +77,13 @@ test('Project Setup Store section: a sentence for a Store root, the shared line 
 
 test('Project Setup shows the planning context with lifecycle actions refreshed on every project refresh', async () => {
   const source = await viewSource();
-  assert.match(source, /\{#if planningContext\}\s*<SurfaceCard id=\{PROJECT_SETUP_OUTLINE_IDS\.planningContext\}/);
-  assert.match(source, /\{FIXED_LABELS\.dashboard\.planningContext\}/);
-  assert.match(source, /<PlanningContextSections \{lifecycleSection\} \{planningStore\} \/>/);
+  assert.match(source, /\{#if planningContext\}\s*<PlanningContextSections \{lifecycleSection\} \{planningStore\} \/>/);
   assert.match(source, /createLifecycleActionsLoader\(getLifecycleActions,/);
   assert.match(source, /const current = project\.value;\s*untrack\(\(\) => \(current \? void lifecycleLoader\.load\(\) : lifecycleLoader\.clear\(\)\)\);/);
   // The planning context body keeps its notices, config path, and every subsection.
   const sections = await planningSectionsSource;
+  assert.match(sections, /\{#if planningContext\}[\s\S]*<SurfaceCard id=\{PROJECT_SETUP_OUTLINE_IDS\.planningContext\}/);
+  assert.match(sections, /\{FIXED_LABELS\.dashboard\.planningContext\}/);
   assert.match(sections, /t\(m\.dashboard_planning_uses, \{ path: planningContext\.source\.path \}\)/);
   for (const id of ['aiContext', 'artifactRules', 'workflowSchema', 'lifecycleActions', 'parseErrors', 'rawConfig', 'legacyProjectDoc']) {
     assert.match(sections, new RegExp(`planningSubsectionId\\('${id}'\\)`));
@@ -113,20 +115,162 @@ test('A pointer project shows a note naming its Store instead of its own AI Cont
   assert.match(view, /getShownPlanningSubsections\(\s*planningContext,\s*lifecycleSection,\s*Boolean\(project\.value\?\.legacyProjectDoc\),\s*planningStore !== null,\s*\)/);
 
   const sections = await planningSectionsSource;
-  const parsedBranch = sections.slice(sections.indexOf('{#if parsedPlanningContext}'), sections.indexOf('{:else if invalidPlanningContext}'));
-  // The note replaces the three sections; Lifecycle Actions stay, as the CLI resolves them for the project.
-  const note = parsedBranch.indexOf('{#if planningStore}');
-  const aiContext = parsedBranch.indexOf("planningSubsectionId('aiContext')");
-  const lifecycle = parsedBranch.indexOf("{#if lifecycleSection.kind !== 'hidden'}");
-  assert.ok(note >= 0 && note < aiContext && aiContext < lifecycle);
-  assert.match(parsedBranch, /\{#if planningStore\}[\s\S]*t\(m\.project_setup_planning_in_store, \{ storeId: planningStore\.storeId \}\)[\s\S]*t\(m\.project_setup_planning_in_store_no_id\)[\s\S]*\{:else\}\s*<section id=\{planningSubsectionId\('aiContext'\)\}/);
-  // The schema section and its fallback sit inside the non-pointer branch.
-  const elseBranch = parsedBranch.slice(parsedBranch.indexOf('{:else}'), lifecycle);
-  assert.match(elseBranch, /getWorkflowSchemaFallbackLabel\(\)/);
+  // The note sits in the Planning Context card; the three item cards show only without a pointer;
+  // Lifecycle Actions stay, as the CLI resolves them for the project.
+  const note = sections.indexOf('{#if parsedPlanningContext && planningStore}');
+  // The last such block wraps the item cards; the first only shows the intro.
+  const items = sections.lastIndexOf('{#if parsedPlanningContext && !planningStore}');
+  const lifecycle = sections.indexOf("{#if parsedPlanningContext && lifecycleSection.kind !== 'hidden'}");
+  assert.ok(note >= 0 && note < items && items < lifecycle);
+  assert.match(sections.slice(note, items), /t\(m\.project_setup_planning_in_store, \{ storeId: planningStore\.storeId \}\)[\s\S]*t\(m\.project_setup_planning_in_store_no_id\)/);
+  const itemCards = sections.slice(items, lifecycle);
+  for (const id of ['aiContext', 'artifactRules', 'workflowSchema']) {
+    assert.match(itemCards, new RegExp(`<SurfaceCard id=\\{planningSubsectionId\\('${id}'\\)\\}`));
+  }
+  // The schema's not-set text sits inside the non-pointer cards.
+  assert.match(itemCards, /t\(m\.project_setup_workflow_schema_unset\)/);
+  assert.equal(sections.indexOf('project_setup_workflow_schema_unset'), sections.indexOf('project_setup_workflow_schema_unset', items));
 
   for (const locale of ['en', 'ja', 'de', 'es', 'fr', 'pt-BR', 'zh-CN']) {
     const catalog = JSON.parse(await readFile(new URL(`../../../messages/${locale}.json`, import.meta.url), 'utf8'));
     assert.match(catalog.project_setup_planning_in_store, /\{storeId\}/, `${locale} names the Store`);
     assert.ok(catalog.project_setup_planning_in_store_no_id, `${locale} has the no-id note`);
+  }
+});
+
+test('Skills & Tools says which skills the project uses before its list and commands', async () => {
+  const source = await readFile(new URL('../components/project-setup/SkillsAndTools.svelte', import.meta.url), 'utf8');
+  assert.match(source, /<SurfaceCard id=\{PROJECT_SETUP_OUTLINE_IDS\.skillsAndTools\}/);
+  assert.match(source, /\{FIXED_LABELS\.common\.skillsAndTools\}/);
+  assert.match(source, /let skills = \$derived\(deriveSkillsStatus\(projectVersionStatusStore\.snapshot, activeRepositoryPath\)\);/);
+  assert.match(source, /\{skillsVersionText\(skills\)\}/);
+  const order = [
+    't(m.settings_tools_no_integrations)',
+    'data-testid="project-setup-skills-status"',
+    'data-tools-group="repository"',
+    't(m.settings_tools_actions_heading)',
+  ].map((marker) => source.indexOf(marker));
+  assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), `order: ${order.join(', ')}`);
+  // The mode: a badge and a sentence, machine-shared or project-specific
+  assert.match(source, /mode === 'project' \? t\(m\.project_setup_skills_badge_project\) : t\(m\.project_setup_skills_badge_shared\)/);
+  assert.match(source, /mode === 'project' \? t\(m\.project_setup_skills_mode_project\) : t\(m\.project_setup_skills_mode_shared\)/);
+  assert.match(source, /mode === 'project' \? t\(m\.project_setup_skills_mode_project_hint\) : t\(m\.project_setup_skills_mode_shared_hint\)/);
+  assert.match(source, /<IntegrationRows rows=\{toolGroups\.repository\}/);
+  assert.match(source, /commandPreferencesStore\.refreshAvailability\(\)/);
+});
+
+test('Machine-shared skills point to Settings; only project files are updated here', async () => {
+  const source = await readFile(new URL('../components/project-setup/SkillsAndTools.svelte', import.meta.url), 'utf8');
+  // Machine-shared: a link to Settings Tools, or to Versions when they need an update
+  assert.match(source, /sharedOutdated = \$derived\(mode === 'shared' && skills\.kind === 'outdated'\)/);
+  assert.match(source, /\{#if mode === 'shared'\}[\s\S]*\{#if sharedOutdated\}[\s\S]*project_setup_skills_shared_outdated[\s\S]*tabStore\.openSettings\(\{ initialSection: sharedOutdated \? 'versions' : 'tools' \}\)/);
+  // The project's own update: its project-specific skills, or leftover 1.x files
+  assert.match(source, /if \(skills\.kind === 'legacy-cleanup' \|\| mode === 'project'\) return skillsUpdateCommand\(skills, activeRepositoryPath\);/);
+  assert.equal(source.includes('project_setup_skills_update_shared'), false);
+});
+
+test('Skills & Tools explains the two kinds and the steps of each switch', async () => {
+  const source = await readFile(new URL('../components/project-setup/SkillsAndTools.svelte', import.meta.url), 'utf8');
+  // A closed-by-default comparison of both kinds, marking the one this project uses
+  assert.match(source, /let kindsOpen = \$state\(false\)/);
+  assert.match(source, /data-testid="project-setup-skills-kinds"[\s\S]*project_setup_skills_kinds_toggle[\s\S]*column\.kind === mode[\s\S]*project_setup_skills_kinds_current/);
+  // Each switch command is followed by what to do after running it
+  assert.match(source, /data-switch-steps="project">[\s\S]*'--scope', 'project'[\s\S]*switchSteps\(toProjectSteps\)/);
+  assert.match(source, /data-switch-steps="shared">[\s\S]*'--scope', 'global'[\s\S]*switchSteps\(toSharedSteps\)/);
+  assert.match(source, /toSharedSteps = \[m\.project_setup_skills_to_shared_step_1, m\.project_setup_skills_to_shared_step_2, m\.project_setup_skills_to_shared_step_3\]/);
+});
+
+test('Skills & Tools messages exist in every locale', async () => {
+  for (const locale of ['en', 'ja', 'de', 'es', 'fr', 'pt-BR', 'zh-CN']) {
+    const catalog = JSON.parse(await readFile(new URL(`../../../messages/${locale}.json`, import.meta.url), 'utf8'));
+    for (const key of [
+      'project_setup_skills_description',
+      'project_setup_skills_badge_shared',
+      'project_setup_skills_badge_project',
+      'project_setup_skills_mode_shared',
+      'project_setup_skills_mode_shared_hint',
+      'project_setup_skills_mode_project',
+      'project_setup_skills_mode_project_hint',
+      'project_setup_skills_shared_outdated',
+      'project_setup_skills_open_settings_tools',
+      'project_setup_skills_open_settings_versions',
+      'project_setup_skills_update_project',
+      'project_setup_skills_update_legacy',
+      'project_setup_skills_kinds_toggle',
+      'project_setup_skills_kinds_current',
+      'project_setup_skills_kinds_shared_1',
+      'project_setup_skills_kinds_shared_2',
+      'project_setup_skills_kinds_shared_3',
+      'project_setup_skills_kinds_project_1',
+      'project_setup_skills_kinds_project_2',
+      'project_setup_skills_kinds_project_3',
+      'project_setup_skills_to_project_step_1',
+      'project_setup_skills_to_project_step_2',
+      'project_setup_skills_to_shared_step_1',
+      'project_setup_skills_to_shared_step_2',
+      'project_setup_skills_to_shared_step_3',
+    ]) {
+      assert.ok(catalog[key], `${locale} has ${key}`);
+    }
+    assert.equal(catalog.project_setup_skills_update_shared, undefined, `${locale} drops project_setup_skills_update_shared`);
+  }
+});
+
+test('Project Setup renders Skills & Tools first, then Store, then the planning context', async () => {
+  const source = await viewSource();
+  const skills = source.indexOf('<SkillsAndTools />');
+  const store = source.indexOf('<SurfaceCard id={PROJECT_SETUP_OUTLINE_IDS.store}');
+  const planning = source.indexOf('<PlanningContextSections');
+  assert.ok(skills > 0 && skills < store && store < planning);
+  // Shown for any active project, even before a config exists, since it carries `openspec init`.
+  assert.match(source, /\{#if activeRegistryProject\}\s*<SkillsAndTools \/>\s*\{\/if\}\s*\{#if !activeRegistryProject\}/);
+  assert.match(source, /hasSkillsAndTools: Boolean\(activeRegistryProject\)/);
+});
+
+test('The AI Context section of a project own config carries the artifact-language guidance', async () => {
+  const sections = await planningSectionsSource;
+  const aiContextCard = sections.slice(sections.indexOf("<SurfaceCard id={planningSubsectionId('aiContext')}"), sections.indexOf("<SurfaceCard id={planningSubsectionId('artifactRules')}"));
+  assert.match(aiContextCard, /data-testid="artifact-language-hint">\s*<p>\{t\(m\.project_setup_artifact_language\)\}<\/p>\s*<p>\{t\(m\.settings_language_structural_keywords\)\}<\/p>/);
+  // Only there: a pointer project's context is the Store's.
+  assert.equal(sections.split('artifact-language-hint').length, 2);
+});
+
+test('Each config item is a card saying whether it is set, how to use it, and where the official docs explain it', async () => {
+  const sections = await planningSectionsSource;
+  const cards = [
+    ['aiContext', 'statuses.aiContext', 'OPENSPEC_CONFIG_CONTEXT_DOCS_URL', 'project_setup_ai_context_how'],
+    ['artifactRules', 'statuses.artifactRules', 'OPENSPEC_CONFIG_RULES_DOCS_URL', 'project_setup_artifact_rules_how'],
+    ['workflowSchema', 'statuses.workflowSchema', 'OPENSPEC_SCHEMAS_DOCS_URL', 'project_setup_workflow_schema_how'],
+    ['lifecycleActions', 'statuses.lifecycleActions', 'OPENSPEC_LIFECYCLE_ACTIONS_DOCS_URL', 'project_setup_lifecycle_how'],
+  ];
+  for (const [id, status, docs, how] of cards) {
+    const start = sections.indexOf(`<SurfaceCard id={planningSubsectionId('${id}')}`);
+    assert.ok(start > 0, id);
+    const card = sections.slice(start, sections.indexOf('</SurfaceCard>', start));
+    assert.match(card, /\{@render itemHeader\(/, id);
+    assert.ok(card.includes(status) && card.includes(docs) && card.includes(`m.${how}`), id);
+  }
+  // Not-set items read so in the header badge and show how to start.
+  assert.match(sections, /<Badge variant=\{status\.variant\} data-item-status>\{status\.label\}<\/Badge>/);
+  assert.match(sections, /if \(!set\) return \{ label: t\(m\.project_setup_status_unset\), variant: 'outline' \};/);
+  assert.match(sections, /\{#snippet notSet\(message: string, how: string\)\}/);
+  for (const key of ['dashboard_no_ai_context', 'dashboard_no_artifact_rules', 'dashboard_no_lifecycle_actions']) {
+    assert.match(sections, new RegExp(`\\{@render notSet\\(t\\(m\\.${key}\\)`));
+  }
+  // The Planning Context card introduces the items and links the customize overview.
+  assert.match(sections, /t\(m\.project_setup_planning_intro\)[\s\S]*docsLink\(OPENSPEC_CUSTOMIZE_DOCS_URL, t\(m\.project_setup_docs_customize\)\)/);
+
+  for (const locale of ['en', 'ja', 'de', 'es', 'fr', 'pt-BR', 'zh-CN']) {
+    const catalog = JSON.parse(await readFile(new URL(`../../../messages/${locale}.json`, import.meta.url), 'utf8'));
+    for (const key of [
+      'project_setup_planning_intro', 'project_setup_docs_customize', 'project_setup_docs_project_config',
+      'project_setup_docs_schemas', 'project_setup_docs_lifecycle', 'project_setup_status_set',
+      'project_setup_status_unset', 'project_setup_status_count', 'project_setup_status_invalid',
+      'project_setup_ai_context_how', 'project_setup_artifact_rules_how', 'project_setup_workflow_schema_unset',
+      'project_setup_workflow_schema_how', 'project_setup_lifecycle_how',
+    ]) {
+      assert.ok(catalog[key], `${locale} has ${key}`);
+    }
+    assert.match(catalog.project_setup_status_count, /\{count\}/, locale);
   }
 });

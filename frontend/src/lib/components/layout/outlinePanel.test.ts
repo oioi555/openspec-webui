@@ -83,7 +83,7 @@ test('Dashboard publishes Project Status, whose rows open the place to act', asy
   const dashboard = await read('../../views/Dashboard.svelte');
   assert.match(dashboard, /related: \{ kind: 'project-status' \}/);
   const sections = await read('../project-setup/PlanningContextSections.svelte');
-  assert.match(sections, /<section id=\{planningSubsectionId\('aiContext'\)\}/);
+  assert.match(sections, /<SurfaceCard id=\{planningSubsectionId\('aiContext'\)\}/);
   // Planning context subsections moved to Project Setup's outline.
   assert.doesNotMatch(dashboard, /planningSubsections/);
 
@@ -99,9 +99,11 @@ test('Dashboard publishes Project Status, whose rows open the place to act', asy
   assert.match(status, /deriveSkillsStatus\(projectVersionStatusStore\.snapshot, activePath\)/);
   assert.match(status, /commandPreferencesStore\.availability/);
   assert.match(status, /resolveStoreRelationship\(/);
-  assert.match(status, /onclick=\{\(\) => openSettings\('versions'\)\}/);
-  assert.match(status, /onclick=\{\(\) => openSettings\('tools'\)\}/);
-  assert.match(status, /tabStore\.openSettings\(\{ initialSection: section \}\)/);
+  // Skills and tools rows open Project Setup's Skills & Tools, not Settings.
+  assert.match(status, /data-testid="project-status-skills" onclick=\{\(\) => openProjectSetupAt\(PROJECT_SETUP_OUTLINE_IDS\.skillsAndTools\)\}/);
+  assert.match(status, /data-testid="project-status-tools" onclick=\{\(\) => openProjectSetupAt\(PROJECT_SETUP_OUTLINE_IDS\.skillsAndTools\)\}/);
+  assert.match(status, /function openProjectSetupAt\(section: string\) \{\s*onNavigate\?\.\(\);\s*tabStore\.openProjectSetup\(\{ initialSection: section \}\);/);
+  assert.doesNotMatch(status, /openSettings/);
   // The Store row appears only with a relationship, and unknown states stay visible.
   assert.match(status, /\{#if store\}/);
   assert.match(status, /t\(m\.project_status_unknown\)/);
@@ -162,10 +164,7 @@ test('Project Setup publishes its own outline with no related section, under its
 
 test('The Project Setup section Store row opens Project Setup at its Store section', async () => {
   const status = await read('./ProjectStatusSection.svelte');
-  assert.match(status, /<button type="button" class=\{rowClass\} data-testid="project-status-store" onclick=\{openProjectSetupStore\}>/);
-  assert.match(status, /tabStore\.openProjectSetup\(\{ initialSection: PROJECT_SETUP_OUTLINE_IDS\.store \}\)/);
-  // It closes the narrow overlay like the other rows.
-  assert.match(status, /function openProjectSetupStore\(\) \{\s*onNavigate\?\.\(\);/);
+  assert.match(status, /<button type="button" class=\{rowClass\} data-testid="project-status-store" onclick=\{\(\) => openProjectSetupAt\(PROJECT_SETUP_OUTLINE_IDS\.store\)\}>/);
   const view = await read('../../views/ProjectSetup.svelte');
   assert.match(view, /<SurfaceCard id=\{PROJECT_SETUP_OUTLINE_IDS\.store\}/);
 });

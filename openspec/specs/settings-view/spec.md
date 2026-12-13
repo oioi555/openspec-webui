@@ -69,39 +69,18 @@ The Settings view SHALL expose Language as an independent section in its section
 - **AND** no OpenSpec project configuration is changed
 
 ### Requirement: Tools section groups machine and repository skills
-The Settings Tools section SHALL list global integrations under a "This machine" group, explained as shared by every project on this machine, and project integrations under a "This repository" group, explained as kept for team sharing, tools without a global folder, or the GitHub Copilot cloud agent. The repository group SHALL show whether `openspec/config.yaml` records `skillsScope: project`. An empty group SHALL show a one-line empty state; the warning SHALL appear only when both are empty.
+The Settings Tools section SHALL list global integrations under "Machine-shared skills", used by every project without project-specific skills. When the active project uses them, it SHALL offer the copyable `openspec init <project path> --tools <id>` to add a tool to them. It SHALL NOT list the repository's own integrations, its `skillsScope`, or other setup commands, and SHALL point to Project Setup's Skills & Tools section instead. An empty machine group SHALL show a one-line empty state.
 
 #### Scenario: Global-only repository
 - **WHEN** the active project has only global evidence
-- **THEN** the machine group lists those tools and the repository group shows its empty state
+- **THEN** the Settings Tools section lists those tools under "Machine-shared skills"
+- **AND** offers adding a tool to them, its picker leaving out project-only tools
 - **AND** no zero-detection warning is shown
 
 #### Scenario: Team-shared repository
 - **WHEN** the active project has project evidence and `skillsScope: project`
-- **THEN** the repository group lists those tools and states that the repository keeps its own skills
-
-### Requirement: Tools section offers commands for the current state
-The Tools section SHALL offer copyable commands that match the detected state:
-- `openspec init --tools <id>` to add a tool, labelled for this machine, or for the repository when it has project skills;
-- `openspec init --scope project` to keep skills in the repository;
-- `openspec init` when nothing is detected.
-
-Command tokens SHALL stay in English.
-
-#### Scenario: Add a tool to a project-scope repository
-- **WHEN** the repository has project-scope skills, with or without `skillsScope: project` recorded
-- **THEN** the add-tool command is labelled as adding to this repository and its picker includes project-only tools
-
-### Requirement: Tools section offers moving to machine-wide skills
-The Tools section SHALL offer `openspec init --scope global` for a project-scope repository only when every configured tool supports global skills and no GitHub Copilot cloud agent files exist. Otherwise it SHALL show why the move is not available.
-
-#### Scenario: Offer moving to machine-wide skills
-- **WHEN** the repository has project-scope skills for Claude Code and Codex only
-- **THEN** the section offers `openspec init --scope global`
-
-#### Scenario: Project-only tool blocks the move
-- **WHEN** the repository has project-scope skills for a tool recorded as project install only
-- **THEN** the section does not offer `openspec init --scope global` and names that tool as the reason
+- **THEN** the Settings Tools section does not list the repository's tools or its `skillsScope`, and offers no add-tool command
+- **AND** points to Project Setup's Skills & Tools section for them
 
 ### Requirement: Tools rows show scope support and legacy state
 Each Tools row SHALL show the tool's skill scope support from the served tool reference. An integration whose only evidence is 1.x command files SHALL be labelled as 1.x legacy with an `openspec update` hint. A shared `.agents` integration with several marker targets SHALL be labelled with the display names of those targets.
@@ -122,12 +101,12 @@ Every OpenSpec documentation link shown in Settings and the Add Project dialog S
 - **THEN** the official documentation page for `openspec init` opens
 
 ### Requirement: Language section guides per-project artifact language
-The artifact-language block SHALL show a one-line description that artifact language is configured separately in each OpenSpec project's context, plus a help affordance on its heading that SHALL direct existing projects to edit `context` in `openspec/config.yaml` and SHALL state that OpenSpec structural headings and `SHALL` / `MUST` keywords remain in English. The Language section header SHALL link to the official OpenSpec multi-language documentation through a shared documentation URL.
+The artifact-language block SHALL show a one-line description that each OpenSpec project sets its artifact language in its own `context`, and that Project Setup's AI Context section explains how. The Language section header SHALL link to the official OpenSpec multi-language documentation through a shared documentation URL.
 
 #### Scenario: Help affordance reveals per-project guidance
-- **WHEN** the operator activates the help affordance on the artifact-language block heading
-- **THEN** guidance directs existing projects to edit `context` in `openspec/config.yaml`
-- **AND** states that OpenSpec structural headings and `SHALL` / `MUST` keywords remain in English
+- **WHEN** the operator views the artifact-language block
+- **THEN** it says that each project sets its artifact language in its `context`, explained in Project Setup
+- **AND** the detailed existing-project guidance is shown in Project Setup rather than in Settings
 
 #### Scenario: Header docs link uses the shared URL
 - **WHEN** the operator views the Language section header

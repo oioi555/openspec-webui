@@ -1,11 +1,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Bookmark, ExternalLink, FolderCog, Store } from '@lucide/svelte';
+  import { ExternalLink, FolderCog, Store } from '@lucide/svelte';
   import { EmptyState } from '$lib/components/shared/empty-state';
   import { IconBox } from '$lib/components/shared/icon-box';
   import { SectionHeader, SurfaceCard } from '$lib/components/shared/surface';
   import PlanningContextSections from '$lib/components/project-setup/PlanningContextSections.svelte';
   import StoreRelationshipLine from '$lib/components/project-setup/StoreRelationshipLine.svelte';
+  import SkillsAndTools from '$lib/components/project-setup/SkillsAndTools.svelte';
   import { getLifecycleActions } from '$lib/api';
   import { createLifecycleActionsLoader } from '$lib/lifecycleActionsCore';
   import { getLifecycleSectionState, getShownPlanningSubsections } from '$lib/projectPlanningContext';
@@ -79,6 +80,7 @@
   $effect(() => {
     outlineStore.publish(projectSetupTabId, {
       entries: projectSetupOutlineEntries({
+        hasSkillsAndTools: Boolean(activeRegistryProject),
         hasStore: Boolean(project.value && storeRelationship),
         hasPlanningContext,
         planningSubsections: shownPlanningSubsections,
@@ -122,6 +124,11 @@
     {/if}
   </div>
 
+  <!-- In setup order: Skills & Tools (what `openspec init` sets up), Store, then the planning context and its config items -->
+  {#if activeRegistryProject}
+    <SkillsAndTools />
+  {/if}
+
   {#if !activeRegistryProject}
     <EmptyState message={t(m.project_setup_no_project)} icon={FolderCog} data-testid="project-setup-no-project" />
   {:else if !project.value}
@@ -157,18 +164,9 @@
       </SurfaceCard>
     {/if}
 
+    <!-- The Planning Context card, then one card per config item -->
     {#if planningContext}
-      <SurfaceCard id={PROJECT_SETUP_OUTLINE_IDS.planningContext} shadow="sm" class="scroll-mt-4">
-        <SectionHeader>
-          <h2 class="flex items-center gap-2 text-lg font-semibold text-foreground">
-            <Bookmark class="h-5 w-5 text-muted-foreground" />
-            {FIXED_LABELS.dashboard.planningContext}
-          </h2>
-        </SectionHeader>
-        <div class="px-6 py-4">
-          <PlanningContextSections {lifecycleSection} {planningStore} />
-        </div>
-      </SurfaceCard>
+      <PlanningContextSections {lifecycleSection} {planningStore} />
     {/if}
   {/if}
 </div>

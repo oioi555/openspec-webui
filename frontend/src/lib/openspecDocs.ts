@@ -16,6 +16,15 @@ export const OPENSPEC_WORKFLOWS_DOCS_URL = `${OPENSPEC_DOCS_BASE}/profiles`;
 export const OPENSPEC_MULTI_LANGUAGE_DOCS_URL = `${OPENSPEC_DOCS_BASE}/cli#openspec-init`;
 export const OPENSPEC_STORES_GUIDE_URL = `${OPENSPEC_DOCS_BASE}/stores`;
 export const OPENSPEC_STORE_CLI_REFERENCE_URL = `${OPENSPEC_DOCS_BASE}/cli#openspec-store`;
+/** What a project can customize: profiles, config, lifecycle actions, schemas. */
+export const OPENSPEC_CUSTOMIZE_DOCS_URL = `${OPENSPEC_DOCS_BASE}/customize`;
+/** `context:` in config.yaml (AI Context). */
+export const OPENSPEC_CONFIG_CONTEXT_DOCS_URL = `${OPENSPEC_DOCS_BASE}/project-config#context`;
+/** `rules:` in config.yaml (Artifact Rules). */
+export const OPENSPEC_CONFIG_RULES_DOCS_URL = `${OPENSPEC_DOCS_BASE}/project-config#rules`;
+/** Workflow schemas: where they live, forking, `schema:` in config.yaml. */
+export const OPENSPEC_SCHEMAS_DOCS_URL = `${OPENSPEC_DOCS_BASE}/customize-schemas`;
+export const OPENSPEC_LIFECYCLE_ACTIONS_DOCS_URL = `${OPENSPEC_DOCS_BASE}/lifecycle-actions`;
 
 /** Every documentation link above, for link checks. */
 export const OPENSPEC_DOCS_URLS: readonly string[] = [
@@ -28,4 +37,9 @@ export const OPENSPEC_DOCS_URLS: readonly string[] = [
   OPENSPEC_MULTI_LANGUAGE_DOCS_URL,
   OPENSPEC_STORES_GUIDE_URL,
   OPENSPEC_STORE_CLI_REFERENCE_URL,
+  OPENSPEC_CUSTOMIZE_DOCS_URL,
+  OPENSPEC_CONFIG_CONTEXT_DOCS_URL,
+  OPENSPEC_CONFIG_RULES_DOCS_URL,
+  OPENSPEC_SCHEMAS_DOCS_URL,
+  OPENSPEC_LIFECYCLE_ACTIONS_DOCS_URL,
 ];

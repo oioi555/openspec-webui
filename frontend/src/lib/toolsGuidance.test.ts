@@ -6,6 +6,7 @@ import {
   groupIntegrationsByScope,
   integrationScopeKind,
   isLegacyCommandOnly,
+  projectSkillsMode,
   toolAddChoices,
   resolveToolCommandState,
   sharedTargetNames,
@@ -66,6 +67,15 @@ test('groups split global and project rows', () => {
   assert.deepEqual(groupIntegrationsByScope([global]), { machine: [global], repository: [] });
   assert.deepEqual(groupIntegrationsByScope([project]), { machine: [], repository: [project] });
   assert.deepEqual(groupIntegrationsByScope([]), { machine: [], repository: [] });
+});
+
+test('skills mode: project when the repository keeps any integration, shared when only global ones exist', () => {
+  const global = row('Claude Code', 'global');
+  const project = row('Codex', 'project');
+  assert.equal(projectSkillsMode([]), 'none');
+  assert.equal(projectSkillsMode([global]), 'shared');
+  assert.equal(projectSkillsMode([project]), 'project');
+  assert.equal(projectSkillsMode([global, project]), 'project');
 });
 
 test('global-only: machine add and keep-in-repository are offered, no move or init', () => {
@@ -154,4 +164,10 @@ test('init commands keep English tokens and quote paths with spaces', () => {
   assert.equal(buildInitCommand('/repo', ['--tools', 'claude']), 'openspec init --tools claude /repo');
   assert.equal(buildInitCommand('/my repo', ['--scope', 'global']), "openspec init --scope global '/my repo'");
   assert.equal(buildInitCommand('/repo'), 'openspec init /repo');
+});
+
+test('formatToolList joins tool names as a localized list', async () => {
+  const { formatToolList } = await import('./toolsGuidance');
+  assert.equal(formatToolList(['Claude Code', 'Codex', 'Cursor'], 'en'), 'Claude Code, Codex, and Cursor');
+  assert.equal(formatToolList(['Claude Code'], 'en'), 'Claude Code');
 });

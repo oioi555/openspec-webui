@@ -34,7 +34,7 @@ The system SHALL localize the empty-state onboarding guidance, the add-project d
 - **AND** the add-project dialog hint, setup links, and initialization error text are localized
 
 ### Requirement: Localize Tools section repository and init-command copy
-The system SHALL localize, in every supported locale, the Tools section copy for the active repository and the `openspec init <active-repository-path>` command block: the active-repository label, the block caption, the copy-button aria label, and the no-active-project empty-state message. Command tokens such as `openspec init` and fixed OpenSpec terms SHALL remain in English. When a translation is unavailable in the active locale, the system SHALL fall back to the base locale.
+The system SHALL localize, in every supported locale, Project Setup's Skills & Tools copy for the active repository and the `openspec init <active-repository-path>` command block: the active-repository label, the block caption, the copy-button aria label, and the no-active-project empty-state message. Command tokens such as `openspec init` and fixed OpenSpec terms SHALL remain in English. When a translation is unavailable in the active locale, the system SHALL fall back to the base locale.
 
 #### Scenario: Tools section copy renders in Japanese with English init token
 - **WHEN** the active locale is `ja` and an active project is selected
