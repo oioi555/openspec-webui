@@ -1,16 +1,16 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { ExternalLink, FolderCog, Store } from '@lucide/svelte';
+  import { ExternalLink, FolderCog } from '@lucide/svelte';
   import { EmptyState } from '$lib/components/shared/empty-state';
   import { IconBox } from '$lib/components/shared/icon-box';
-  import { SectionHeader, SurfaceCard } from '$lib/components/shared/surface';
   import PlanningContextSections from '$lib/components/project-setup/PlanningContextSections.svelte';
   import StoreRelationshipLine from '$lib/components/project-setup/StoreRelationshipLine.svelte';
+  import StoreGuide from '$lib/components/project-setup/StoreGuide.svelte';
   import SkillsAndTools from '$lib/components/project-setup/SkillsAndTools.svelte';
   import { getLifecycleActions } from '$lib/api';
   import { createLifecycleActionsLoader } from '$lib/lifecycleActionsCore';
   import { getLifecycleSectionState, getShownPlanningSubsections } from '$lib/projectPlanningContext';
-  import { PROJECT_SETUP_OUTLINE_IDS, projectSetupOutlineEntries } from '$lib/outlineEntries';
+  import { projectSetupOutlineEntries } from '$lib/outlineEntries';
   import { outlineStore } from '$lib/state/outline.svelte.ts';
   import { tabStore } from '$lib/state/tabs.svelte.ts';
   import { project } from '$lib/state/appData.svelte.ts';
@@ -81,7 +81,8 @@
     outlineStore.publish(projectSetupTabId, {
       entries: projectSetupOutlineEntries({
         hasSkillsAndTools: Boolean(activeRegistryProject),
-        hasStore: Boolean(project.value && storeRelationship),
+        // The Store card shows for any project with a config.
+        hasStore: Boolean(project.value && activeRegistryProject),
         hasPlanningContext,
         planningSubsections: shownPlanningSubsections,
       }),
@@ -145,24 +146,16 @@
       </a>
     </div>
   {:else}
-    {#if storeRelationship}
-      <SurfaceCard id={PROJECT_SETUP_OUTLINE_IDS.store} shadow="sm" class="scroll-mt-4" data-testid="project-setup-store">
-        <SectionHeader>
-          <h2 class="flex items-center gap-2 text-lg font-semibold text-foreground">
-            <Store class="h-5 w-5 text-muted-foreground" />
-            {FIXED_LABELS.dashboard.storeRelationship}
-          </h2>
-        </SectionHeader>
-        <div class="space-y-3 px-6 py-4">
-          {#if storeRelationship.isStoreRoot}
-            <p class="text-sm text-muted-foreground" data-testid="project-setup-store-root">{t(m.project_setup_store_root)}</p>
-          {/if}
-          {#if hasStoreLine}
-            <StoreRelationshipLine references="expanded" />
-          {/if}
-        </div>
-      </SurfaceCard>
-    {/if}
+    <!-- Always shown with a config: the setup type and Store guidance, with the
+         project's own relationship lines first when it has one -->
+    <StoreGuide relationship={storeRelationship} discoveryStatus={storeDiscoveryStore.status}>
+      {#if storeRelationship?.isStoreRoot}
+        <p class="text-sm text-muted-foreground" data-testid="project-setup-store-root">{t(m.project_setup_store_root)}</p>
+      {/if}
+      {#if hasStoreLine}
+        <StoreRelationshipLine references="expanded" />
+      {/if}
+    </StoreGuide>
 
     <!-- The Planning Context card, then one card per config item -->
     {#if planningContext}

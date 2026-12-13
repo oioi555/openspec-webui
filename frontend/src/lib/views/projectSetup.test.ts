@@ -62,12 +62,13 @@ test('Planning context sections open config.yaml at their key line', async () =>
   assert.match(source, /title=\{openConfigLabel\}/);
 });
 
-test('Project Setup Store section: a sentence for a Store root, the shared line for a pointer or references, nothing otherwise', async () => {
+test('Project Setup Store section: always shown with a config, a sentence for a Store root, the shared line for a pointer or references', async () => {
   const source = await viewSource();
   assert.match(source, /resolveActiveStoreRelationship\(project\.value, activeRegistryProject\?\.path \?\? null, storeDiscoveryStore\.stores\)/);
-  // The section exists only with a relationship.
-  assert.match(source, /\{#if storeRelationship\}\s*<SurfaceCard id=\{PROJECT_SETUP_OUTLINE_IDS\.store\}/);
-  assert.match(source, /\{#if storeRelationship\.isStoreRoot\}\s*<p[^>]*>\{t\(m\.project_setup_store_root\)\}<\/p>/);
+  // The section shows for any project with a config, relationship or not.
+  assert.match(source, /\{:else\}\s*<!--[\s\S]*?-->\s*<StoreGuide relationship=\{storeRelationship\} discoveryStatus=\{storeDiscoveryStore\.status\}>/);
+  assert.match(source, /hasStore: Boolean\(project\.value && activeRegistryProject\)/);
+  assert.match(source, /\{#if storeRelationship\?\.isStoreRoot\}\s*<p[^>]*>\{t\(m\.project_setup_store_root\)\}<\/p>/);
   // A pointer of any checkout, or references, get the same line as the Dashboard, references expanded.
   assert.match(source, /storeRelationship\.pointerStoreCheckout !== null \|\| storeRelationship\.referenceStoreIds\.length > 0/);
   assert.match(source, /\{#if hasStoreLine\}\s*<StoreRelationshipLine references="expanded" \/>/);
@@ -185,6 +186,7 @@ test('Skills & Tools messages exist in every locale', async () => {
     const catalog = JSON.parse(await readFile(new URL(`../../../messages/${locale}.json`, import.meta.url), 'utf8'));
     for (const key of [
       'project_setup_skills_description',
+      'project_setup_skills_copy_note',
       'project_setup_skills_badge_shared',
       'project_setup_skills_badge_project',
       'project_setup_skills_mode_shared',
@@ -219,7 +221,7 @@ test('Skills & Tools messages exist in every locale', async () => {
 test('Project Setup renders Skills & Tools first, then Store, then the planning context', async () => {
   const source = await viewSource();
   const skills = source.indexOf('<SkillsAndTools />');
-  const store = source.indexOf('<SurfaceCard id={PROJECT_SETUP_OUTLINE_IDS.store}');
+  const store = source.indexOf('<StoreGuide ');
   const planning = source.indexOf('<PlanningContextSections');
   assert.ok(skills > 0 && skills < store && store < planning);
   // Shown for any active project, even before a config exists, since it carries `openspec init`.
@@ -272,5 +274,64 @@ test('Each config item is a card saying whether it is set, how to use it, and wh
       assert.ok(catalog[key], `${locale} has ${key}`);
     }
     assert.match(catalog.project_setup_status_count, /\{count\}/, locale);
+  }
+});
+
+test('The Store card names the setup type, says what it means for the team, explains Stores, and lists the team steps', async () => {
+  const guide = await readFile(new URL('../components/project-setup/StoreGuide.svelte', import.meta.url), 'utf8');
+  assert.match(guide, /<SurfaceCard id=\{PROJECT_SETUP_OUTLINE_IDS\.store\}[^>]*data-testid="project-setup-store">/);
+  // Type badge from the pure helper; no badge when the type cannot be told.
+  assert.match(guide, /let setupType = \$derived\(storeSetupType\(relationship, discoveryStatus\)\);/);
+  assert.match(guide, /\{#if setupType\}\s*<Badge[^>]*data-store-setup-type=\{setupType\}>\{t\(TYPE_LABELS\[setupType\]\)\}<\/Badge>/);
+  assert.match(guide, /\{#if hasReferences\}\s*<Badge[^>]*>\{t\(m\.project_setup_store_references_badge\)\}<\/Badge>/);
+  // Like the other cards, the header holds a one-line summary and the docs line; the body
+  // starts with the relationship lines, then the note, when a Store helps, and the steps.
+  const order = ['data-testid="store-summary"', 'docsLink(OPENSPEC_STORES_WHEN_URL', '</SectionHeader>', '{@render children?.()}', 'data-testid="store-type-note"', 'data-testid="store-explanation"', 'data-testid="store-team-steps"'];
+  const positions = order.map((marker) => guide.indexOf(marker));
+  assert.ok(positions.every((p, i) => p > 0 && (i === 0 || p > positions[i - 1])), positions.join(','));
+  // A store-only note depends on the checkout.
+  assert.match(guide, /pointerStoreCheckout === 'dedicated'\s*\? t\(m\.project_setup_store_note_store_only_dedicated\)\s*: t\(m\.project_setup_store_note_store_only_shared\)/);
+  assert.match(guide, /\{t\(m\.docs_intro\)\}\s*\{@render docsLink\(OPENSPEC_STORES_WHEN_URL, t\(m\.project_setup_store_docs_when\)\)\}\s*·\s*\{@render docsLink\(OPENSPEC_STORES_TYPES_URL, t\(m\.project_setup_store_docs_types\)\)\}\s*·\s*\{@render docsLink\(OPENSPEC_STORES_SETUP_URL, t\(m\.project_setup_store_docs_setup\)\)\}/);
+  // Steps start closed and keep commands in English; docs links stay in the header only.
+  assert.match(guide, /let stepsOpen = \$state\(false\);/);
+  assert.match(guide, /command: 'openspec store setup' \}/);
+  assert.match(guide, /command: 'openspec store register <path>' \}/);
+  assert.equal(guide.split('{@render docsLink(').length - 1, 3);
+
+  const keys = [
+    'project_setup_store_type_repo_local', 'project_setup_store_type_store_only', 'project_setup_store_type_store',
+    'project_setup_store_references_badge', 'project_setup_store_summary', 'project_setup_store_when', 'project_setup_store_most_stay',
+    'project_setup_store_docs_when', 'project_setup_store_docs_types', 'project_setup_store_docs_setup', 'project_setup_store_note_repo_local',
+    'project_setup_store_note_store_only_shared', 'project_setup_store_note_store_only_dedicated',
+    'project_setup_store_note_store', 'project_setup_store_note_references', 'project_setup_store_steps_toggle',
+    'project_setup_store_step_create', 'project_setup_store_step_join', 'project_setup_store_step_connect',
+    'project_setup_store_step_references', 'project_setup_store_step_worktrees',
+  ];
+  for (const locale of ['en', 'ja', 'de', 'es', 'fr', 'pt-BR', 'zh-CN']) {
+    const catalog = JSON.parse(await readFile(new URL(`../../../messages/${locale}.json`, import.meta.url), 'utf8'));
+    for (const key of keys) {
+      assert.ok(catalog[key], `${locale} has ${key}`);
+      // Literal braces would be read as message placeholders.
+      assert.doesNotMatch(catalog[key], /[{}]/, `${locale} ${key}`);
+    }
+    // Type names stay the official docs terms.
+    assert.equal(catalog.project_setup_store_type_repo_local, 'repo-local');
+    assert.equal(catalog.project_setup_store_type_store_only, 'store-only');
+  }
+});
+
+test('Section headers keep a one-line summary; details sit in the body', async () => {
+  const skills = await readFile(new URL('../components/project-setup/SkillsAndTools.svelte', import.meta.url), 'utf8');
+  const header = skills.slice(skills.indexOf('<SectionHeader>'), skills.indexOf('</SectionHeader>'));
+  assert.match(header, /\{t\(m\.project_setup_skills_description\)\}/);
+  assert.doesNotMatch(header, /project_setup_skills_copy_note/);
+  // The copy note sits with the commands it is about.
+  assert.match(skills, /\{t\(m\.settings_tools_actions_heading\)\}<\/div>\s*<p[^>]*data-testid="skills-copy-note">\{t\(m\.project_setup_skills_copy_note\)\}<\/p>/);
+  for (const locale of ['en', 'ja', 'de', 'es', 'fr', 'pt-BR', 'zh-CN']) {
+    const catalog = JSON.parse(await readFile(new URL(`../../../messages/${locale}.json`, import.meta.url), 'utf8'));
+    for (const key of ['project_setup_skills_description', 'project_setup_store_summary']) {
+      // One short sentence: no second sentence in the header.
+      assert.ok(catalog[key].length <= (locale === 'ja' || locale === 'zh-CN' ? 50 : 120), `${locale} ${key} is short`);
+    }
   }
 });

@@ -166,5 +166,7 @@ test('The Project Setup section Store row opens Project Setup at its Store secti
   const status = await read('./ProjectStatusSection.svelte');
   assert.match(status, /<button type="button" class=\{rowClass\} data-testid="project-status-store" onclick=\{\(\) => openProjectSetupAt\(PROJECT_SETUP_OUTLINE_IDS\.store\)\}>/);
   const view = await read('../../views/ProjectSetup.svelte');
-  assert.match(view, /<SurfaceCard id=\{PROJECT_SETUP_OUTLINE_IDS\.store\}/);
+  assert.match(view, /<StoreGuide /);
+  const guide = await read('../project-setup/StoreGuide.svelte');
+  assert.match(guide, /<SurfaceCard id=\{PROJECT_SETUP_OUTLINE_IDS\.store\}/);
 });

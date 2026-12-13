@@ -46,4 +46,7 @@ test('documentation links map to the current pages', () => {
   assert.equal(docs.OPENSPEC_CONFIG_RULES_DOCS_URL, 'https://openspec.dev/docs/project-config#rules');
   assert.equal(docs.OPENSPEC_SCHEMAS_DOCS_URL, 'https://openspec.dev/docs/customize-schemas');
   assert.equal(docs.OPENSPEC_LIFECYCLE_ACTIONS_DOCS_URL, 'https://openspec.dev/docs/lifecycle-actions');
+  assert.equal(docs.OPENSPEC_STORES_WHEN_URL, 'https://openspec.dev/docs/stores#when-you-need-one');
+  assert.equal(docs.OPENSPEC_STORES_TYPES_URL, 'https://openspec.dev/docs/stores#types-of-setups');
+  assert.equal(docs.OPENSPEC_STORES_SETUP_URL, 'https://openspec.dev/docs/stores#set-up-a-store');
 });

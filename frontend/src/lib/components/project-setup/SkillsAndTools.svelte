@@ -232,7 +232,10 @@
 
       <!-- Commands that change this project's setup -->
       <div class="space-y-3">
-        <div class="text-xs uppercase tracking-wide text-muted-foreground">{t(m.settings_tools_actions_heading)}</div>
+        <div>
+          <div class="text-xs uppercase tracking-wide text-muted-foreground">{t(m.settings_tools_actions_heading)}</div>
+          <p class="mt-1 text-xs text-muted-foreground" data-testid="skills-copy-note">{t(m.project_setup_skills_copy_note)}</p>
+        </div>
 
         {#if mode === 'project'}
           <AddToolCommand projectPath={activeRepositoryPath} target="repository" />

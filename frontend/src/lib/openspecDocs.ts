@@ -16,6 +16,10 @@ export const OPENSPEC_WORKFLOWS_DOCS_URL = `${OPENSPEC_DOCS_BASE}/profiles`;
 export const OPENSPEC_MULTI_LANGUAGE_DOCS_URL = `${OPENSPEC_DOCS_BASE}/cli#openspec-init`;
 export const OPENSPEC_STORES_GUIDE_URL = `${OPENSPEC_DOCS_BASE}/stores`;
 export const OPENSPEC_STORE_CLI_REFERENCE_URL = `${OPENSPEC_DOCS_BASE}/cli#openspec-store`;
+/** Sections of the Stores guide, for Project Setup's Store guidance. */
+export const OPENSPEC_STORES_WHEN_URL = `${OPENSPEC_STORES_GUIDE_URL}#when-you-need-one`;
+export const OPENSPEC_STORES_TYPES_URL = `${OPENSPEC_STORES_GUIDE_URL}#types-of-setups`;
+export const OPENSPEC_STORES_SETUP_URL = `${OPENSPEC_STORES_GUIDE_URL}#set-up-a-store`;
 /** What a project can customize: profiles, config, lifecycle actions, schemas. */
 export const OPENSPEC_CUSTOMIZE_DOCS_URL = `${OPENSPEC_DOCS_BASE}/customize`;
 /** `context:` in config.yaml (AI Context). */
@@ -42,4 +46,7 @@ export const OPENSPEC_DOCS_URLS: readonly string[] = [
   OPENSPEC_CONFIG_RULES_DOCS_URL,
   OPENSPEC_SCHEMAS_DOCS_URL,
   OPENSPEC_LIFECYCLE_ACTIONS_DOCS_URL,
+  OPENSPEC_STORES_WHEN_URL,
+  OPENSPEC_STORES_TYPES_URL,
+  OPENSPEC_STORES_SETUP_URL,
 ];
