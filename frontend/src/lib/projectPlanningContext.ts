@@ -1,4 +1,4 @@
-import type { LifecycleActionsResult, LifecycleHookActions, PresetLink, Project } from './types/api';
+import type { LifecycleActionsResult, LifecycleHookActions, OperationGuidance, PresetLink, Project } from './types/api';
 import { FIXED_LABELS } from './uiText';
 import type { PlanningSubsection } from './outlineEntries';
 
@@ -93,7 +93,7 @@ export function getPlanningContextDisplayState(
   };
 }
 
-export type PlanningConfigKey = 'context' | 'rules' | 'schema' | 'lifecycle' | 'presets';
+export type PlanningConfigKey = 'context' | 'rules' | 'operations' | 'schema' | 'lifecycle' | 'presets';
 
 /** Where a planning context "open in editor" action points: the config file and a 1-based line. */
 export interface PlanningConfigTarget {
@@ -202,6 +202,11 @@ export function splitPresetContext(merged: string, own: string): string {
   return all.endsWith(suffix) ? all.slice(0, -suffix.length).trim() : '';
 }
 
+/** The `operations:` guidance of a parsed config, or none. */
+export function getOperationGuidance(planningContext: Project['planningContext'] | null | undefined): OperationGuidance[] {
+  return isParsedPlanningContext(planningContext) ? (planningContext.operationGuidance ?? []) : [];
+}
+
 /** The preset links of a parsed config, or none. */
 export function getPresetLinks(planningContext: Project['planningContext'] | null | undefined): PresetLink[] {
   return isParsedPlanningContext(planningContext) ? (planningContext.presetLinks ?? []) : [];
@@ -220,8 +225,8 @@ export function getShownPlanningSubsections(
 ): PlanningSubsection[] {
   const shown: PlanningSubsection[] = [];
   if (isParsedPlanningContext(planningContext)) {
-    // A pointer project's AI context, rules, and schema are the Store's.
-    if (!pointerProject) shown.push('presets', 'aiContext', 'artifactRules', 'workflowSchema');
+    // A pointer project's AI context, rules, operation guidance, and schema are the Store's.
+    if (!pointerProject) shown.push('presets', 'aiContext', 'artifactRules', 'operationGuidance', 'workflowSchema');
     if (lifecycleSection.kind !== 'hidden') shown.push('lifecycleActions');
   } else if (isInvalidPlanningContext(planningContext)) {
     shown.push('parseErrors', 'rawConfig');

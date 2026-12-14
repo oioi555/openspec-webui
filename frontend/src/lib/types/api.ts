@@ -79,9 +79,11 @@ export interface Project {
         }>;
         workflowSchema: string;
         /** 1-based lines of the top-level config keys that are present. */
-        keyLines?: Partial<Record<'context' | 'rules' | 'schema' | 'lifecycle' | 'presets', number>>;
+        keyLines?: Partial<Record<'context' | 'rules' | 'operations' | 'schema' | 'lifecycle' | 'presets', number>>;
         /** Preset collections linked under `presets:` (OpenSpec 2.4.0+). */
         presetLinks?: PresetLink[];
+        /** `operations:` guidance for `apply` and `archive`. */
+        operationGuidance?: OperationGuidance[];
       }
     | {
         source: {
@@ -435,7 +437,17 @@ export interface ProjectVersionStatusResponse {
   currentCliVersion: string | null;
   checkedAt: string | null;
   projects: ProjectVersionStatusEntry[];
-  machineSkills: { status: MachineSkillsStatus };
+  machineSkills: MachineSkills;
+}
+
+/**
+ * The machine's skills. From OpenSpec 2.4.1, the files `openspec update`
+ * would replace or delete that the CLI marks as edited, or cannot check.
+ */
+export interface MachineSkills {
+  status: MachineSkillsStatus;
+  editedFiles: string[];
+  unverifiedFiles: string[];
 }
 
 export interface BrowseDirEntry {
@@ -486,6 +498,12 @@ export type StoreCheckoutResult =
 export type PresetContextResult =
   | { status: 'ok'; preset: string | null; context: string }
   | { status: 'unavailable' };
+
+/** Guidance for how agents carry out one operation (mirrors src/shared/types.ts). */
+export interface OperationGuidance {
+  operation: 'apply' | 'archive';
+  guidance: string[];
+}
 
 /** One `presets:` entry (mirrors src/shared/types.ts). */
 export type PresetLink =

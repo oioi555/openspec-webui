@@ -3,7 +3,7 @@ import { join } from 'path';
 import { isMap, isScalar, isSeq, LineCounter, parseDocument, type Document, type Pair, type YAMLError, type YAMLWarning } from 'yaml';
 
 /** Top-level config keys whose line the Dashboard links to. */
-export const PLANNING_CONFIG_KEYS = ['context', 'rules', 'schema', 'lifecycle', 'presets'] as const;
+export const PLANNING_CONFIG_KEYS = ['context', 'rules', 'operations', 'schema', 'lifecycle', 'presets'] as const;
 export type PlanningConfigKey = (typeof PLANNING_CONFIG_KEYS)[number];
 
 export type ConfigKeyLines = Partial<Record<PlanningConfigKey, number>>;

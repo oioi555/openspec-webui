@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   countLifecycleActions,
   getLifecycleSectionState,
+  getOperationGuidance,
   getPresetLinks,
   getPresetProblems,
   splitPresetContext,
@@ -291,10 +292,10 @@ test('getShownPlanningSubsections follows the branches the sections render', () 
   };
   const target = { path: '/tmp/config.yaml', line: 1 };
 
-  assert.deepEqual(getShownPlanningSubsections(parsed, { kind: 'hidden' }, false), ['presets', 'aiContext', 'artifactRules', 'workflowSchema']);
+  assert.deepEqual(getShownPlanningSubsections(parsed, { kind: 'hidden' }, false), ['presets', 'aiContext', 'artifactRules', 'operationGuidance', 'workflowSchema']);
   assert.deepEqual(
     getShownPlanningSubsections(parsed, { kind: 'empty', target }, true),
-    ['presets', 'aiContext', 'artifactRules', 'workflowSchema', 'lifecycleActions', 'legacyProjectDoc'],
+    ['presets', 'aiContext', 'artifactRules', 'operationGuidance', 'workflowSchema', 'lifecycleActions', 'legacyProjectDoc'],
   );
   assert.deepEqual(getShownPlanningSubsections(invalid, { kind: 'empty', target }, false), ['parseErrors', 'rawConfig']);
   assert.deepEqual(getShownPlanningSubsections(null, { kind: 'hidden' }, false), []);
@@ -324,4 +325,19 @@ test('splitPresetContext finds the default preset\'s part of the merged context'
   assert.equal(splitPresetContext('Use TDD.\n\nMine.', 'Mine.\n'), 'Use TDD.');
   // A shape the WebUI does not know shows no split.
   assert.equal(splitPresetContext('Mine.\n\nUse TDD.', 'Mine.'), '');
+});
+
+test('getOperationGuidance reads a parsed config and defaults to none', () => {
+  const guidance = [{ operation: 'apply' as const, guidance: ['Run the linter before marking a task complete'] }];
+  const parsed = {
+    source: { path: '/tmp/config.yaml', type: 'config' as const },
+    status: 'parsed' as const,
+    aiContext: '',
+    artifactRules: [],
+    workflowSchema: '',
+  };
+  assert.deepEqual(getOperationGuidance({ ...parsed, operationGuidance: guidance }), guidance);
+  // An older server answer has no operationGuidance field.
+  assert.deepEqual(getOperationGuidance(parsed), []);
+  assert.deepEqual(getOperationGuidance(null), []);
 });

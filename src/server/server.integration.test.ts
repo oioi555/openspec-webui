@@ -2634,7 +2634,7 @@ test('GET /api/project-version-status derives 2.x statuses and machine skills fr
 
     const refreshed = await apiJson(runtime.baseUrl, '/api/project-version-status/refresh', { method: 'POST' });
     assert.equal(refreshed.response.status, 200);
-    assert.deepEqual(refreshed.body.machineSkills, { status: 'update-available' });
+    assert.deepEqual(refreshed.body.machineSkills, { status: 'update-available', editedFiles: [], unverifiedFiles: [] });
     assert.deepEqual(refreshed.body.projects, [
       { path: staleRoot, generationVersion: null, currentVersion: '2.1.1', status: 'update-available', changedFiles: 1 },
       { path: globalRoot, generationVersion: null, currentVersion: '2.1.1', status: 'up-to-date', changedFiles: 0 },

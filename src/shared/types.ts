@@ -48,9 +48,17 @@ export interface ParsedPlanningContext {
   artifactRules: PlanningContextSection[];
   workflowSchema: string;
   /** 1-based lines of the top-level config keys that are present. */
-  keyLines: Partial<Record<'context' | 'rules' | 'schema' | 'lifecycle' | 'presets', number>>;
+  keyLines: Partial<Record<'context' | 'rules' | 'operations' | 'schema' | 'lifecycle' | 'presets', number>>;
   /** Preset collections linked under `presets:` (OpenSpec 2.4.0+), read leniently. */
   presetLinks: PresetLink[];
+  /** `operations:` guidance OpenSpec reads, `apply` then `archive`, each with at least one line. */
+  operationGuidance: OperationGuidance[];
+}
+
+/** Advisory guidance for how agents carry out one operation, from `operations.<op>.guidance`. */
+export interface OperationGuidance {
+  operation: 'apply' | 'archive';
+  guidance: string[];
 }
 
 /** One `presets:` entry: a git repo pinned to a commit, or a folder relative to the config. */

@@ -99,6 +99,7 @@ export const FIXED_LABELS = {
     presets: 'Presets',
     aiContext: 'AI Context',
     artifactRules: 'Artifact Rules',
+    operationGuidance: 'Operation Guidance',
     parseErrors: 'Parse Errors',
     rawConfig: 'Raw config.yaml',
     workflowSchema: 'Workflow Schema',

@@ -23,7 +23,7 @@ function snapshot(
     currentCliVersion: '2.3.0',
     checkedAt: null,
     projects: [{ path: PATH, generationVersion: null, currentVersion: '2.3.0', status, skillsScope }],
-    machineSkills: { status: machine },
+    machineSkills: { status: machine, editedFiles: [], unverifiedFiles: [] },
   };
 }
 

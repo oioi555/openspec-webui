@@ -26,6 +26,8 @@ export const OPENSPEC_CUSTOMIZE_DOCS_URL = `${OPENSPEC_DOCS_BASE}/customize`;
 export const OPENSPEC_CONFIG_CONTEXT_DOCS_URL = `${OPENSPEC_DOCS_BASE}/project-config#context`;
 /** `rules:` in config.yaml (Artifact Rules). */
 export const OPENSPEC_CONFIG_RULES_DOCS_URL = `${OPENSPEC_DOCS_BASE}/project-config#rules`;
+/** `operations:` in config.yaml (Operation Guidance for apply and archive). */
+export const OPENSPEC_CONFIG_OPERATIONS_DOCS_URL = `${OPENSPEC_DOCS_BASE}/project-config#operations`;
 /** Workflow schemas: where they live, forking, `schema:` in config.yaml. */
 export const OPENSPEC_SCHEMAS_DOCS_URL = `${OPENSPEC_DOCS_BASE}/customize-schemas`;
 export const OPENSPEC_LIFECYCLE_ACTIONS_DOCS_URL = `${OPENSPEC_DOCS_BASE}/lifecycle-actions`;
@@ -48,6 +50,7 @@ export const OPENSPEC_DOCS_URLS: readonly string[] = [
   OPENSPEC_CUSTOMIZE_DOCS_URL,
   OPENSPEC_CONFIG_CONTEXT_DOCS_URL,
   OPENSPEC_CONFIG_RULES_DOCS_URL,
+  OPENSPEC_CONFIG_OPERATIONS_DOCS_URL,
   OPENSPEC_SCHEMAS_DOCS_URL,
   OPENSPEC_LIFECYCLE_ACTIONS_DOCS_URL,
   OPENSPEC_STORES_WHEN_URL,

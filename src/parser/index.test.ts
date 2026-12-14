@@ -22,6 +22,7 @@ function createOpenSpecData(): OpenSpecData {
         workflowSchema: 'spec-driven',
         keyLines: {},
         presetLinks: [],
+        operationGuidance: [],
       },
       legacyProjectDoc: null,
       migrationState: 'config-only',

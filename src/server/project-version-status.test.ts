@@ -390,7 +390,7 @@ test('getSnapshot returns a cached clone that callers cannot mutate', async () =
   });
 
   // Before any refresh the cached snapshot is the empty initial state.
-  assert.deepEqual(service.getSnapshot(), { currentCliVersion: null, checkedAt: null, projects: [], machineSkills: { status: 'unknown' } });
+  assert.deepEqual(service.getSnapshot(), { currentCliVersion: null, checkedAt: null, projects: [], machineSkills: { status: 'unknown', editedFiles: [], unverifiedFiles: [] } });
 
   await service.refresh();
   const first = service.getSnapshot();
@@ -497,7 +497,7 @@ test('2.x CLI derives per-project and machine statuses from the dry run', async 
   const snapshot = await service.refresh();
 
   assert.equal(snapshot.currentCliVersion, '2.1.1');
-  assert.deepEqual(snapshot.machineSkills, { status: 'update-available' });
+  assert.deepEqual(snapshot.machineSkills, { status: 'update-available', editedFiles: [], unverifiedFiles: [] });
   assert.deepEqual(snapshot.projects, [
     { path: '/work/stale', generationVersion: null, currentVersion: '2.1.1', status: 'update-available', changedFiles: 1 },
     { path: '/work/global', generationVersion: null, currentVersion: '2.1.1', status: 'up-to-date', changedFiles: 0 },
@@ -560,7 +560,7 @@ test('1.x CLI keeps the generatedBy comparison and never runs the dry run', asyn
   assert.equal(snapshot.projects[0]?.status, 'update-available');
   assert.equal(snapshot.projects[0]?.generationVersion, '1.2.0');
   assert.equal('changedFiles' in (snapshot.projects[0] ?? {}), false);
-  assert.deepEqual(snapshot.machineSkills, { status: 'unknown' });
+  assert.deepEqual(snapshot.machineSkills, { status: 'unknown', editedFiles: [], unverifiedFiles: [] });
 });
 
 // Cleanup temp dirs after all tests.
@@ -568,4 +568,61 @@ process.on('exit', () => {
   for (const dir of tempDirs.splice(0)) {
     void rm(dir, { recursive: true, force: true });
   }
+});
+
+// Shaped like `openspec update --dry-run --json` (2.4.1): machine skill files
+// the refresh would touch, each marked clean, edited, or unknown.
+function dryRun241(changes: { path: string; action: string; edit: string }[], note = true): string {
+  return JSON.stringify({
+    changes: [],
+    notes: note ? [{ code: 'global-skills', message: 'Update will refresh these global skills:' }] : [],
+    failures: [],
+    asks: false,
+    globalSkills: { write: 'definite', changes },
+  });
+}
+
+test('parseUpdateDryRunOutput lists edited and unverifiable machine skill files from 2.4.1', () => {
+  const result = parseUpdateDryRunOutput(dryRun241([
+    { path: '~/.agents/skills/openspec/SKILL.md', action: 'update', edit: 'edited' },
+    { path: '~/.agents/skills/openspec-explore/SKILL.md', action: 'update', edit: 'clean' },
+    { path: '~/.agents/skills/openspec/references/answers.md', action: 'delete', edit: 'unknown' },
+  ]));
+  assert.deepEqual(result, {
+    changedFiles: 0,
+    notes: ['global-skills'],
+    editedSkillFiles: ['~/.agents/skills/openspec/SKILL.md'],
+    unverifiedSkillFiles: ['~/.agents/skills/openspec/references/answers.md'],
+  });
+  // Only clean files, or a CLI before 2.4.1: no lists at all.
+  assert.deepEqual(
+    parseUpdateDryRunOutput(dryRun241([{ path: '~/.agents/skills/openspec/SKILL.md', action: 'update', edit: 'clean' }])),
+    { changedFiles: 0, notes: ['global-skills'] },
+  );
+  assert.deepEqual(parseUpdateDryRunOutput(DRY_RUN_STALE_PROJECT), { changedFiles: 1, notes: ['global-skills'] });
+});
+
+test('parseUpdateDryRunOutput ignores a preview of switching to machine skills', () => {
+  // A project keeping its own skills lists globalSkills without the global-skills note.
+  const result = parseUpdateDryRunOutput(dryRun241([
+    { path: '~/.agents/skills/openspec/SKILL.md', action: 'update', edit: 'edited' },
+  ], false));
+  assert.deepEqual(result, { changedFiles: 0, notes: [] });
+});
+
+test('2.x machine status merges edited and unverifiable files across runs, sorted and without duplicates', async () => {
+  const shared = { path: '~/.agents/skills/openspec/SKILL.md', action: 'update', edit: 'edited' };
+  const snapshot = await createService({
+    projects: [makeProjectEntry('/work/a', 1), makeProjectEntry('/work/b', 2), makeProjectEntry('/work/c', 3)],
+    versionSnapshotService: makeVersionSnapshotService({ current: '2.4.1' }),
+    runUpdateDryRun: dryRunFrom({
+      '/work/a': dryRun241([shared, { path: '~/.claude/skills/openspec/SKILL.md', action: 'update', edit: 'unknown' }]),
+      '/work/b': dryRun241([shared, { path: '~/.agents/skills/openspec-apply-change/SKILL.md', action: 'delete', edit: 'edited' }]),
+    }),
+  }).refresh();
+  assert.deepEqual(snapshot.machineSkills, {
+    status: 'update-available',
+    editedFiles: ['~/.agents/skills/openspec-apply-change/SKILL.md', '~/.agents/skills/openspec/SKILL.md'],
+    unverifiedFiles: ['~/.claude/skills/openspec/SKILL.md'],
+  });
 });

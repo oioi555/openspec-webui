@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { normalizePointerStore, parseProject } from './project.js';
+import { normalizeOperationGuidance, normalizePointerStore, parseProject } from './project.js';
 
 const tempDirs: string[] = [];
 
@@ -83,6 +83,7 @@ test('parseProject reads config.yaml planning context', async () => {
     workflowSchema: 'review-workflow',
     keyLines: { schema: 1, context: 3, rules: 6 },
     presetLinks: [],
+    operationGuidance: [],
   });
   assert.equal(result.data?.legacyProjectDoc, null);
   assert.equal(result.data?.migrationState, 'config-only');
@@ -378,4 +379,44 @@ test('parseProject ignores a presets value that is not a list', async () => {
   if (result.data?.planningContext.status === 'parsed') {
     assert.deepEqual(result.data.planningContext.presetLinks, []);
   }
+});
+
+test('parseProject reads operations guidance for apply and archive only', async () => {
+  const openspecPath = await createProjectFixture('operations-project', {
+    configYaml: `${createConfigYaml()}operations:
+  archive:
+    guidance:
+      - Summarize what shipped before archiving
+  verify:
+    guidance:
+      - Not read by OpenSpec
+  apply:
+    guidance:
+      - Run the linter before marking a task complete
+      - '   '
+      - 42
+`,
+  });
+
+  const result = await parseProject(openspecPath);
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.data?.planningContext.status, 'parsed');
+  if (result.data?.planningContext.status === 'parsed') {
+    assert.deepEqual(result.data.planningContext.operationGuidance, [
+      { operation: 'apply', guidance: ['Run the linter before marking a task complete'] },
+      { operation: 'archive', guidance: ['Summarize what shipped before archiving'] },
+    ]);
+    assert.equal(typeof result.data.planningContext.keyLines.operations, 'number');
+  }
+});
+
+test('normalizeOperationGuidance drops anything OpenSpec does not read', () => {
+  assert.deepEqual(normalizeOperationGuidance(undefined), []);
+  assert.deepEqual(normalizeOperationGuidance(['apply']), []);
+  assert.deepEqual(normalizeOperationGuidance({ apply: { guidance: 'one line' } }), []);
+  assert.deepEqual(normalizeOperationGuidance({ apply: ['x'], verify: { guidance: ['y'] } }), []);
+  assert.deepEqual(normalizeOperationGuidance({ archive: { guidance: [' Keep it short. '] } }), [
+    { operation: 'archive', guidance: ['Keep it short.'] },
+  ]);
 });

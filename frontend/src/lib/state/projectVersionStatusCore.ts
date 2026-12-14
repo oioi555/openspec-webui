@@ -1,4 +1,5 @@
 import type {
+  MachineSkills,
   MachineSkillsStatus,
   ProjectVersionStatusEntry,
   ProjectVersionStatusResponse,
@@ -59,7 +60,7 @@ export function normalizeProjectVersionStatusEntry(value: unknown): ProjectVersi
  */
 export function normalizeProjectVersionStatusResponse(value: unknown): ProjectVersionStatusResponse {
   if (!value || typeof value !== 'object') {
-    return { currentCliVersion: null, checkedAt: null, projects: [], machineSkills: { status: 'unknown' } };
+    return { currentCliVersion: null, checkedAt: null, projects: [], machineSkills: normalizeMachineSkills(undefined) };
   }
 
   const candidate = value as Partial<ProjectVersionStatusResponse>;
@@ -71,9 +72,21 @@ export function normalizeProjectVersionStatusResponse(value: unknown): ProjectVe
           .map(normalizeProjectVersionStatusEntry)
           .filter((entry): entry is ProjectVersionStatusEntry => entry !== null)
       : [],
-    machineSkills: {
-      status: isMachineSkillsStatus(candidate.machineSkills?.status) ? candidate.machineSkills.status : 'unknown',
-    },
+    machineSkills: normalizeMachineSkills(candidate.machineSkills),
+  };
+}
+
+function normalizePathList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((path): path is string => typeof path === 'string' && path.length > 0) : [];
+}
+
+/** Lists a server before OpenSpec 2.4.1 support leaves out become empty. */
+function normalizeMachineSkills(value: unknown): MachineSkills {
+  const candidate = (value && typeof value === 'object' ? value : {}) as Partial<Record<keyof MachineSkills, unknown>>;
+  return {
+    status: isMachineSkillsStatus(candidate.status) ? candidate.status : 'unknown',
+    editedFiles: normalizePathList(candidate.editedFiles),
+    unverifiedFiles: normalizePathList(candidate.unverifiedFiles),
   };
 }
 

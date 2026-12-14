@@ -10,6 +10,7 @@
     Info,
     Layers,
     ListChecks,
+    Signpost,
     Sparkles,
     Workflow,
     Zap,
@@ -26,6 +27,7 @@
   import {
     countLifecycleActions,
     getPlanningConfigTarget,
+    getOperationGuidance,
     getPlanningContextNotice,
     getPresetLinks,
     isInvalidPlanningContext,
@@ -41,6 +43,7 @@
   import { planningSubsectionId, PROJECT_SETUP_OUTLINE_IDS } from '$lib/outlineEntries';
   import {
     OPENSPEC_CONFIG_CONTEXT_DOCS_URL,
+    OPENSPEC_CONFIG_OPERATIONS_DOCS_URL,
     OPENSPEC_CONFIG_RULES_DOCS_URL,
     OPENSPEC_CUSTOMIZE_DOCS_URL,
     OPENSPEC_LIFECYCLE_ACTIONS_DOCS_URL,
@@ -55,7 +58,7 @@
   // The active project's planning context: what its OpenSpec config gives the
   // AI and the workflow. The Planning Context card names the config file and
   // its problems; each config item (Presets, AI Context, Artifact Rules,
-  // Workflow Schema, Lifecycle Actions) is a card of its own that says whether it is
+  // Operation Guidance, Workflow Schema, Lifecycle Actions) is a card of its own that says whether it is
   // set, how to use it, and where the official docs explain it. Read-only;
   // each card opens the config in the editor.
   interface Props {
@@ -99,6 +102,8 @@
   let legacyProjectDoc = $derived(project.value?.legacyProjectDoc ?? null);
   let migrationState = $derived(project.value?.migrationState ?? 'config-only');
   let hasArtifactRules = $derived((parsedPlanningContext?.artifactRules.length ?? 0) > 0);
+  let operationGuidance = $derived(getOperationGuidance(planningContext));
+  let operationGuidanceCount = $derived(operationGuidance.reduce((count, entry) => count + entry.guidance.length, 0));
   let presetLinks = $derived(getPresetLinks(planningContext));
   let presetNames = $derived(presetLinks.flatMap((link) => link.use));
   // The first linked preset is the default for new changes; the CLI names it when it can.
@@ -130,6 +135,9 @@
         ? fromPreset
         : setStatus(Boolean(parsedPlanningContext?.aiContext)),
       artifactRules: rulesCount === 0 && inPreset ? inPreset : setStatus(rulesCount > 0, rulesCount),
+      operationGuidance: operationGuidanceCount === 0 && inPreset
+        ? inPreset
+        : setStatus(operationGuidanceCount > 0, operationGuidanceCount),
       workflowSchema: !parsedPlanningContext?.workflowSchema && inPreset
         ? inPreset
         : setStatus(Boolean(parsedPlanningContext?.workflowSchema)),
@@ -519,6 +527,46 @@
           </InsetPanel>
         {:else}
           {@render notSet(t(m.dashboard_no_artifact_rules), t(m.project_setup_artifact_rules_how))}
+        {/if}
+      </div>
+    </SurfaceCard>
+
+    <SurfaceCard id={planningSubsectionId('operationGuidance')} shadow="sm" class="scroll-mt-4" data-testid="planning-item-operation-guidance">
+      {@render itemHeader(
+        Signpost,
+        FIXED_LABELS.dashboard.operationGuidance,
+        t(m.project_setup_operations_description),
+        statuses.operationGuidance,
+        OPENSPEC_CONFIG_OPERATIONS_DOCS_URL,
+        `${t(m.project_setup_docs_project_config)} › operations`,
+        getPlanningConfigTarget(parsedPlanningContext, 'operations'),
+      )}
+      <div class="px-6 py-4">
+        {#if operationGuidance.length > 0}
+          <div class="space-y-3">
+            {#each operationGuidance as entry (entry.operation)}
+              <InsetPanel data-operation={entry.operation}>
+                <Badge variant="outline">{entry.operation}</Badge>
+                <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-foreground">
+                  {#each entry.guidance as line, index (index)}
+                    <li class="whitespace-pre-wrap">{line}</li>
+                  {/each}
+                </ul>
+              </InsetPanel>
+            {/each}
+          </div>
+          {#if defaultPreset}
+            <p class="mt-3 text-sm text-muted-foreground" data-testid="operations-preset-first">
+              {t(m.project_setup_operations_preset_first, { name: defaultPreset })}
+            </p>
+          {/if}
+        {:else if defaultPreset}
+          <!-- No guidance here; the preset may set it, in its own file -->
+          <InsetPanel dashed class="text-sm text-muted-foreground" data-testid="operations-in-preset">
+            {t(m.project_setup_operations_in_preset, { name: defaultPreset })}
+          </InsetPanel>
+        {:else}
+          {@render notSet(t(m.project_setup_operations_unset), t(m.project_setup_operations_how))}
         {/if}
       </div>
     </SurfaceCard>

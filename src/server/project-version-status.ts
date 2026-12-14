@@ -25,17 +25,32 @@ export interface ProjectVersionStatusEntry {
   skillsScope?: SkillsScope;
 }
 
+/**
+ * The machine's skills. The file lists come from OpenSpec 2.4.1+ dry runs:
+ * machine skill files the update would replace or delete that the CLI marks
+ * as edited, or that it cannot check for edits.
+ */
+export interface MachineSkillsSnapshot {
+  status: MachineSkillsStatus;
+  editedFiles: string[];
+  unverifiedFiles: string[];
+}
+
 export interface ProjectVersionStatusSnapshot {
   currentCliVersion: string | null;
   checkedAt: string | null;
   projects: ProjectVersionStatusEntry[];
-  machineSkills: { status: MachineSkillsStatus };
+  machineSkills: MachineSkillsSnapshot;
 }
 
 /** Parsed `openspec update --dry-run --json` result, or null when the run failed. */
 export interface UpdateDryRunResult {
   changedFiles: number;
   notes: string[];
+  /** Machine skill files marked `edited`; only from a run with the `global-skills` note. */
+  editedSkillFiles?: string[];
+  /** Machine skill files marked `unknown`; only from a run with the `global-skills` note. */
+  unverifiedSkillFiles?: string[];
 }
 
 export interface ProjectVersionStatusService {
@@ -83,7 +98,7 @@ export function parseUpdateDryRunOutput(stdout: string): UpdateDryRunResult | nu
     return null;
   }
   if (!parsed || typeof parsed !== 'object') return null;
-  const { changes, notes, failures } = parsed as Record<string, unknown>;
+  const { changes, notes, failures, globalSkills } = parsed as Record<string, unknown>;
   if (!Array.isArray(changes)) return null;
   if (Array.isArray(failures) && failures.length > 0) return null;
   const codes = Array.isArray(notes)
@@ -91,7 +106,30 @@ export function parseUpdateDryRunOutput(stdout: string): UpdateDryRunResult | nu
         .map((note) => (note && typeof note === 'object' ? (note as { code?: unknown }).code : undefined))
         .filter((code): code is string => typeof code === 'string')
     : [];
-  return { changedFiles: changes.length, notes: codes };
+  const result: UpdateDryRunResult = { changedFiles: changes.length, notes: codes };
+  // Without the note, `globalSkills` previews a switch to machine skills
+  // rather than a refresh of the ones this machine already has.
+  if (codes.includes('global-skills')) {
+    const edited = globalSkillPaths(globalSkills, 'edited');
+    const unverified = globalSkillPaths(globalSkills, 'unknown');
+    if (edited.length > 0) result.editedSkillFiles = edited;
+    if (unverified.length > 0) result.unverifiedSkillFiles = unverified;
+  }
+  return result;
+}
+
+/** Paths in `globalSkills.changes` whose `edit` matches; empty for any other shape. */
+function globalSkillPaths(globalSkills: unknown, edit: 'edited' | 'unknown'): string[] {
+  if (!globalSkills || typeof globalSkills !== 'object') return [];
+  const changes = (globalSkills as { changes?: unknown }).changes;
+  if (!Array.isArray(changes)) return [];
+  const paths: string[] = [];
+  for (const change of changes) {
+    if (!change || typeof change !== 'object') continue;
+    const { path, edit: kind } = change as { path?: unknown; edit?: unknown };
+    if (kind === edit && typeof path === 'string' && path.length > 0) paths.push(path);
+  }
+  return paths;
 }
 
 function runUpdateDryRunWithCli(projectRoot: string): Promise<UpdateDryRunResult | null> {
@@ -161,6 +199,23 @@ function resolveMachineSkillsStatus(results: readonly (UpdateDryRunResult | null
   return succeeded.length > 0 ? 'up-to-date' : 'unknown';
 }
 
+/** Every run sees the same machine folders, but any one of them may have failed. */
+function mergeSkillFiles(lists: readonly (readonly string[] | undefined)[]): string[] {
+  return [...new Set(lists.flatMap((list) => list ?? []))].sort();
+}
+
+function resolveMachineSkills(results: readonly (UpdateDryRunResult | null)[]): MachineSkillsSnapshot {
+  return {
+    status: resolveMachineSkillsStatus(results),
+    editedFiles: mergeSkillFiles(results.map((result) => result?.editedSkillFiles)),
+    unverifiedFiles: mergeSkillFiles(results.map((result) => result?.unverifiedSkillFiles)),
+  };
+}
+
+function unknownMachineSkills(): MachineSkillsSnapshot {
+  return { status: 'unknown', editedFiles: [], unverifiedFiles: [] };
+}
+
 function readCurrentCliVersion(versionSnapshotService: VersionSnapshotSource): string | null {
   return normalizeVersion(versionSnapshotService.getSnapshot().tools.openspec.currentVersion);
 }
@@ -187,7 +242,11 @@ function cloneSnapshot(snapshot: ProjectVersionStatusSnapshot): ProjectVersionSt
     currentCliVersion: snapshot.currentCliVersion,
     checkedAt: snapshot.checkedAt,
     projects: snapshot.projects.map((entry) => ({ ...entry })),
-    machineSkills: { ...snapshot.machineSkills },
+    machineSkills: {
+      status: snapshot.machineSkills.status,
+      editedFiles: [...snapshot.machineSkills.editedFiles],
+      unverifiedFiles: [...snapshot.machineSkills.unverifiedFiles],
+    },
   };
 }
 
@@ -229,7 +288,7 @@ export function createProjectVersionStatusService(
     currentCliVersion: null,
     checkedAt: null,
     projects: [],
-    machineSkills: { status: 'unknown' },
+    machineSkills: unknownMachineSkills(),
   };
   let refreshPromise: Promise<ProjectVersionStatusSnapshot> | null = null;
 
@@ -283,7 +342,7 @@ export function createProjectVersionStatusService(
           if (skillsScope) entry.skillsScope = skillsScope;
           return entry;
         }),
-        machineSkills: { status: resolveMachineSkillsStatus(results) },
+        machineSkills: resolveMachineSkills(results),
       };
       return cloneSnapshot(snapshot);
     }
@@ -311,7 +370,7 @@ export function createProjectVersionStatusService(
       currentCliVersion,
       checkedAt,
       projects: entries,
-      machineSkills: { status: 'unknown' },
+      machineSkills: unknownMachineSkills(),
     };
     return cloneSnapshot(snapshot);
   }

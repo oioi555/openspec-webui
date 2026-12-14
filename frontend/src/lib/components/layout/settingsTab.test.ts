@@ -1070,3 +1070,33 @@ test('Settings Tools lists only this machine and points to Project Setup for the
   const en = JSON.parse(await readFile(new URL('../../../../messages/en.json', import.meta.url), 'utf8'));
   assert.match(en.settings_tools_description, /Project Setup/);
 });
+
+test('SettingsView.svelte warns under the machine row about edited or unverifiable skill files', async () => {
+  const source = await readFile(new URL('./SettingsView.svelte', import.meta.url), 'utf8');
+  const versionsStart = source.indexOf('id="settings-versions"');
+  const versionsBlock = source.slice(versionsStart, source.indexOf('</SurfaceCard>', versionsStart));
+  const machineRow = versionsBlock.indexOf('settings_versions_machine_skills_label');
+  const warning = versionsBlock.indexOf('data-testid="machine-skill-edits"');
+  const projectList = versionsBlock.indexOf('settings_versions_projects_to_update');
+  assert.ok(machineRow > 0 && machineRow < warning && warning < projectList, 'the warning sits between the machine row and the project list');
+
+  assert.match(versionsBlock, /edited: projectVersionSnapshot\?\.machineSkills\.editedFiles \?\? \[\]/);
+  assert.match(versionsBlock, /unverified: projectVersionSnapshot\?\.machineSkills\.unverifiedFiles \?\? \[\]/);
+  // Shown only when a list holds a path; edited files come before unverifiable ones.
+  assert.match(versionsBlock, /\{#if machineEdits\.edited\.length > 0 \|\| machineEdits\.unverified\.length > 0\}/);
+  assert.ok(versionsBlock.indexOf('settings_versions_machine_skills_edited') < versionsBlock.indexOf('settings_versions_machine_skills_unverified'));
+  assert.match(source, /const MACHINE_SKILL_EDITS_SHOWN = 5;/);
+  assert.match(versionsBlock, /group\.list\.slice\(0, MACHINE_SKILL_EDITS_SHOWN\)/);
+  assert.match(versionsBlock, /settings_versions_machine_skills_more, \{ count: String\(group\.list\.length - MACHINE_SKILL_EDITS_SHOWN\) \}/);
+  assert.match(versionsBlock, /settings_versions_machine_skills_edits_note/);
+
+  for (const locale of ['en', 'ja', 'de', 'es', 'fr', 'pt-BR', 'zh-CN']) {
+    const catalog = JSON.parse(await readFile(new URL(`../../../../messages/${locale}.json`, import.meta.url), 'utf8'));
+    for (const key of ['settings_versions_machine_skills_edited', 'settings_versions_machine_skills_unverified', 'settings_versions_machine_skills_more']) {
+      assert.ok(catalog[key], `${locale} has ${key}`);
+    }
+    assert.match(catalog.settings_versions_machine_skills_edits_note, /`openspec update`/, locale);
+    assert.match(catalog.settings_versions_machine_skills_edits_note, /`--force`/, locale);
+    assert.match(catalog.settings_versions_machine_skills_more, /\{count\}/, locale);
+  }
+});

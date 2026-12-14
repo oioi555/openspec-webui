@@ -73,7 +73,7 @@ test('deriveProjectUpdateStatus returns unknown when either version is missing',
 });
 
 test('normalizeProjectVersionStatusResponse tolerates null and empty payloads', () => {
-  const emptySnapshot = { currentCliVersion: null, checkedAt: null, projects: [], machineSkills: { status: 'unknown' } };
+  const emptySnapshot = { currentCliVersion: null, checkedAt: null, projects: [], machineSkills: { status: 'unknown', editedFiles: [], unverifiedFiles: [] } };
 
   assert.deepEqual(normalizeProjectVersionStatusResponse(null), emptySnapshot);
   assert.deepEqual(normalizeProjectVersionStatusResponse(undefined), emptySnapshot);
@@ -90,7 +90,7 @@ test('normalizeProjectVersionStatusResponse passes through a well-formed payload
       { path: '/b', generationVersion: '1.2.0', currentVersion: '1.4.0', status: 'update-available' },
       { path: '/c', generationVersion: null, currentVersion: '1.4.0', status: 'unknown' },
     ],
-    machineSkills: { status: 'unknown' },
+    machineSkills: { status: 'unknown', editedFiles: [], unverifiedFiles: [] },
   };
 
   assert.deepEqual(normalizeProjectVersionStatusResponse(response), response);
@@ -141,9 +141,25 @@ test('normalizeProjectVersionStatusResponse keeps 2.x fields and degrades unknow
     ['unknown', undefined],
   ]);
   assert.equal('changedFiles' in response.projects[2]!, false);
-  assert.deepEqual(response.machineSkills, { status: 'update-available' });
+  assert.deepEqual(response.machineSkills, { status: 'update-available', editedFiles: [], unverifiedFiles: [] });
   assert.deepEqual(normalizeProjectVersionStatusResponse({ machineSkills: { status: 'stale' } }).machineSkills, {
     status: 'unknown',
+    editedFiles: [], unverifiedFiles: [],
+  });
+});
+
+test('normalizeProjectVersionStatusResponse keeps edited and unverified machine skill paths', () => {
+  const response = normalizeProjectVersionStatusResponse({
+    machineSkills: {
+      status: 'update-available',
+      editedFiles: ['~/.agents/skills/openspec/SKILL.md', 7, ''],
+      unverifiedFiles: 'not-a-list',
+    },
+  });
+  assert.deepEqual(response.machineSkills, {
+    status: 'update-available',
+    editedFiles: ['~/.agents/skills/openspec/SKILL.md'],
+    unverifiedFiles: [],
   });
 });
 

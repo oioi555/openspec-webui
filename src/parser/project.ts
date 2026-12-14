@@ -9,6 +9,7 @@ import type {
   PlanningContextSource,
   ParsedPlanningContext,
   PointerStoreCheckout,
+  OperationGuidance,
   PresetLink,
   Project,
   ProjectMigrationState,
@@ -22,6 +23,7 @@ interface ParsedConfigFile {
   store?: unknown;
   references?: unknown;
   presets?: unknown;
+  operations?: unknown;
 }
 
 export interface PointerStoreDeclaration {
@@ -167,6 +169,25 @@ function nonEmptyString(value: unknown): string | null {
  * errors through the lifecycle lookup, so entries that fit neither shape are
  * skipped here rather than making the config invalid.
  */
+/**
+ * `operations:` guidance, read like OpenSpec does: only `apply` and `archive`,
+ * each a `guidance` list of strings. Blank lines and anything else are dropped.
+ */
+export function normalizeOperationGuidance(value: unknown): OperationGuidance[] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+  const result: OperationGuidance[] = [];
+  for (const operation of ['apply', 'archive'] as const) {
+    const entry = (value as Record<string, unknown>)[operation];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const raw = (entry as { guidance?: unknown }).guidance;
+    const guidance = Array.isArray(raw)
+      ? raw.filter((line): line is string => typeof line === 'string').map((line) => line.trim()).filter(Boolean)
+      : [];
+    if (guidance.length > 0) result.push({ operation, guidance });
+  }
+  return result;
+}
+
 export function normalizePresetLinks(value: unknown): PresetLink[] {
   if (!Array.isArray(value)) {
     return [];
@@ -441,6 +462,7 @@ export async function parseProject(openspecPath: string): Promise<ParseResult<Pr
       workflowSchema: schema,
       keyLines: config.keyLines,
       presetLinks: normalizePresetLinks(parsedConfig.presets),
+      operationGuidance: normalizeOperationGuidance(parsedConfig.operations),
     };
 
     return {

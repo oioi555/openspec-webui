@@ -93,6 +93,7 @@ export const PLANNING_SUBSECTIONS = [
   'presets',
   'aiContext',
   'artifactRules',
+  'operationGuidance',
   'workflowSchema',
   'lifecycleActions',
 ] as const;
@@ -104,6 +105,7 @@ export const PLANNING_ITEM_CARDS: ReadonlySet<PlanningSubsection> = new Set([
   'presets',
   'aiContext',
   'artifactRules',
+  'operationGuidance',
   'workflowSchema',
   'lifecycleActions',
 ]);

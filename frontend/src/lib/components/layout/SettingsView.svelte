@@ -61,6 +61,9 @@
 
   let { initialSection = 'general', requestKey = 0 }: Props = $props();
 
+  /** Edited machine skill paths listed before "and N more". */
+  const MACHINE_SKILL_EDITS_SHOWN = 5;
+
   const SECTION_IDS: Record<Section, string> = {
     general: 'settings-general',
     language: 'settings-language',
@@ -938,6 +941,10 @@
           <InsetPanel class="space-y-3">
           {#if usesMachineSkills}
           {@const machineStatus = projectVersionSnapshot?.machineSkills.status ?? 'unknown'}
+          {@const machineEdits = {
+            edited: projectVersionSnapshot?.machineSkills.editedFiles ?? [],
+            unverified: projectVersionSnapshot?.machineSkills.unverifiedFiles ?? [],
+          }}
           <div>
             <h4 class="font-medium text-foreground">{t(m.settings_versions_after_updating)}</h4>
             <p class="mt-1 text-sm text-muted-foreground">{t(m.settings_versions_post_update_description_v2)}</p>
@@ -960,6 +967,30 @@
                 <Copy class="h-3.5 w-3.5" />
               </Button>
             </div>
+            {#if machineEdits.edited.length > 0 || machineEdits.unverified.length > 0}
+              <!-- OpenSpec 2.4.1+: machine skill files the update would replace or delete that hold edits -->
+              <Callout variant="warning" class="mt-2 space-y-2 text-sm" data-testid="machine-skill-edits">
+                {#each [
+                  { intro: m.settings_versions_machine_skills_edited, list: machineEdits.edited, kind: 'edited' },
+                  { intro: m.settings_versions_machine_skills_unverified, list: machineEdits.unverified, kind: 'unverified' },
+                ] as group (group.kind)}
+                  {#if group.list.length > 0}
+                    <div data-skill-edit-kind={group.kind}>
+                      <p>{t(group.intro)}</p>
+                      <ul class="mt-1 space-y-0.5">
+                        {#each group.list.slice(0, MACHINE_SKILL_EDITS_SHOWN) as path (path)}
+                          <li><code class="text-xs">{path}</code></li>
+                        {/each}
+                        {#if group.list.length > MACHINE_SKILL_EDITS_SHOWN}
+                          <li class="text-xs">{t(m.settings_versions_machine_skills_more, { count: String(group.list.length - MACHINE_SKILL_EDITS_SHOWN) })}</li>
+                        {/if}
+                      </ul>
+                    </div>
+                  {/if}
+                {/each}
+                <p>{t(m.settings_versions_machine_skills_edits_note)}</p>
+              </Callout>
+            {/if}
           </div>
 
           <div>

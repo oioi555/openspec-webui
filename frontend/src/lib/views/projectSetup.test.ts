@@ -331,7 +331,7 @@ test('Section headers keep a one-line summary; details sit in the body', async (
   assert.match(skills, /\{t\(m\.settings_tools_actions_heading\)\}<\/div>\s*<p[^>]*data-testid="skills-copy-note">\{t\(m\.project_setup_skills_copy_note\)\}<\/p>/);
   for (const locale of ['en', 'ja', 'de', 'es', 'fr', 'pt-BR', 'zh-CN']) {
     const catalog = JSON.parse(await readFile(new URL(`../../../messages/${locale}.json`, import.meta.url), 'utf8'));
-    for (const key of ['project_setup_skills_description', 'project_setup_store_summary', 'project_setup_presets_description']) {
+    for (const key of ['project_setup_skills_description', 'project_setup_store_summary', 'project_setup_presets_description', 'project_setup_operations_description']) {
       // One short sentence: no second sentence in the header.
       assert.ok(catalog[key].length <= (locale === 'ja' || locale === 'zh-CN' ? 50 : 120), `${locale} ${key} is short`);
     }
@@ -467,4 +467,57 @@ test('Item cards show what the default preset adds', async () => {
   assert.match(card('workflowSchema'), /\{:else if !defaultPreset\}\s*(<!--[^>]*-->\s*)?\{@render notSet\(t\(m\.project_setup_workflow_schema_unset\)/);
   assert.match(sections, /artifactRules: rulesCount === 0 && inPreset \? inPreset/);
   assert.match(sections, /workflowSchema: !parsedPlanningContext\?\.workflowSchema && inPreset\s*\? inPreset/);
+});
+
+test('Both skills switches say to commit openspec/config.yaml, where OpenSpec 2.4.1 records skillsScope', async () => {
+  for (const locale of ['en', 'ja', 'de', 'es', 'fr', 'pt-BR', 'zh-CN']) {
+    const catalog = JSON.parse(await readFile(new URL(`../../../messages/${locale}.json`, import.meta.url), 'utf8'));
+    for (const key of ['project_setup_skills_to_project_step_2', 'project_setup_skills_to_shared_step_2']) {
+      assert.match(catalog[key], /openspec\/config\.yaml/, `${locale} ${key}`);
+      assert.match(catalog[key], /skillsScope: project/, `${locale} ${key}`);
+    }
+    assert.match(catalog.project_setup_skills_to_project_step_2, /`openspec update`/, locale);
+  }
+});
+
+test('Operation Guidance sits after Artifact Rules and lists apply and archive guidance with its docs', async () => {
+  const sections = await planningSectionsSource;
+  const items = sections.lastIndexOf('{#if parsedPlanningContext && !planningStore}');
+  const rules = sections.indexOf("<SurfaceCard id={planningSubsectionId('artifactRules')}");
+  const start = sections.indexOf("<SurfaceCard id={planningSubsectionId('operationGuidance')}");
+  const schema = sections.indexOf("<SurfaceCard id={planningSubsectionId('workflowSchema')}");
+  // Hidden for a pointer project, between Artifact Rules and Workflow Schema.
+  assert.ok(items >= 0 && items < rules && rules < start && start < schema);
+  const card = sections.slice(start, schema);
+
+  assert.match(card, /Signpost,\s*FIXED_LABELS\.dashboard\.operationGuidance,\s*t\(m\.project_setup_operations_description\),\s*statuses\.operationGuidance,\s*OPENSPEC_CONFIG_OPERATIONS_DOCS_URL,\s*`\$\{t\(m\.project_setup_docs_project_config\)\} › operations`,\s*getPlanningConfigTarget\(parsedPlanningContext, 'operations'\),/);
+  assert.match(sections, /let operationGuidance = \$derived\(getOperationGuidance\(planningContext\)\);/);
+  assert.match(sections, /operationGuidance: operationGuidanceCount === 0 && inPreset\s*\? inPreset\s*: setStatus\(operationGuidanceCount > 0, operationGuidanceCount\),/);
+  // Each operation as a badge with its lines; the preset notes; then how to start.
+  assert.match(card, /\{#each operationGuidance as entry \(entry\.operation\)\}[\s\S]*\{entry\.operation\}[\s\S]*\{#each entry\.guidance as line, index \(index\)\}/);
+  assert.match(card, /\{#if defaultPreset\}[\s\S]*project_setup_operations_preset_first, \{ name: defaultPreset \}/);
+  assert.match(card, /\{:else if defaultPreset\}[\s\S]*project_setup_operations_in_preset, \{ name: defaultPreset \}/);
+  assert.match(card, /\{@render notSet\(t\(m\.project_setup_operations_unset\), t\(m\.project_setup_operations_how\)\)\}/);
+
+  const placeholders: Record<string, string[]> = {
+    project_setup_operations_in_preset: ['name'],
+    project_setup_operations_preset_first: ['name'],
+  };
+  for (const locale of ['en', 'ja', 'de', 'es', 'fr', 'pt-BR', 'zh-CN']) {
+    const catalog = JSON.parse(await readFile(new URL(`../../../messages/${locale}.json`, import.meta.url), 'utf8'));
+    for (const key of [
+      'project_setup_operations_description',
+      'project_setup_operations_unset',
+      'project_setup_operations_how',
+      'project_setup_operations_in_preset',
+      'project_setup_operations_preset_first',
+    ]) {
+      assert.ok(catalog[key], `${locale} has ${key}`);
+      const found = [...catalog[key].matchAll(/\{([^}]*)\}/g)].map((match) => match[1]);
+      assert.deepEqual(found, placeholders[key] ?? [], `${locale} ${key} braces`);
+    }
+    // The how-to names the keys OpenSpec reads.
+    assert.match(catalog.project_setup_operations_how, /apply\.guidance/, locale);
+    assert.match(catalog.project_setup_operations_how, /archive\.guidance/, locale);
+  }
 });

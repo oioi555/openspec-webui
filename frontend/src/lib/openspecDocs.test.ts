@@ -44,6 +44,7 @@ test('documentation links map to the current pages', () => {
   assert.equal(docs.OPENSPEC_CUSTOMIZE_DOCS_URL, 'https://openspec.dev/docs/customize');
   assert.equal(docs.OPENSPEC_CONFIG_CONTEXT_DOCS_URL, 'https://openspec.dev/docs/project-config#context');
   assert.equal(docs.OPENSPEC_CONFIG_RULES_DOCS_URL, 'https://openspec.dev/docs/project-config#rules');
+  assert.equal(docs.OPENSPEC_CONFIG_OPERATIONS_DOCS_URL, 'https://openspec.dev/docs/project-config#operations');
   assert.equal(docs.OPENSPEC_SCHEMAS_DOCS_URL, 'https://openspec.dev/docs/customize-schemas');
   assert.equal(docs.OPENSPEC_LIFECYCLE_ACTIONS_DOCS_URL, 'https://openspec.dev/docs/lifecycle-actions');
   assert.equal(docs.OPENSPEC_STORES_WHEN_URL, 'https://openspec.dev/docs/stores#when-you-need-one');
