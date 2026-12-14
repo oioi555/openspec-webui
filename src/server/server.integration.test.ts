@@ -1479,6 +1479,47 @@ test('lifecycle-actions returns CLI actions with the config line, and is unavail
   }
 });
 
+test('planning-root-config parses a pointer project\'s Store config and skips the CLI without a pointer', async () => {
+  process.env.XDG_CONFIG_HOME = await createTempDir('openspec-webui-planning-root-cfg-');
+  const plain = await createProjectFixture('plain-config-project');
+  const pointer = await createProjectFixture('pointer-project');
+  await writeFile(join(pointer, 'openspec', 'config.yaml'), 'store: team\n');
+  const store = await createTempDir('openspec-webui-store-root-');
+  await mkdir(join(store, 'openspec', 'specs'), { recursive: true });
+  await writeFile(join(store, 'openspec', 'config.yaml'), 'schema: spec-driven\ncontext: |\n  Store context.\n');
+  await installFakeOpenSpecCommand({ readyProjectRoots: new Set([plain, pointer]) });
+  const runtime = await startServer();
+
+  try {
+    const plainId = await addProject(runtime.baseUrl, plain);
+    const pointerId = await addProject(runtime.baseUrl, pointer);
+    const read = async (id: string) =>
+      (await apiJson(runtime.baseUrl, '/api/planning-root-config', { headers: { 'X-Project-Id': id } })).body;
+
+    // Would answer with the Store, but a project without a pointer never asks.
+    process.env.CONTEXT_OUTPUT = JSON.stringify({ root: { path: store, source: 'declared', store_id: 'team' }, members: [], status: [] });
+    assert.deepEqual(await read(plainId), { status: 'unavailable' });
+
+    const ok = await read(pointerId);
+    assert.equal(ok.status, 'ok');
+    assert.equal(ok.storeId, 'team');
+    assert.equal(ok.planningContext.aiContext, 'Store context.');
+    assert.equal(realpathSync(ok.planningContext.source.path), realpathSync(join(store, 'openspec', 'config.yaml')));
+
+    process.env.CONTEXT_OUTPUT = JSON.stringify({
+      root: null,
+      members: [],
+      status: [{ severity: 'error', code: 'no_registered_stores', message: "Unknown store 'team'." }],
+    });
+    process.env.CONTEXT_EXIT_CODE = '1';
+    assert.deepEqual(await read(pointerId), { status: 'error', code: 'no_registered_stores', message: "Unknown store 'team'." });
+  } finally {
+    delete process.env.CONTEXT_OUTPUT;
+    delete process.env.CONTEXT_EXIT_CODE;
+    await runtime.close();
+  }
+});
+
 test('store-checkout reports the bound checkout, the CLI error, and unavailable without an answer', async () => {
   const configHome = await createTempDir('openspec-webui-store-checkout-cfg-');
   process.env.XDG_CONFIG_HOME = configHome;

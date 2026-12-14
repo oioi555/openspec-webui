@@ -30,6 +30,7 @@ import { parseConfigYaml, readConfigKeyLine, resolveRootConfigPath } from '../..
 import { readLifecycleActions } from '../lifecycle-actions.js';
 import { readPresetContext } from '../preset-context.js';
 import { readStoreCheckout } from '../store-checkout.js';
+import { readPlanningRootConfig } from '../planning-root-config.js';
 import { readWorktreeBindings } from '../worktree-store-checkout.js';
 import type {
   ValidationItem,
@@ -405,6 +406,21 @@ export async function registerApiRoutes(
   });
 
   // Where a dedicated `store:` checkout resolves for the project (OpenSpec 2.4.0+)
+  // A pointer project's planning root (its Store) and that root's parsed config
+  fastify.get('/api/planning-root-config', async (request, reply) => {
+    const context = await resolveProjectContext(request, reply);
+    if (!context) {
+      return reply;
+    }
+
+    const { pointerStoreId, pointerStoreCheckout } = context.data.project;
+    // Only a valid pointer plans elsewhere; skip the CLI for everything else.
+    if (!pointerStoreId || pointerStoreCheckout === 'invalid') {
+      return { status: 'unavailable' };
+    }
+    return readPlanningRootConfig(context.projectRoot);
+  });
+
   fastify.get('/api/store-checkout', async (request, reply) => {
     const context = await resolveProjectContext(request, reply);
     if (!context) {

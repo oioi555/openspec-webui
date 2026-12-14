@@ -456,6 +456,8 @@
   "project_setup_store_step_worktrees": "複数の worktree やエージェントで同時に作業するなら：config.yaml の store: の下に id: と checkout: dedicated を書くと、worktree ごとに Store のチェックアウトが分かれます。",
   "project_setup_planning_in_store": "このプロジェクトは Store \"{storeId}\" で計画しています。AI コンテキスト、成果物のルール、ワークフローのスキーマは、その Store の config.yaml にあります。Planning Store を開くと確認できます。",
   "project_setup_planning_in_store_no_id": "このプロジェクトは Store で計画しています。AI コンテキスト、成果物のルール、ワークフローのスキーマは、その Store の config.yaml にあります。",
+  "project_setup_from_store": "Store {storeId}",
+  "project_setup_planning_from_store": "このプロジェクトは Store「{storeId}」で計画しています。以下のセクションは、その Store の config.yaml の内容です: {path}",
   "project_setup_artifact_language": "このプロジェクトの成果物を別の言語で書かせるには、`openspec/config.yaml` の `context` に言語の指示を追加してください。",
   "project_setup_skills_description": "このプロジェクトが使う OpenSpec のスキルとツールです。",
   "project_setup_skills_copy_note": "コマンドはコピーするだけで、ここからは実行されません。ターミナルで実行してください。",

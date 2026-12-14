@@ -4,6 +4,7 @@ import { afterEach, test } from 'node:test';
 import {
   getLifecycleActions,
   getPathStatuses,
+  getPlanningRootConfig,
   getPresetContext,
   getStoreCheckout,
   getToolCompatibilityReference,
@@ -300,6 +301,22 @@ test('normalizeCommandAvailability normalizes scope and sharedSkillTargets', () 
   assert.equal('sharedSkillTargets' in b!, false);
   assert.equal(c?.scope, 'project');
   assert.equal('sharedSkillTargets' in c!, false);
+});
+
+test('getPlanningRootConfig is scoped to the active project', async () => {
+  const requests: Request[] = [];
+  globalThis.fetch = async (input, init) => {
+    requests.push(new Request(new URL(String(input), 'http://localhost'), init));
+    return new Response(JSON.stringify({ status: 'error', code: 'no_registered_stores', message: 'Unknown store.' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  setActiveProjectContext('active-project');
+
+  assert.deepEqual(await getPlanningRootConfig(), { status: 'error', code: 'no_registered_stores', message: 'Unknown store.' });
+  assert.equal(requests[0]?.url.endsWith('/api/planning-root-config'), true);
+  assert.equal(requests[0]?.headers.get('X-Project-Id'), 'active-project');
 });
 
 test('getPresetContext is scoped to the active project', async () => {

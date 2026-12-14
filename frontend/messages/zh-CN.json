@@ -456,6 +456,8 @@
   "project_setup_store_step_worktrees": "同时使用多个 worktree 或代理：在 config.yaml 的 store: 下设置 id: 和 checkout: dedicated，让每个 worktree 拥有自己的 Store 检出。",
   "project_setup_planning_in_store": "此项目在 Store \"{storeId}\" 中进行规划，因此其 AI 上下文、产物规则和工作流 schema 来自该 Store 的 config.yaml。打开规划 Store 即可查看。",
   "project_setup_planning_in_store_no_id": "此项目在某个 Store 中进行规划，因此其 AI 上下文、产物规则和工作流 schema 来自该 Store 的 config.yaml。",
+  "project_setup_from_store": "Store {storeId}",
+  "project_setup_planning_from_store": "此项目在 Store「{storeId}」中规划。下方各部分显示该 Store 的 config.yaml：{path}",
   "project_setup_artifact_language": "要让此项目的产物使用其他语言编写，请在 `openspec/config.yaml` 的 `context` 中添加语言说明。",
   "project_setup_skills_description": "本项目使用的 OpenSpec 技能和工具。",
   "project_setup_skills_copy_note": "复制命令不会执行它；请在终端中运行。",

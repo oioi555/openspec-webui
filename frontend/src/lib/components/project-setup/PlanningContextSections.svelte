@@ -37,7 +37,9 @@
     type PlanningConfigTarget,
     type PresetProblem,
   } from '$lib/projectPlanningContext';
-  import type { LifecycleHookActions } from '$lib/types/api';
+  import type { LifecycleHookActions, PlanningRootConfigResult } from '$lib/types/api';
+
+  type ParsedPlanningContext = Extract<PlanningRootConfigResult, { status: 'ok' }>['planningContext'];
   import { localFileAction } from '$lib/localFiles';
   import { openLocalFile, openLocalFileLabel } from '$lib/localFileActions';
   import { planningSubsectionId, PROJECT_SETUP_OUTLINE_IDS } from '$lib/outlineEntries';
@@ -74,15 +76,33 @@
     presetProblems?: PresetProblem[];
     /** The context new changes get, with the default preset's merged in; null when not known. */
     presetContext?: { preset: string | null; context: string } | null;
+    /** A pointer project's Store config, as the CLI resolves its planning root; null until known or when it cannot be. */
+    storeConfig?: { storeId: string | null; rootPath: string; planningContext: ParsedPlanningContext } | null;
+    /** Why the Store config could not be read, as the CLI says. */
+    storeProblem?: { code: string; message: string } | null;
   }
 
-  let { lifecycleSection, planningStore = null, presetProblems = [], presetContext = null }: Props = $props();
+  let {
+    lifecycleSection,
+    planningStore = null,
+    presetProblems = [],
+    presetContext = null,
+    storeConfig = null,
+    storeProblem = null,
+  }: Props = $props();
 
   let legacyProjectDocOpen = $state(false);
 
   let planningContext = $derived(project.value?.planningContext ?? null);
   let parsedPlanningContext = $derived.by(() =>
     isParsedPlanningContext(planningContext) ? planningContext : null
+  );
+  // The config the item cards show: the project's own, or for a pointer
+  // project its Store's once the CLI resolved it. Null hides the item cards.
+  let itemsContext = $derived(planningStore ? (storeConfig?.planningContext ?? null) : parsedPlanningContext);
+  // Marks every item card as the Store's while the Store's config is shown.
+  let storeSourceLabel = $derived(
+    planningStore && storeConfig ? t(m.project_setup_from_store, { storeId: storeConfig.storeId ?? planningStore.storeId ?? '' }) : null
   );
   let invalidPlanningContext = $derived.by(() =>
     isInvalidPlanningContext(planningContext) ? planningContext : null
@@ -101,16 +121,16 @@
 
   let legacyProjectDoc = $derived(project.value?.legacyProjectDoc ?? null);
   let migrationState = $derived(project.value?.migrationState ?? 'config-only');
-  let hasArtifactRules = $derived((parsedPlanningContext?.artifactRules.length ?? 0) > 0);
-  let operationGuidance = $derived(getOperationGuidance(planningContext));
+  let hasArtifactRules = $derived((itemsContext?.artifactRules.length ?? 0) > 0);
+  let operationGuidance = $derived(getOperationGuidance(itemsContext));
   let operationGuidanceCount = $derived(operationGuidance.reduce((count, entry) => count + entry.guidance.length, 0));
-  let presetLinks = $derived(getPresetLinks(planningContext));
+  let presetLinks = $derived(getPresetLinks(itemsContext));
   let presetNames = $derived(presetLinks.flatMap((link) => link.use));
   // The first linked preset is the default for new changes; the CLI names it when it can.
   let defaultPreset = $derived(presetContext?.preset ?? presetNames[0] ?? null);
   // What the default preset adds to the AI context, apart from the project's own.
   let presetContextPart = $derived(
-    presetContext && parsedPlanningContext ? splitPresetContext(presetContext.context, parsedPlanningContext.aiContext) : ''
+    presetContext && itemsContext ? splitPresetContext(presetContext.context, itemsContext.aiContext) : ''
   );
   // Whether each config item is set, as a header badge: a missing item reads
   // "Not set" so the operator notices it exists and can try it.
@@ -124,23 +144,23 @@
   }
   let statuses = $derived.by(() => {
     void localeStore.version;
-    const rulesCount = parsedPlanningContext?.artifactRules.length ?? 0;
+    const rulesCount = itemsContext?.artifactRules.length ?? 0;
     const errorStatus: ItemStatus = { label: t(m.project_setup_status_invalid), variant: 'destructive' };
     // Not set here, but the default preset sets it, or may.
     const fromPreset: ItemStatus = { label: t(m.project_setup_status_from_preset), variant: 'info' };
     const inPreset: ItemStatus | null = defaultPreset ? { label: t(m.project_setup_status_in_preset), variant: 'info' } : null;
     return {
       presets: presetProblems.length > 0 ? errorStatus : setStatus(presetLinks.length > 0, presetNames.length),
-      aiContext: !parsedPlanningContext?.aiContext && presetContextPart
+      aiContext: !itemsContext?.aiContext && presetContextPart
         ? fromPreset
-        : setStatus(Boolean(parsedPlanningContext?.aiContext)),
+        : setStatus(Boolean(itemsContext?.aiContext)),
       artifactRules: rulesCount === 0 && inPreset ? inPreset : setStatus(rulesCount > 0, rulesCount),
       operationGuidance: operationGuidanceCount === 0 && inPreset
         ? inPreset
         : setStatus(operationGuidanceCount > 0, operationGuidanceCount),
-      workflowSchema: !parsedPlanningContext?.workflowSchema && inPreset
+      workflowSchema: !itemsContext?.workflowSchema && inPreset
         ? inPreset
-        : setStatus(Boolean(parsedPlanningContext?.workflowSchema)),
+        : setStatus(Boolean(itemsContext?.workflowSchema)),
       lifecycleActions:
         lifecycleSection.kind === 'invalid'
           ? errorStatus
@@ -190,6 +210,9 @@
           <Icon class="h-5 w-5 text-muted-foreground" />
           {title}
           <Badge variant={status.variant} data-item-status>{status.label}</Badge>
+          {#if storeSourceLabel}
+            <Badge variant="outline" data-item-source>{storeSourceLabel}</Badge>
+          {/if}
         </h2>
         <p class="mt-1 text-sm text-muted-foreground">{description}</p>
         <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
@@ -279,7 +302,7 @@
         <Bookmark class="h-5 w-5 text-muted-foreground" />
         {FIXED_LABELS.dashboard.planningContext}
       </h2>
-      {#if parsedPlanningContext && !planningStore}
+      {#if itemsContext}
         <p class="mt-1 text-sm text-muted-foreground" data-testid="planning-intro">{t(m.project_setup_planning_intro)}</p>
         <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <Info class="h-5 w-5 shrink-0 text-info" />
@@ -316,10 +339,25 @@
 
       {#if parsedPlanningContext && planningStore}
         <!-- Planning runs in the Store: its config, not this project's, holds these. -->
-        <InsetPanel class="text-sm text-muted-foreground" data-testid="planning-in-store">
-          {planningStore.storeId
-            ? t(m.project_setup_planning_in_store, { storeId: planningStore.storeId })
-            : t(m.project_setup_planning_in_store_no_id)}
+        <InsetPanel class="space-y-1 text-sm text-muted-foreground" data-testid="planning-in-store">
+          {#if storeConfig}
+            <!-- The cards below show the Store's config, as the CLI resolves the planning root -->
+            <p data-store-config-shown>
+              {t(m.project_setup_planning_from_store, {
+                storeId: storeConfig.storeId ?? planningStore.storeId ?? '',
+                path: storeConfig.planningContext.source.path,
+              })}
+            </p>
+          {:else}
+            <p>
+              {planningStore.storeId
+                ? t(m.project_setup_planning_in_store, { storeId: planningStore.storeId })
+                : t(m.project_setup_planning_in_store_no_id)}
+            </p>
+            {#if storeProblem}
+              <p class="text-warning" data-store-problem={storeProblem.code}>{storeProblem.message}</p>
+            {/if}
+          {/if}
         </InsetPanel>
       {:else if invalidPlanningContext}
         <section id={planningSubsectionId('parseErrors')} class="space-y-3 scroll-mt-4">
@@ -395,7 +433,7 @@
     </div>
   </SurfaceCard>
 
-  {#if parsedPlanningContext && !planningStore}
+  {#if itemsContext}
     <!-- Presets feed every item below, so they come first -->
     <SurfaceCard id={planningSubsectionId('presets')} shadow="sm" class="scroll-mt-4" data-testid="planning-item-presets">
       {@render itemHeader(
@@ -405,7 +443,7 @@
         statuses.presets,
         OPENSPEC_PRESETS_DOCS_URL,
         t(m.project_setup_docs_presets),
-        getPlanningConfigTarget(parsedPlanningContext, 'presets'),
+        getPlanningConfigTarget(itemsContext, 'presets'),
         [{ href: OPENSPEC_PRESETS_COMBINE_URL, label: t(m.project_setup_docs_presets_combine) }],
       )}
       <div class="space-y-3 px-6 py-4">
@@ -453,7 +491,7 @@
         statuses.aiContext,
         OPENSPEC_CONFIG_CONTEXT_DOCS_URL,
         `${t(m.project_setup_docs_project_config)} › context`,
-        getPlanningConfigTarget(parsedPlanningContext, 'context'),
+        getPlanningConfigTarget(itemsContext, 'context'),
       )}
       <div class="space-y-3 px-6 py-4">
         <!-- Artifact language is per project, so its guidance lives here, not in Settings -->
@@ -468,15 +506,15 @@
               <Layers class="h-4 w-4" />
               {t(m.project_setup_lifecycle_from_preset, { name: defaultPreset ?? '' })}
             </p>
-            <MarkdownRenderer content={presetContextPart} sourcePath={parsedPlanningContext.source.path} />
+            <MarkdownRenderer content={presetContextPart} sourcePath={itemsContext.source.path} />
           </InsetPanel>
         {/if}
-        {#if parsedPlanningContext.aiContext}
+        {#if itemsContext.aiContext}
           <InsetPanel>
             {#if presetContextPart}
               <p class="mb-2 text-xs font-semibold text-muted-foreground">{t(m.project_setup_ai_context_own)}</p>
             {/if}
-            <MarkdownRenderer content={parsedPlanningContext.aiContext} sourcePath={parsedPlanningContext.source.path} />
+            <MarkdownRenderer content={itemsContext.aiContext} sourcePath={itemsContext.source.path} />
           </InsetPanel>
         {:else if !presetContextPart}
           {@render notSet(t(m.dashboard_no_ai_context), t(m.project_setup_ai_context_how))}
@@ -492,12 +530,12 @@
         statuses.artifactRules,
         OPENSPEC_CONFIG_RULES_DOCS_URL,
         `${t(m.project_setup_docs_project_config)} › rules`,
-        getPlanningConfigTarget(parsedPlanningContext, 'rules'),
+        getPlanningConfigTarget(itemsContext, 'rules'),
       )}
       <div class="px-6 py-4">
         {#if hasArtifactRules}
           <div class="space-y-3">
-            {#each parsedPlanningContext.artifactRules as ruleSection}
+            {#each itemsContext.artifactRules as ruleSection}
               <InsetPanel>
                 <div class="flex items-center gap-2">
                   <Badge variant="outline">{ruleSection.artifactId}</Badge>
@@ -539,7 +577,7 @@
         statuses.operationGuidance,
         OPENSPEC_CONFIG_OPERATIONS_DOCS_URL,
         `${t(m.project_setup_docs_project_config)} › operations`,
-        getPlanningConfigTarget(parsedPlanningContext, 'operations'),
+        getPlanningConfigTarget(itemsContext, 'operations'),
       )}
       <div class="px-6 py-4">
         {#if operationGuidance.length > 0}
@@ -579,12 +617,12 @@
         statuses.workflowSchema,
         OPENSPEC_SCHEMAS_DOCS_URL,
         t(m.project_setup_docs_schemas),
-        getPlanningConfigTarget(parsedPlanningContext, 'schema'),
+        getPlanningConfigTarget(itemsContext, 'schema'),
       )}
       <div class="space-y-3 px-6 py-4">
-        {#if parsedPlanningContext.workflowSchema}
+        {#if itemsContext.workflowSchema}
           <InsetPanel class="py-3">
-            <span class="font-medium text-foreground">{parsedPlanningContext.workflowSchema}</span>
+            <span class="font-medium text-foreground">{itemsContext.workflowSchema}</span>
           </InsetPanel>
           <p class="text-sm text-muted-foreground">{t(m.project_setup_workflow_schema_how)}</p>
         {:else if !defaultPreset}
@@ -614,8 +652,8 @@
         lifecycleSection.target,
       )}
       <div class="space-y-3 px-6 py-4">
-          {#if planningStore && presetProblems.length > 0}
-            <!-- A pointer project has no Presets card; its presets are the Store's -->
+          {#if planningStore && !itemsContext && presetProblems.length > 0}
+            <!-- Without the Store's config there is no Presets card; its presets are the Store's -->
             {@render presetProblemsCallout()}
           {/if}
           {#if lifecycleSection.kind === 'invalid'}

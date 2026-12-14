@@ -456,6 +456,8 @@
   "project_setup_store_step_worktrees": "Several worktrees or agents at once: under store: in config.yaml, set id: and checkout: dedicated, so each worktree gets its own Store checkout.",
   "project_setup_planning_in_store": "This project plans in Store \"{storeId}\", so its AI context, artifact rules, and workflow schema come from that Store's config.yaml. Open the planning Store to see them.",
   "project_setup_planning_in_store_no_id": "This project plans in a Store, so its AI context, artifact rules, and workflow schema come from that Store's config.yaml.",
+  "project_setup_from_store": "Store {storeId}",
+  "project_setup_planning_from_store": "This project plans in Store \"{storeId}\". The sections below show that Store's config.yaml: {path}",
   "project_setup_artifact_language": "To write this project's artifacts in another language, add language guidance to `context` in `openspec/config.yaml`.",
   "project_setup_skills_description": "The OpenSpec skills and tools this project uses.",
   "project_setup_skills_copy_note": "Copying a command never runs it; run it in a terminal.",

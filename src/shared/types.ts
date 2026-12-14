@@ -137,6 +137,15 @@ export type StoreCheckoutResult =
   | { kind: 'error'; code: string; message: string }
   | { kind: 'unavailable' };
 
+/**
+ * A pointer project's planning root, as `openspec context --json` resolves it
+ * (a shared or bound dedicated Store checkout), with that root's parsed config.
+ */
+export type PlanningRootConfigResult =
+  | { status: 'ok'; storeId: string | null; rootPath: string; planningContext: ParsedPlanningContext }
+  | { status: 'error'; code: string; message: string }
+  | { status: 'unavailable' };
+
 export interface LegacyProjectDoc {
   path: string;
   content: string;

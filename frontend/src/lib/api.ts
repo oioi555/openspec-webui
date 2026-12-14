@@ -27,6 +27,7 @@ import {
   type Spec,
   type LifecycleActionsResult,
   type PresetContextResult,
+  type PlanningRootConfigResult,
   type StoreCheckoutResult,
   type SpecSummary,
   type Stats,
@@ -73,6 +74,7 @@ export type {
   Spec,
   LifecycleActionsResult,
   PresetContextResult,
+  PlanningRootConfigResult,
   StoreCheckoutResult,
   SpecDelta,
   SpecSummary,
@@ -179,6 +181,7 @@ export function shouldAttachProjectHeader(path: string): boolean {
     path === '/validate' ||
     path === '/lifecycle-actions' ||
     path === '/preset-context' ||
+    path === '/planning-root-config' ||
     path === '/store-checkout' ||
     path === '/path-status' ||
     path === '/commands/availability'
@@ -253,6 +256,10 @@ export async function getLifecycleActions(): Promise<LifecycleActionsResult> {
 
 export async function getPresetContext(): Promise<PresetContextResult> {
   return fetchApi<PresetContextResult>('/preset-context');
+}
+
+export async function getPlanningRootConfig(): Promise<PlanningRootConfigResult> {
+  return fetchApi<PlanningRootConfigResult>('/planning-root-config');
 }
 
 export async function getStoreCheckout(): Promise<StoreCheckoutResult> {

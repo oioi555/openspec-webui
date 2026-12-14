@@ -53,18 +53,30 @@ Project Setup SHALL show the project's planning context as defined by `planning-
 - **THEN** the page shows an empty state with a link to the official setup guide
 
 ### Requirement: Project Setup sends a pointer project's planning context to its Store
-When the active project declares a `store:` pointer, its planning runs in the Store, so Project Setup SHALL NOT present the project's own config as its AI Context, Artifact Rules, or Workflow Schema. It SHALL instead say that these come from the named Store's config, next to the Store section's action that opens the planning Store. Lifecycle Actions, as the CLI resolves them for the project, parse errors of the project's own config, and a legacy `project.md` SHALL still show.
+For a project with a `store:` pointer, Project Setup SHALL NOT present the project's own config as its planning items. It SHALL show the planning items of the root the CLI resolves for the project, marked as the named Store's, or, when that root cannot be resolved, say they come from the Store's config with the CLI's reason. Lifecycle Actions as the CLI resolves them, parse errors of the project's own config, and a legacy `project.md` SHALL still show.
 
 #### Scenario: Pointer project
-- **GIVEN** the project's config contains only `store: team`
+- **GIVEN** the project's config contains only `store: team`, and Store `team` is registered with context `Store context.`
 - **WHEN** the operator opens Project Setup
-- **THEN** the planning context says that its AI context, artifact rules, and workflow schema come from Store `team`
-- **AND** shows no AI Context, Artifact Rules, or Workflow Schema section and no "No schema configured" text
+- **THEN** AI Context shows `Store context.` and says it comes from Store `team`
+- **AND** Artifact Rules, Operation Guidance, and Workflow Schema show the Store's values
+- **AND** their open-in-editor actions open the Store's `config.yaml`
 
 #### Scenario: Pointer project with lifecycle actions
 - **GIVEN** the project points to Store `team`, whose config attaches one lifecycle action
 - **WHEN** the operator opens Project Setup
 - **THEN** the Lifecycle Actions section lists the action the CLI resolves for the project
+
+#### Scenario: Store not registered
+- **GIVEN** the project's config contains only `store: team`, and no Store `team` is registered on this machine
+- **WHEN** the operator opens Project Setup
+- **THEN** the planning context says its items come from Store `team`'s config and shows the CLI's reason
+- **AND** no AI Context, Artifact Rules, Operation Guidance, or Workflow Schema section is shown
+
+#### Scenario: Dedicated checkout not bound yet
+- **GIVEN** the project declares `store: { id: team, checkout: dedicated }` and has no binding
+- **WHEN** the operator opens Project Setup
+- **THEN** the planning context names Store `team` and shows the CLI's reason instead of the Store's items
 
 ### Requirement: Project Setup shows the Store relationship
 For a project with a config file, Project Setup SHALL always show a Store section. When the active project is a Store root, declares a `store:` pointer, or declares `references:`, the section SHALL describe each relationship with the same states, actions, and terminal guidance as the Dashboard's Store display defined by `store-relationships`. A project with none of these SHALL get the section with its setup type and guidance only.
@@ -221,7 +233,7 @@ When skills are detected, Skills & Tools SHALL offer a collapsed comparison of m
 - **AND** they say the added files are committed together with `openspec/config.yaml`, which now records `skillsScope: project`, so `openspec update` does not ask teammates to switch to machine-shared skills
 
 ### Requirement: Project Setup presents each planning config item with its docs
-For a parsed config, Project Setup SHALL show Lifecycle Actions, and for a project without a `store:` pointer also AI Context, Artifact Rules, and Workflow Schema, each as a section of its own, listed at the top level of the outline. Each section SHALL show whether the item is set and link its official OpenSpec documentation page; an item that is not set SHALL say how to start using it. An unset Workflow Schema SHALL say that the built-in `spec-driven` schema is used.
+For a parsed config, Project Setup SHALL show Lifecycle Actions, AI Context, Artifact Rules, and Workflow Schema, the latter three from the shown config, each as a section of its own at the top level of the outline. Each section SHALL show whether the item is set and link its official OpenSpec documentation page; an item that is not set SHALL say how to start using it. An unset Workflow Schema SHALL say that the built-in `spec-driven` schema is used.
 
 #### Scenario: Nothing configured yet
 - **GIVEN** the project's config sets only `schema: spec-driven`
@@ -235,7 +247,7 @@ For a parsed config, Project Setup SHALL show Lifecycle Actions, and for a proje
 - **THEN** the Artifact Rules section reads "2 set" and lists both rules
 
 #### Scenario: Pointer project
-- **GIVEN** the project's config contains only `store: team`
+- **GIVEN** the project's config contains only `store: team`, and Store `team` cannot be resolved
 - **WHEN** the operator opens Project Setup
 - **THEN** no AI Context, Artifact Rules, or Workflow Schema section is shown
 
@@ -329,7 +341,7 @@ When presets are linked, the Workflow Schema section SHALL say that new changes 
 - **THEN** Workflow Schema shows `spec-driven` and says new changes use preset `strict-tdd`'s schema
 
 ### Requirement: Config items show what a linked preset adds
-For a project without a `store:` pointer that links presets, AI Context SHALL show the default preset's context, as the CLI resolves it for new changes, apart from the project's own context. Artifact Rules and Workflow Schema with no value of their own SHALL say the default preset may set them, naming it, instead of reading "Not set". When the CLI cannot resolve the context, AI Context SHALL show the project's own context only.
+When the shown config links presets, whether the project's own or a pointer project's Store's, AI Context SHALL show the default preset's context, as the CLI resolves it for new changes, apart from the project's own context. Artifact Rules and Workflow Schema with no value of their own SHALL say the default preset may set them, naming it, instead of reading "Not set". When the CLI cannot resolve the context, AI Context SHALL show the project's own context only.
 
 #### Scenario: Preset context
 - **GIVEN** the project's config sets context `Project own context.` and links preset `strict-tdd`, whose context is `Use TDD.`
@@ -353,7 +365,7 @@ For a project without a `store:` pointer that links presets, AI Context SHALL sh
 - **THEN** AI Context shows the project's own context only
 
 ### Requirement: Project Setup shows operation guidance
-For a parsed config of a project without a `store:` pointer, Project Setup SHALL show an Operation Guidance section after Artifact Rules for the `operations:` key. It SHALL list the `apply` and `archive` guidance, say how many are set, open `config.yaml` at that key, and link the official docs. With none set it SHALL say how to start, or, when presets are linked, that the default preset may set them. With both, it SHALL say the preset's guidance comes first.
+For a parsed config, from the project's own config or a pointer project's Store's, Project Setup SHALL show an Operation Guidance section after Artifact Rules for the `operations:` key. It SHALL list the `apply` and `archive` guidance, say how many are set, open `config.yaml` at that key, and link the official docs. With none set it SHALL say how to start, or, when presets are linked, that the default preset may set them. With both, it SHALL say the preset's guidance comes first.
 
 #### Scenario: Guidance set
 - **GIVEN** the config sets `operations.apply.guidance` to `Run the linter before marking a task complete` and `operations.archive.guidance` to `Summarize what shipped before archiving`
@@ -377,6 +389,6 @@ For a parsed config of a project without a `store:` pointer, Project Setup SHALL
 - **THEN** Operation Guidance reads "Not set", because OpenSpec reads only `apply` and `archive`
 
 #### Scenario: Pointer project
-- **GIVEN** the project's config contains only `store: team`
+- **GIVEN** the project's config contains only `store: team`, and Store `team` cannot be resolved
 - **WHEN** the operator opens Project Setup
 - **THEN** no Operation Guidance section is shown

@@ -456,6 +456,8 @@
   "project_setup_store_step_worktrees": "Vários worktrees ou agentes ao mesmo tempo: em store: no config.yaml, defina id: e checkout: dedicated para que cada worktree tenha seu próprio checkout do Store.",
   "project_setup_planning_in_store": "Este projeto planeja no Store \"{storeId}\", então o contexto de IA, as regras de artefatos e o esquema de fluxo de trabalho vêm do config.yaml desse Store. Abra o Store de planejamento para vê-los.",
   "project_setup_planning_in_store_no_id": "Este projeto planeja em um Store, então o contexto de IA, as regras de artefatos e o esquema de fluxo de trabalho vêm do config.yaml desse Store.",
+  "project_setup_from_store": "Store {storeId}",
+  "project_setup_planning_from_store": "Este projeto planeja no Store \"{storeId}\". As seções abaixo mostram o config.yaml desse Store: {path}",
   "project_setup_artifact_language": "Para que os artefatos deste projeto sejam escritos em outro idioma, adicione uma orientação de idioma a `context` em `openspec/config.yaml`.",
   "project_setup_skills_description": "As skills e ferramentas do OpenSpec que este projeto usa.",
   "project_setup_skills_copy_note": "Copiar um comando nunca o executa; execute-o em um terminal.",

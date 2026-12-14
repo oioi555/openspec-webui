@@ -7,7 +7,7 @@
   import StoreRelationshipLine from '$lib/components/project-setup/StoreRelationshipLine.svelte';
   import StoreGuide from '$lib/components/project-setup/StoreGuide.svelte';
   import SkillsAndTools from '$lib/components/project-setup/SkillsAndTools.svelte';
-  import { getLifecycleActions, getPresetContext } from '$lib/api';
+  import { getLifecycleActions, getPlanningRootConfig, getPresetContext } from '$lib/api';
   import { createLatestAnswerLoader, createLifecycleActionsLoader } from '$lib/lifecycleActionsCore';
   import {
     getLifecycleSectionState,
@@ -23,7 +23,7 @@
   import { storeDiscoveryStore } from '$lib/state/storeDiscovery.svelte.ts';
   import { resolveActiveStoreRelationship } from '$lib/storeHelpers';
   import { isPointerProject } from '$lib/projectSetupSummaryCore';
-  import type { LifecycleActionsResult, PresetContextResult } from '$lib/types/api';
+  import type { LifecycleActionsResult, PlanningRootConfigResult, PresetContextResult } from '$lib/types/api';
   import { t } from '$lib/i18n';
   import * as m from '$lib/paraglide/messages.js';
   import { OPENSPEC_SETUP_DOCS_URL } from '$lib/openspecDocs';
@@ -72,8 +72,29 @@
     isPointerProject(project.value) ? { storeId: project.value?.pointerStoreId ?? null } : null
   );
 
-  // The context the default preset adds, asked only for a project's own
-  // config that links presets, and again on every project refresh.
+  // A pointer project's Store config, as the CLI resolves its planning root,
+  // asked again on every project refresh.
+  let planningRoot = $state<PlanningRootConfigResult | null>(null);
+  const planningRootLoader = createLatestAnswerLoader<PlanningRootConfigResult>(
+    getPlanningRootConfig,
+    (result) => {
+      planningRoot = result;
+    },
+    { status: 'unavailable' },
+  );
+  $effect(() => {
+    const current = project.value;
+    const wanted = Boolean(current && isPointerProject(current));
+    untrack(() => (wanted ? void planningRootLoader.load() : planningRootLoader.clear()));
+  });
+  let storeConfig = $derived(planningStore && planningRoot?.status === 'ok' ? planningRoot : null);
+  let storeProblem = $derived(planningStore && planningRoot?.status === 'error' ? planningRoot : null);
+  // The config the item cards show: the Store's for a pointer project.
+  let shownConfig = $derived(planningStore ? (storeConfig?.planningContext ?? null) : planningContext);
+
+  // The context the default preset adds, asked when the shown config links
+  // presets, and again on every project refresh. For a pointer project the
+  // CLI resolves it through the Store.
   let presetContext = $state<PresetContextResult | null>(null);
   const presetContextLoader = createLatestAnswerLoader<PresetContextResult>(
     getPresetContext,
@@ -83,8 +104,8 @@
     { status: 'unavailable' },
   );
   $effect(() => {
-    const current = project.value;
-    const wanted = Boolean(current && !isPointerProject(current) && getPresetLinks(current.planningContext).length > 0);
+    void project.value;
+    const wanted = getPresetLinks(shownConfig).length > 0;
     untrack(() => (wanted ? void presetContextLoader.load() : presetContextLoader.clear()));
   });
   let shownPlanningSubsections = $derived(
@@ -92,7 +113,8 @@
       planningContext,
       lifecycleSection,
       Boolean(project.value?.legacyProjectDoc),
-      planningStore !== null,
+      // With its Store's config shown, a pointer project lists the same items.
+      planningStore !== null && storeConfig === null,
     )
   );
 
@@ -186,6 +208,8 @@
         {planningStore}
         {presetProblems}
         presetContext={presetContext?.status === 'ok' ? presetContext : null}
+        {storeConfig}
+        {storeProblem}
       />
     {/if}
   {/if}

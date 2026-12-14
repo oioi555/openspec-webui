@@ -507,6 +507,17 @@ export interface OperationGuidance {
   guidance: string[];
 }
 
+/** A pointer project's planning root and its parsed config (mirrors src/shared/types.ts). */
+export type PlanningRootConfigResult =
+  | {
+      status: 'ok';
+      storeId: string | null;
+      rootPath: string;
+      planningContext: Extract<Project['planningContext'], { status: 'parsed' }>;
+    }
+  | { status: 'error'; code: string; message: string }
+  | { status: 'unavailable' };
+
 /** One `presets:` entry (mirrors src/shared/types.ts). */
 export type PresetLink =
   | { kind: 'repo'; repo: string; sha: string; use: string[] }
