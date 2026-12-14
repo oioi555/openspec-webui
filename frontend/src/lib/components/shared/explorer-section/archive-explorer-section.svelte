@@ -50,6 +50,7 @@
   title={FIXED_LABELS.explorer.archive}
   icon={Archive}
   section="archive"
+  collapsible={false}
   count={changes.length}
   {headerRight}
   {headerExtra}

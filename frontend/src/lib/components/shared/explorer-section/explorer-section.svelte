@@ -14,6 +14,8 @@
     /** Item count badge; omitted for sections with a fixed set of rows. */
     count?: number;
     section?: ExplorerSection;
+    /** False keeps the section open, with no chevron or header toggle. */
+    collapsible?: boolean;
     open?: boolean;
     focused?: boolean;
     onToggle?: () => void;
@@ -33,6 +35,7 @@
     title,
     count,
     section = undefined,
+    collapsible = true,
     open: openProp = undefined,
     focused: focusedProp = undefined,
     onToggle: onToggleProp = undefined,
@@ -48,15 +51,10 @@
   }: Props = $props();
 
   let headerRef: HTMLDivElement | undefined = $state(undefined);
-  let lastToggleScrollTime = $state(0);
 
   const resolvedEmptyIcon = $derived(emptyIcon ?? icon);
 
-  const open = $derived(
-    section
-      ? !layoutStore.sectionCollapsed[section]
-      : (openProp ?? true)
-  );
+  const open = $derived(collapsible ? (openProp ?? true) : true);
 
   const focused = $derived(
     section
@@ -65,42 +63,39 @@
   );
 
   // Scroll section header into view when focusedSection changes programmatically.
-  // Guard against double-fire when handleToggle already scrolled.
   $effect(() => {
     const currentSection = section;
     const focusedSec = layoutStore.focusedSection;
     if (!currentSection || focusedSec !== currentSection || !open) return;
-
-    // Skip if handleToggle just scrolled (< 150ms ago)
-    if (Date.now() - lastToggleScrollTime < 150) return;
 
     requestAnimationFrame(() => {
       headerRef?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   });
 
-  function handleToggle(nextOpen?: boolean) {
-    if (onToggleProp) {
-      onToggleProp();
-      return;
-    }
+  function handleToggle() {
+    if (!collapsible) return;
 
-    if (!section) return;
-
-    const shouldOpen = nextOpen ?? layoutStore.sectionCollapsed[section];
-
-    if (shouldOpen) {
-      layoutStore.focusSection(section);
-      lastToggleScrollTime = Date.now();
-      requestAnimationFrame(() => {
-        headerRef?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-      return;
-    }
-
-    layoutStore.setSectionCollapsed(section, true);
+    onToggleProp?.();
   }
 </script>
+
+{#snippet headerLabel()}
+  {#if icon}
+    {@const Icon = icon}
+    <Icon class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+  {/if}
+
+  <span class="truncate text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{title}</span>
+
+  {#if count !== undefined}
+    <span class="ml-auto">
+      <Badge variant="secondary" class="min-w-5 justify-center px-2 py-0.5 text-[11px] font-medium">
+        {count}
+      </Badge>
+    </span>
+  {/if}
+{/snippet}
 
 <Collapsible.Root
   {...restProps}
@@ -111,7 +106,8 @@
   <div
     bind:this={headerRef}
     class={cn(
-      'relative shrink-0 scroll-mt-3 bg-secondary/30 px-3 py-2 transition-colors hover:bg-secondary/50',
+      'relative shrink-0 scroll-mt-3 bg-secondary/30 px-3 py-2 transition-colors',
+      collapsible && 'hover:bg-secondary/50',
       open && 'border-b border-border/70',
       focused && 'bg-primary/5'
     )}
@@ -125,22 +121,15 @@
     ></div>
 
     <div class="flex items-center gap-2">
-      <Collapsible.Trigger class="flex min-w-0 flex-1 items-center gap-1.5 text-left">
-        {#if icon}
-          {@const Icon = icon}
-          <Icon class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        {/if}
-
-        <span class="truncate text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{title}</span>
-
-        {#if count !== undefined}
-          <span class="ml-auto">
-            <Badge variant="secondary" class="min-w-5 justify-center px-2 py-0.5 text-[11px] font-medium">
-              {count}
-            </Badge>
-          </span>
-        {/if}
-      </Collapsible.Trigger>
+      {#if collapsible}
+        <Collapsible.Trigger class="flex min-w-0 flex-1 items-center gap-1.5 text-left">
+          {@render headerLabel()}
+        </Collapsible.Trigger>
+      {:else}
+        <div class="flex min-w-0 flex-1 items-center gap-1.5">
+          {@render headerLabel()}
+        </div>
+      {/if}
 
       {#if headerRight}
         <div class="shrink-0">
@@ -148,17 +137,19 @@
         </div>
       {/if}
 
-      <button
-        class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border/50 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-        onclick={() => handleToggle()}
-        aria-label={open ? 'Collapse section' : 'Expand section'}
-      >
-        {#if open}
-          <ChevronDown class="h-3.5 w-3.5" />
-        {:else}
-          <ChevronRight class="h-3.5 w-3.5" />
-        {/if}
-      </button>
+      {#if collapsible}
+        <button
+          class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border/50 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          onclick={() => handleToggle()}
+          aria-label={open ? 'Collapse section' : 'Expand section'}
+        >
+          {#if open}
+            <ChevronDown class="h-3.5 w-3.5" />
+          {:else}
+            <ChevronRight class="h-3.5 w-3.5" />
+          {/if}
+        </button>
+      {/if}
     </div>
 
     {#if headerExtra && open}

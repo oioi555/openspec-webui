@@ -5,12 +5,12 @@ Define the Explorer Pane that organizes active changes, archives, and specs besi
 
 ## Requirements
 
-### Requirement: Explorer Pane renders collapsible sections
-The system SHALL render an Explorer Pane between the Activity Bar and the Main Viewer, using the `ExplorerSection` component for each of its two default sections (ACTIVE CHANGES, ARCHIVE), passing its props (including `emptyMessage`) and rendering section content via slots. Each section header SHALL render a `Date` / `Name` sort control. Each list item SHALL use `ExplorerSectionItem`, and `ExplorerPane.svelte` SHALL keep no inline collapsible section header markup.
+### Requirement: Explorer Pane renders its change sections
+The system SHALL render an Explorer Pane between the Activity Bar and the Main Viewer, using the `ExplorerSection` component for each of its two default sections (ACTIVE CHANGES, ARCHIVE), passing its props (including `emptyMessage`) and rendering section content via slots. Each section header SHALL render a `Date` / `Name` sort control. Each list item SHALL use `ExplorerSectionItem`, and `ExplorerPane.svelte` SHALL keep no inline section header markup.
 
 #### Scenario: Explorer Pane uses ExplorerSection for ACTIVE CHANGES
 - **WHEN** the Explorer Pane renders the ACTIVE CHANGES section
-- **THEN** it renders an ExplorerSection with `title="Active Changes"`, `count` from the active changes store, and `open` from the layout store
+- **THEN** it renders an always-open ExplorerSection with `title="Active Changes"` and `count` from the active changes store
 - **AND** the section header icon is shown by the ExplorerSection component
 - **AND** the `headerExtra` slot includes the CommandShortcutBar when workspace commands exist
 - **AND** the section header includes a sort control with `Date` and `Name` options
@@ -23,12 +23,12 @@ The system SHALL render an Explorer Pane between the Activity Bar and the Main V
 - **WHEN** any Explorer section renders its list items
 - **THEN** no leading per-item icon is rendered on the first line
 - **AND** each `ExplorerSectionItem` internally uses `ItemContextMenu` for context menu actions and handles click interactions
-- **AND** `ExplorerPane.svelte` has no inline collapsible section header markup outside of `ExplorerSection` usage
-- **AND** each section passes its title, item count, collapse state, focused state, and header icon as props
+- **AND** `ExplorerPane.svelte` has no inline section header markup outside of `ExplorerSection` usage
+- **AND** each section passes its title, item count, focused state, and header icon as props
 
 #### Scenario: Explorer Pane uses ExplorerSection for ARCHIVE
 - **WHEN** the Explorer Pane renders the ARCHIVE section
-- **THEN** it renders an ExplorerSection with `title="Archive"`, `count` from the archived changes store
+- **THEN** it renders an always-open ExplorerSection with `title="Archive"` and `count` from the archived changes store
 - **AND** the section header icon is shown by the ExplorerSection component
 - **AND** the section header includes a sort control with `Date` and `Name` options
 - **AND** the section passes `emptyMessage="No archived changes"` to ExplorerSection
@@ -59,13 +59,13 @@ The Explorer Pane default section group SHALL render Active Changes and Archive 
 
 #### Scenario: Section controls remain available in flush layout
 - **WHEN** the default Explorer section group is rendered in the flush layout
-- **THEN** each section header still displays its title, icon, count, chevron, and collapse/expand control
+- **THEN** each section header still displays its title, icon, and count, with no chevron or collapse control
 - **AND** each section keeps its existing empty-state behavior
 - **AND** Active Changes and Archive still display their sort controls where currently supported
 - **AND** Active Changes still displays workspace command shortcuts when available
 
 #### Scenario: Flush layout preserves section wayfinding
-- **WHEN** multiple default Explorer sections are expanded next to each other
+- **WHEN** both default Explorer sections are shown next to each other
 - **THEN** section headers and separators make the boundary between Active Changes and Archive visually clear
 - **AND** the boundary may use full-width header styling, separators, or an equivalent flush-list-friendly treatment
 - **AND** a programmatically focused section has a visible focused state suitable for a flush list layout
@@ -80,70 +80,6 @@ The Explorer Pane default section group SHALL render Active Changes and Archive 
 - **WHEN** the Explorer Pane switches to Search, Validation, or Specs mode
 - **THEN** those dedicated panels retain their existing header and list structure
 - **AND** the default-section flush layout changes do not introduce additional card wrappers or spacing into those panels
-
-### Requirement: Explorer sections are collapsible
-The system SHALL allow each Explorer Pane section to be collapsed and expanded independently. The collapsed/expanded state SHALL be preserved during the current session.
-
-#### Scenario: Collapse a section
-- **WHEN** the operator clicks the ACTIVE CHANGES section header
-- **THEN** the ACTIVE CHANGES section body collapses to show only the header
-- **AND** the ARCHIVE section remains in its current state
-
-#### Scenario: Expand a collapsed section
-- **WHEN** the operator clicks a collapsed section header
-- **THEN** the section expands to show its items
-
-#### Scenario: Both default sections start expanded
-- **WHEN** the Explorer Pane renders the default section group with no saved section state
-- **THEN** the ACTIVE CHANGES and ARCHIVE sections are both expanded
-
-### Requirement: Activity Bar selection applies explorer focus presets
-The system SHALL synchronize Activity Bar selection with Explorer Pane expansion presets: Home SHALL expand both ACTIVE CHANGES and ARCHIVE, Archive SHALL expand ARCHIVE and collapse ACTIVE CHANGES, and Projects, Specs, Search, and Validate SHALL show the Projects, Specs, Search, and Validation panels. Manual section toggles inside the Explorer Pane SHALL remain allowed until the next Activity Bar preset change.
-
-#### Scenario: Home preset expands active changes browsing
-- **WHEN** the operator clicks the Home icon in the Activity Bar
-- **THEN** the ACTIVE CHANGES section is expanded
-- **AND** the ARCHIVE section is expanded below it
-
-#### Scenario: Archive preset expands archive browsing
-- **WHEN** the operator clicks the Archive icon in the Activity Bar
-- **THEN** the ARCHIVE section is expanded
-- **AND** the ACTIVE CHANGES section is collapsed
-
-#### Scenario: Projects preset shows Projects panel
-- **WHEN** the operator clicks the Projects icon in the Activity Bar
-- **THEN** the Explorer Pane switches to the Projects panel
-
-#### Scenario: Specs preset expands only spec browsing
-- **WHEN** the operator clicks the Specs icon in the Activity Bar
-- **THEN** the Explorer Pane switches to the Specs panel
-
-#### Scenario: Search preset shows Search panel
-- **WHEN** the operator clicks the Search icon in the Activity Bar
-- **THEN** the Explorer Pane switches to the Search panel
-
-#### Scenario: Validate preset shows Validation panel
-- **WHEN** the operator clicks the Validate icon in the Activity Bar
-- **THEN** the Explorer Pane switches to the Validation panel
-
-#### Scenario: Opening a tab does not switch panels
-- **WHEN** a spec tab or a change tab becomes active while the Projects, Specs, Search, or Validation panel is shown
-- **THEN** the Explorer Pane keeps showing that panel
-- **AND** a spec tab becoming active while the default section group is shown does not switch to the Specs panel
-
-#### Scenario: Switching projects keeps the Projects panel
-- **WHEN** the operator switches projects from the Projects panel and the Main Viewer returns to the Dashboard
-- **THEN** the Explorer Pane keeps showing the Projects panel
-
-#### Scenario: Activity Bar can restore a collapsed pane
-- **WHEN** the Explorer Pane is collapsed and the operator clicks the Home icon in the Activity Bar
-- **THEN** the Explorer Pane expands back to its previous width
-- **AND** the ACTIVE CHANGES section is expanded
-
-#### Scenario: Manual toggles persist until the next preset
-- **WHEN** the operator applies the Home preset and then manually collapses the ARCHIVE section
-- **THEN** the ARCHIVE section stays collapsed
-- **AND** the next Activity Bar preset change reapplies that preset's expansion state
 
 ### Requirement: Explorer items open tabs in main viewer
 The system SHALL open a new tab (or focus an existing one) in the Main Viewer when the operator clicks an item in the Explorer Pane. Clicking a spec item SHALL open that spec's detail view. Clicking a change item SHALL open that change's detail view.
@@ -186,34 +122,6 @@ The system SHALL allow the operator to collapse the entire Explorer Pane by clic
 - **WHEN** the Explorer Pane is collapsed
 - **THEN** no expand button is rendered in the Main Viewer area
 - **AND** the Main Viewer fills the available space without any explorer-related controls
-
-### Requirement: Explorer section headers scroll into view on programmatic focus
-The system SHALL scroll the focused explorer section header to the top of the explorer pane when the `focusedSection` state changes programmatically. This SHALL apply when focus is triggered by dashboard card clicks, dashboard summary card clicks, and activity bar preset selection. The scroll SHALL use smooth behavior and align the header to the top of the scroll area (`block: 'start'`). The scroll SHALL be deferred until after the section expansion DOM update completes.
-
-#### Scenario: Dashboard card click scrolls section header into view
-- **WHEN** the operator clicks a dashboard card that calls `focusSection()` for a specific section
-- **THEN** the target explorer section expands (if collapsed)
-- **AND** the section header scrolls smoothly to the top of the explorer pane
-
-#### Scenario: Activity bar preset click scrolls section header into view
-- **WHEN** the operator clicks an activity bar button that calls `setActivityPreset()`
-- **THEN** the target explorer section expands (if collapsed)
-- **AND** the section header scrolls smoothly to the top of the explorer pane
-
-#### Scenario: Dashboard summary card scrolls section header into view
-- **WHEN** the operator clicks a dashboard summary card that calls `setActivityPreset()`
-- **THEN** the target explorer section expands (if collapsed)
-- **AND** the section header scrolls smoothly to the top of the explorer pane
-
-#### Scenario: Section already visible does not disrupt
-- **WHEN** the focused section header is already at or near the top of the explorer pane
-- **THEN** the scroll call is a no-op or produces minimal visual movement
-- **AND** no layout shift or flicker occurs
-
-#### Scenario: Direct user toggle still scrolls as before
-- **WHEN** the operator clicks a section header directly in the explorer pane to expand it
-- **THEN** the existing `scrollIntoView` behavior in the toggle handler continues to work
-- **AND** the new reactive scroll does not produce a double-scroll
 
 ### Requirement: Explorer Pane renders a persistent Search panel
 The system SHALL render Search as a dedicated Explorer Pane panel separate from the Active Changes and Archive section group, shown alone below the current-project header when active. It SHALL follow the Explorer visual language with a larger fixed header, search input, and persistent result list, and SHALL show result counts, loading state, short-query guidance, empty results, and a clear control as appropriate. State explanations SHALL render in the list area, not as header prose.
@@ -355,3 +263,87 @@ When the Explorer Pane is visible, the system SHALL render a header row at the t
 - **WHEN** the application is in narrow layout (viewport width 960px or less) and the operator opens the Explorer drawer
 - **THEN** the drawer appears to the right of the 48px Activity Bar with the current-project header at its top
 - **AND** the Activity Bar remains visible and interactive
+
+### Requirement: Active Changes and Archive stay expanded
+The ACTIVE CHANGES and ARCHIVE sections SHALL always be expanded. Their headers SHALL offer no control that collapses them, and clicking a header SHALL NOT hide its items. The browser SHALL NOT save a collapsed state for these sections, and a collapsed state saved by an earlier version SHALL be ignored.
+
+#### Scenario: Header has no collapse control
+- **WHEN** the Explorer Pane renders the default section group
+- **THEN** neither section header shows a chevron or a collapse button
+- **AND** clicking either section header leaves its items visible
+
+#### Scenario: Both default sections start expanded
+- **WHEN** the Explorer Pane renders the default section group
+- **THEN** the ACTIVE CHANGES and ARCHIVE sections are both expanded
+
+#### Scenario: Other panels do not affect the sections
+- **WHEN** the operator switches to the Projects, Specs, Search, or Validation panel, reloads the page, and the Explorer Pane shows the default section group again
+- **THEN** the ACTIVE CHANGES and ARCHIVE sections are both expanded
+
+#### Scenario: Old saved state is ignored
+- **WHEN** the browser holds a layout saved by an earlier version that marks ACTIVE CHANGES or ARCHIVE as collapsed
+- **THEN** both sections still render expanded
+- **AND** the other saved layout values, such as the Explorer width, still apply
+
+### Requirement: Activity Bar selection focuses an Explorer panel or section
+The system SHALL synchronize Activity Bar selection with the Explorer Pane: Home SHALL show the default section group and focus ACTIVE CHANGES, Archive SHALL show the default section group and focus ARCHIVE, and Projects, Specs, Search, and Validate SHALL show the Projects, Specs, Search, and Validation panels. No preset SHALL collapse ACTIVE CHANGES or ARCHIVE.
+
+#### Scenario: Home preset expands active changes browsing
+- **WHEN** the operator clicks the Home icon in the Activity Bar
+- **THEN** the ACTIVE CHANGES section is expanded and focused
+- **AND** the ARCHIVE section is expanded below it
+
+#### Scenario: Archive preset expands archive browsing
+- **WHEN** the operator clicks the Archive icon in the Activity Bar
+- **THEN** the ARCHIVE section is focused and its header scrolls to the top of the Explorer Pane
+- **AND** the ACTIVE CHANGES section stays expanded above it
+
+#### Scenario: Projects preset shows Projects panel
+- **WHEN** the operator clicks the Projects icon in the Activity Bar
+- **THEN** the Explorer Pane switches to the Projects panel
+
+#### Scenario: Specs preset expands only spec browsing
+- **WHEN** the operator clicks the Specs icon in the Activity Bar
+- **THEN** the Explorer Pane switches to the Specs panel
+
+#### Scenario: Search preset shows Search panel
+- **WHEN** the operator clicks the Search icon in the Activity Bar
+- **THEN** the Explorer Pane switches to the Search panel
+
+#### Scenario: Validate preset shows Validation panel
+- **WHEN** the operator clicks the Validate icon in the Activity Bar
+- **THEN** the Explorer Pane switches to the Validation panel
+
+#### Scenario: Opening a tab does not switch panels
+- **WHEN** a spec tab or a change tab becomes active while the Projects, Specs, Search, or Validation panel is shown
+- **THEN** the Explorer Pane keeps showing that panel
+- **AND** a spec tab becoming active while the default section group is shown does not switch to the Specs panel
+
+#### Scenario: Switching projects keeps the Projects panel
+- **WHEN** the operator switches projects from the Projects panel and the Main Viewer returns to the Dashboard
+- **THEN** the Explorer Pane keeps showing the Projects panel
+
+#### Scenario: Activity Bar can restore a collapsed pane
+- **WHEN** the Explorer Pane is collapsed and the operator clicks the Home icon in the Activity Bar
+- **THEN** the Explorer Pane expands back to its previous width
+- **AND** the ACTIVE CHANGES section is expanded
+
+### Requirement: Focused section headers scroll into view
+The system SHALL scroll the focused explorer section header to the top of the explorer pane when the `focusedSection` state changes programmatically. This SHALL apply when focus is triggered by dashboard card clicks, dashboard summary card clicks, and activity bar preset selection. The scroll SHALL use smooth behavior and align the header to the top of the scroll area (`block: 'start'`). The scroll SHALL be deferred until after the panel's DOM update completes.
+
+#### Scenario: Dashboard card click scrolls section header into view
+- **WHEN** the operator clicks a dashboard card that calls `focusSection()` for a specific section
+- **THEN** the section header scrolls smoothly to the top of the explorer pane
+
+#### Scenario: Activity bar preset click scrolls section header into view
+- **WHEN** the operator clicks an activity bar button that calls `setActivityPreset()`
+- **THEN** the target section header scrolls smoothly to the top of the explorer pane
+
+#### Scenario: Dashboard summary card scrolls section header into view
+- **WHEN** the operator clicks a dashboard summary card that calls `setActivityPreset()`
+- **THEN** the target section header scrolls smoothly to the top of the explorer pane
+
+#### Scenario: Section already visible does not disrupt
+- **WHEN** the focused section header is already at or near the top of the explorer pane
+- **THEN** the scroll call is a no-op or produces minimal visual movement
+- **AND** no layout shift or flicker occurs

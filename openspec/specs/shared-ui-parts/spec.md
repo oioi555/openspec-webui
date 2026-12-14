@@ -76,11 +76,11 @@ The system SHALL provide a `DialogHeader` component in `$lib/components/ui/dialo
 - **THEN** it renders the title and close button without an icon
 
 ### Requirement: ExplorerSection component
-The system SHALL provide an `ExplorerSection` component in `$lib/components/shared/explorer-section/` rendering a collapsible section with header, content area, and the props listed below. The header SHALL display the icon, title in uppercase tracking-wider text, a count badge, and a collapsed/expanded chevron. With `emptyMessage` set and no child content, it SHALL render an `EmptyState` (with `emptyMessage` and optional `emptyIcon`) instead of the children.
+The system SHALL provide an `ExplorerSection` component in `$lib/components/shared/explorer-section/` rendering a section with header, content area, and the props listed below. The header SHALL display the icon, the title in uppercase tracking-wider text, a count badge, and a collapsed/expanded chevron, except that `collapsible={false}` keeps the section open with no chevron. With `emptyMessage` set and no child content, it SHALL render an `EmptyState` instead of the children.
 
 #### Scenario: Accept section props
 - **WHEN** an ExplorerSection is used
-- **THEN** it accepts `title` (string), `count` (number), `open` (boolean), `focused` (boolean, optional), `onToggle` (callback), an optional `icon`, an optional `headerExtra` slot, `emptyMessage` (string, optional), `emptyIcon` (Component, optional), and a default slot for content
+- **THEN** it accepts `title` (string), `count` (number), `open` (boolean), `focused` (boolean, optional), `onToggle` (callback), an optional `icon`, an optional `headerExtra` slot, `emptyMessage` (string, optional), `emptyIcon` (Component, optional), `collapsible` (boolean, optional, default `true`), and a default slot for content
 
 #### Scenario: Render expanded section
 - **WHEN** an ExplorerSection is rendered with `title="ACTIVE CHANGES"`, `count={3}`, and `open={true}`
@@ -113,6 +113,12 @@ The system SHALL provide an `ExplorerSection` component in `$lib/components/shar
 - **WHEN** an ExplorerSection is rendered with `emptyMessage="No active changes"` and children snippet produces content
 - **THEN** the section body shows the children content
 - **AND** no EmptyState is rendered
+
+#### Scenario: Render an always-open section
+- **WHEN** an ExplorerSection is rendered with `title="ARCHIVE"`, `count={5}`, and `collapsible={false}`
+- **THEN** the section header shows the icon, title, and count badge with "5", with no chevron or collapse button
+- **AND** the content area is visible
+- **AND** clicking the header does not hide the content area
 
 ### Requirement: CommandChip component
 The system SHALL provide a `CommandChip` component in `$lib/components/shared/command-chip/` that renders a compact, emphasized command shortcut control. The component SHALL accept `label` (string), optional `title` (string), and optional `icon` (Svelte component) props, and SHALL forward standard button attributes and click handling. The component SHALL be visually distinct from standard Button variants by using a compact pill-style shape and command-emphasis styling.

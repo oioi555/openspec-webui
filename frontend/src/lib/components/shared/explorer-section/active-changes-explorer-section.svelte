@@ -44,6 +44,7 @@
   title={FIXED_LABELS.explorer.activeChanges}
   icon={SquarePen}
   section="active-changes"
+  collapsible={false}
   count={changes.length}
   {headerRight}
   {headerExtra}

@@ -70,8 +70,8 @@ The system SHALL respond to Activity Bar control clicks as each control's scenar
 
 #### Scenario: Archive icon focuses archive section
 - **WHEN** the operator clicks the Archive icon
-- **THEN** the Explorer Pane opens with the Archive section focused
-- **AND** the ACTIVE CHANGES section is collapsed
+- **THEN** the Explorer Pane opens with the Archive section focused and its header scrolled into view
+- **AND** the ACTIVE CHANGES section stays expanded
 - **AND** no tab is opened or focused in the Main Viewer
 - **AND** the Archive icon is highlighted even though the current Main Viewer tab does not change
 

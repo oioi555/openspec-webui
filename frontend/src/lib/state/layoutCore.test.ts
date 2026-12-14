@@ -51,12 +51,16 @@ test('the Projects, Specs, Search, and Validate panels stay open across tab chan
   assert.equal(isStickyActivityPreset('archive'), false);
 });
 
-test('parsePersistedLayout gives stored layouts without a projects key the default', () => {
+test('parsePersistedLayout ignores a sectionCollapsed saved by earlier versions', () => {
   const layout = parsePersistedLayout(JSON.stringify({
-    sectionCollapsed: { 'active-changes': true, archive: false, specs: false, search: true, validate: true },
+    rememberedExplorerWidth: 320,
+    outlineCollapsed: true,
+    sectionCollapsed: { 'active-changes': true, archive: true, specs: false, search: true, validate: true },
   }));
 
-  assert.equal(layout.sectionCollapsed.projects, createDefaultLayout().sectionCollapsed.projects);
-  assert.equal(layout.sectionCollapsed['active-changes'], true);
-  assert.equal(layout.sectionCollapsed.specs, false);
+  assert.equal('sectionCollapsed' in layout, false);
+  assert.equal(layout.rememberedExplorerWidth, 320);
+  assert.equal(layout.outlineCollapsed, true);
+  assert.equal('sectionCollapsed' in JSON.parse(serializeLayout(layout)), false);
+  assert.deepEqual(Object.keys(createDefaultLayout()).sort(), ['explorerCollapsed', 'outlineCollapsed', 'outlineWidth', 'rememberedExplorerWidth']);
 });

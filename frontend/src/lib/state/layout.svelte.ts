@@ -42,19 +42,6 @@ function getResponsiveMode(width: number): ResponsiveMode {
   return 'wide';
 }
 
-function createPresetSectionState(section: ExplorerSection) {
-  return {
-    'active-changes': section !== 'active-changes',
-    // The default group holds only Active Changes and Archive, so the Home
-    // preset keeps Archive open below Active Changes.
-    archive: section !== 'archive' && section !== 'active-changes',
-    projects: section !== 'projects',
-    specs: section !== 'specs',
-    search: section !== 'search',
-    validate: section !== 'validate',
-  } as Record<ExplorerSection, boolean>;
-}
-
 function loadPersistedState(): PersistedLayout {
   if (typeof localStorage === 'undefined') {
     return parsePersistedLayout(null);
@@ -89,7 +76,6 @@ function createLayoutStore() {
     rememberedExplorerWidth: persistedState.rememberedExplorerWidth,
     activityPreset: 'home' as ActivityPreset,
     focusedSection: PRESET_SECTION_MAP.home,
-    sectionCollapsed: persistedState.sectionCollapsed,
     responsiveMode: initialResponsiveMode,
     narrowDrawerOpen: false,
     outlineCollapsed: persistedState.outlineCollapsed,
@@ -107,7 +93,6 @@ function createLayoutStore() {
       rememberedExplorerWidth: state.rememberedExplorerWidth,
       outlineCollapsed: state.outlineCollapsed,
       outlineWidth: state.outlineWidth,
-      sectionCollapsed: state.sectionCollapsed,
     });
   }
 
@@ -124,11 +109,6 @@ function createLayoutStore() {
   function focusSection(section: ExplorerSection) {
     state.activityPreset = SECTION_PRESET_MAP[section];
     state.focusedSection = section;
-    state.sectionCollapsed = {
-      ...state.sectionCollapsed,
-      [section]: false,
-    };
-    persist();
   }
 
   function initialize() {
@@ -160,10 +140,6 @@ function createLayoutStore() {
 
     get focusedSection() {
       return state.focusedSection;
-    },
-
-    get sectionCollapsed() {
-      return state.sectionCollapsed;
     },
 
     get responsiveMode() {
@@ -223,7 +199,6 @@ function createLayoutStore() {
 
       state.activityPreset = preset;
       state.focusedSection = section;
-      state.sectionCollapsed = createPresetSectionState(section);
 
       if (options?.openDrawerInNarrow !== false && state.responsiveMode === 'narrow') {
         state.narrowDrawerOpen = true;
@@ -245,18 +220,6 @@ function createLayoutStore() {
     },
 
     focusSection,
-
-    setSectionCollapsed(section: ExplorerSection, collapsed: boolean) {
-      state.sectionCollapsed = {
-        ...state.sectionCollapsed,
-        [section]: collapsed,
-      };
-      persist();
-    },
-
-    toggleSection(section: ExplorerSection) {
-      this.setSectionCollapsed(section, !state.sectionCollapsed[section]);
-    },
 
     setNarrowDrawerOpen(open: boolean) {
       state.narrowDrawerOpen = state.responsiveMode === 'narrow' ? open : false;

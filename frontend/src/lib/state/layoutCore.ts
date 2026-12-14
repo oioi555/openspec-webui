@@ -26,7 +26,6 @@ export interface PersistedLayout {
   rememberedExplorerWidth: number;
   outlineCollapsed: boolean;
   outlineWidth: number;
-  sectionCollapsed: Record<ExplorerSection, boolean>;
 }
 
 type StoredLayout = {
@@ -34,7 +33,6 @@ type StoredLayout = {
   rememberedExplorerWidth?: unknown;
   outlineCollapsed?: unknown;
   outlineWidth?: unknown;
-  sectionCollapsed?: Partial<Record<ExplorerSection, unknown>>;
 };
 
 export function clampExplorerWidth(width: number) {
@@ -54,28 +52,20 @@ export function getOutlineMaxWidth(viewportWidth: number, explorerWidth: number)
   return Math.max(MIN_OUTLINE_WIDTH, Math.min(MAX_OUTLINE_WIDTH, available));
 }
 
-export function createDefaultSectionState(): Record<ExplorerSection, boolean> {
-  return {
-    'active-changes': false,
-    archive: false,
-    projects: true,
-    specs: true,
-    search: true,
-    validate: true,
-  };
-}
-
 export function createDefaultLayout(): PersistedLayout {
   return {
     explorerCollapsed: false,
     rememberedExplorerWidth: DEFAULT_EXPLORER_WIDTH,
     outlineCollapsed: false,
     outlineWidth: DEFAULT_OUTLINE_WIDTH,
-    sectionCollapsed: createDefaultSectionState(),
   };
 }
 
-/** Read stored layout JSON, falling back to defaults per field. */
+/**
+ * Read stored layout JSON, falling back to defaults per field. The
+ * per-section collapsed state saved by earlier versions is ignored: Active Changes and
+ * Archive are always expanded.
+ */
 export function parsePersistedLayout(raw: string | null): PersistedLayout {
   const defaults = createDefaultLayout();
   if (!raw) {
@@ -84,14 +74,6 @@ export function parsePersistedLayout(raw: string | null): PersistedLayout {
 
   try {
     const parsed = JSON.parse(raw) as StoredLayout;
-    const sectionCollapsed = createDefaultSectionState();
-
-    for (const section of Object.keys(sectionCollapsed) as ExplorerSection[]) {
-      if (typeof parsed.sectionCollapsed?.[section] === 'boolean') {
-        sectionCollapsed[section] = parsed.sectionCollapsed[section] as boolean;
-      }
-    }
-
     return {
       explorerCollapsed: typeof parsed.explorerCollapsed === 'boolean' ? parsed.explorerCollapsed : defaults.explorerCollapsed,
       rememberedExplorerWidth: typeof parsed.rememberedExplorerWidth === 'number'
@@ -101,7 +83,6 @@ export function parsePersistedLayout(raw: string | null): PersistedLayout {
       outlineWidth: typeof parsed.outlineWidth === 'number'
         ? clampOutlineWidth(parsed.outlineWidth)
         : defaults.outlineWidth,
-      sectionCollapsed,
     };
   } catch {
     return defaults;
@@ -114,6 +95,5 @@ export function serializeLayout(layout: PersistedLayout): string {
     rememberedExplorerWidth: layout.rememberedExplorerWidth,
     outlineCollapsed: layout.outlineCollapsed,
     outlineWidth: layout.outlineWidth,
-    sectionCollapsed: layout.sectionCollapsed,
   });
 }

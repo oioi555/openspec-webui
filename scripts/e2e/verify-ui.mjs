@@ -419,11 +419,6 @@ async function main() {
       localStorage.setItem('openspec-layout', JSON.stringify({
         explorerCollapsed: false,
         rememberedExplorerWidth: 320,
-        sectionCollapsed: {
-          'active-changes': false,
-          archive: true,
-          specs: true,
-        },
       }));
 
       return true;
@@ -439,7 +434,7 @@ async function main() {
     assert(state.homeTabPinned && !state.homeTabCloseVisible, 'Dashboard tab should be pinned and not closable');
     assert(!state.homeTabPinToggleVisible, 'Dashboard tab should not expose pin or unpin actions');
     assert(state.activeChangesState === 'open', 'Active Changes section should be open by default');
-    assert(state.archiveState === 'closed' && state.specsState === 'closed', 'Archive and Specs should be collapsed on Dashboard');
+    assert(state.archiveState === 'open', 'Archive should stay open below Active Changes');
     assert(state.explorerPanelStyle?.includes('320px'), 'Explorer should honor remembered width');
     assert(state.explorerProjectName && state.explorerProjectName !== 'OpenSpec WebUI', 'Explorer header should reflect the active project name');
     assert(state.selectorAriaLabel === 'Open project selector', 'ActivityBar project control should expose the project selector action');
@@ -462,7 +457,7 @@ async function main() {
     await clickSelector(cdp, '[aria-label="Archive"]');
     state = await getState(cdp);
     assert(state.activeTab === 'Dashboard' && JSON.stringify(state.tabNames) === JSON.stringify(initialTabNames), 'Archive should not open or focus tabs');
-    assert(state.archiveState === 'open' && state.activeChangesState === 'closed' && state.specsState === 'closed', 'Archive preset should focus archive without changing tabs');
+    assert(state.archiveState === 'open' && state.activeChangesState === 'open', 'Archive preset should focus archive without collapsing Active Changes or changing tabs');
     await clickSelector(cdp, '[aria-label="Archive"]');
     state = await getState(cdp);
     assert(!state.explorerVisible && !state.expandExplorerVisible, 'Re-clicking the active Archive button should collapse the explorer');
@@ -498,7 +493,7 @@ async function main() {
     state = await getState(cdp);
     assert(state.path === '/' && state.activeTab === 'Dashboard', 'Dashboard activity button should focus the existing Dashboard tab');
     assert(state.homeTabCount === 1 && JSON.stringify(state.tabNames) === JSON.stringify(tabNamesBeforeHomeFocus), 'Dashboard activity button should reuse the existing Dashboard tab');
-    assert(state.activeChangesState === 'open' && state.archiveState === 'closed' && state.specsState === 'closed', 'Dashboard activity button should restore the Dashboard explorer preset');
+    assert(state.activeChangesState === 'open' && state.archiveState === 'open', 'Dashboard activity button should restore the Dashboard explorer preset');
     results.push('home-focus-existing-tab');
 
     await clickByText(cdp, '[role="tab"]', specName);

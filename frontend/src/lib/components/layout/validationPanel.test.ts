@@ -53,8 +53,6 @@ test('ExplorerSection uses flush headers, preserves collapse wiring, and frames 
   assert.match(sectionSource, /focused && 'bg-primary\/5'/);
   assert.match(sectionSource, /focused && 'bg-primary'\s*\)\s*}\s*><\/div>/);
   assert.match(sectionSource, /onOpenChange=\{handleToggle\}/);
-  assert.match(sectionSource, /layoutStore\.focusSection\(section\)/);
-  assert.match(sectionSource, /layoutStore\.setSectionCollapsed\(section, true\)/);
   assert.match(sectionSource, /border-b border-dashed border-border\/50 bg-secondary\/10/);
   assert.match(itemSource, /const isActive = \$derived\(tabStore\.activeTab\?\.path === path\);/);
   assert.match(itemSource, /active=\{isActive\}/);
@@ -405,4 +403,30 @@ test('Dashboard leaves out the Tasks summary card unless all five cards fit', as
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../../views/Dashboard.svelte', import.meta.url), 'utf8');
   assert.match(source, /<InteractiveCard tone="card" class="hidden overflow-hidden p-0 @\[60rem\]:flex" data-testid="dashboard-tasks-card">/);
+});
+
+test('Active Changes and Archive are always open and keep no saved collapsed state', async () => {
+  const sectionSource = await readFile(new URL('../shared/explorer-section/explorer-section.svelte', import.meta.url), 'utf8');
+  const activeChangesSource = await readFile(new URL('../shared/explorer-section/active-changes-explorer-section.svelte', import.meta.url), 'utf8');
+  const archiveSource = await readFile(new URL('../shared/explorer-section/archive-explorer-section.svelte', import.meta.url), 'utf8');
+  const outlineSource = await readFile(new URL('./OutlinePanel.svelte', import.meta.url), 'utf8');
+  const layoutSource = await readFile(new URL('../../state/layout.svelte.ts', import.meta.url), 'utf8');
+  const coreSource = await readFile(new URL('../../state/layoutCore.ts', import.meta.url), 'utf8');
+
+  assert.match(sectionSource, /collapsible = true,/);
+  assert.match(sectionSource, /const open = \$derived\(collapsible \? \(openProp \?\? true\) : true\);/);
+  // Without collapsible, neither the header trigger nor the chevron button renders.
+  assert.match(sectionSource, /\{#if collapsible\}\s*<Collapsible\.Trigger/);
+  assert.match(sectionSource, /\{#if collapsible\}\s*<button/);
+  assert.match(sectionSource, /if \(!collapsible\) return;/);
+  assert.doesNotMatch(sectionSource, /sectionCollapsed/);
+
+  assert.match(activeChangesSource, /section="active-changes"\s*collapsible=\{false\}/);
+  assert.match(archiveSource, /section="archive"\s*collapsible=\{false\}/);
+  // The Outline Panel keeps its collapsible sections.
+  assert.doesNotMatch(outlineSource, /collapsible=/);
+
+  for (const source of [layoutSource, coreSource]) {
+    assert.doesNotMatch(source, /sectionCollapsed|setSectionCollapsed|toggleSection|createPresetSectionState|createDefaultSectionState/);
+  }
 });

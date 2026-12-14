@@ -28,13 +28,13 @@ The system SHALL list active changes in the Explorer Pane's ACTIVE CHANGES secti
 
 #### Scenario: Home focuses active changes
 - **WHEN** the operator opens Home from the Activity Bar
-- **THEN** the Explorer Pane expands the ACTIVE CHANGES section (`Home -> ACTIVE CHANGES`)
-- **AND** the ARCHIVE section is collapsed
+- **THEN** the Explorer Pane focuses the ACTIVE CHANGES section (`Home -> ACTIVE CHANGES`)
+- **AND** the ARCHIVE section stays expanded below it
 
 #### Scenario: Archive focuses archive
 - **WHEN** the operator opens Archive from the Activity Bar
-- **THEN** the Explorer Pane expands the ARCHIVE section (`Archive -> ARCHIVE`)
-- **AND** the ACTIVE CHANGES section is collapsed
+- **THEN** the Explorer Pane focuses the ARCHIVE section and scrolls its header into view (`Archive -> ARCHIVE`)
+- **AND** the ACTIVE CHANGES section stays expanded
 
 #### Scenario: Empty section in Explorer
 - **WHEN** the workspace contains no active or archived changes

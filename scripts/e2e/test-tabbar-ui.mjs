@@ -463,11 +463,6 @@ async function main() {
       localStorage.setItem('openspec-layout', JSON.stringify({
         explorerCollapsed: false,
         rememberedExplorerWidth: 320,
-        sectionCollapsed: {
-          'active-changes': false,
-          archive: false,
-          specs: false,
-        },
       }));
 
       return true;
