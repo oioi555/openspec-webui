@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 
 import type { GitStatusResponse } from '../shared/types.js';
-import { createGitStatusReader, parseGitLog, parseGitStatus, type GitExec } from './git-status.js';
+import { createGitStatusReader, parseGitLog, parseGitStatus, parseGitWorktrees, type GitExec } from './git-status.js';
 
 const tempDirs: string[] = [];
 
@@ -219,4 +219,63 @@ test('every call is read-only, has a time limit, and simultaneous reads share a 
   await writeFile(join(root, 'b.txt'), '');
   const third = await reader.read(root);
   assert.equal(third.kind === 'repository' && third.fileCount, 1);
+});
+
+test('parseGitWorktrees reads branches, detached and unborn heads, locks, and prunable entries', () => {
+  const stdout = [
+    'worktree /repo', 'HEAD 1234567890abcdef', 'branch refs/heads/main', '',
+    'worktree /repo/../app feature', 'HEAD abcdef1234567890', 'branch refs/heads/feature/x', 'locked', '',
+    'worktree /tmp/detached', 'HEAD fedcba9876543210', 'detached', 'locked reason with spaces', '',
+    'worktree /tmp/gone', 'HEAD 0000000000000000000000000000000000000000', 'branch refs/heads/new', 'prunable gitdir file points to non-existent location', '',
+    'worktree /srv/bare.git', 'bare', '',
+    '',
+  ].join('\0');
+
+  assert.deepEqual(parseGitWorktrees(stdout, '/repo'), [
+    { path: '/repo', branch: 'main', head: '1234567', current: true, locked: false, prunable: false },
+    { path: '/app feature', branch: 'feature/x', head: 'abcdef1', current: false, locked: true, prunable: false },
+    { path: '/tmp/detached', branch: null, head: 'fedcba9', current: false, locked: true, prunable: false },
+    { path: '/tmp/gone', branch: 'new', head: null, current: false, locked: false, prunable: true },
+  ]);
+  assert.deepEqual(parseGitWorktrees('', '/repo'), []);
+});
+
+test('a repository with a linked worktree lists both, marking the one holding the project', async () => {
+  const root = await makeRepo();
+  await commit(root, 'a.txt', 'First');
+  const other = join(await makeDir(), 'feature tree');
+  git(root, 'worktree', 'add', '-q', '-b', 'feature', other);
+  git(root, 'worktree', 'lock', other);
+
+  const fromMain = await readRepo(root);
+  assert.deepEqual(
+    fromMain.worktrees.map(({ path, branch, current, locked }) => ({ path, branch, current, locked })),
+    [
+      { path: root, branch: 'main', current: true, locked: false },
+      { path: other, branch: 'feature', current: false, locked: true },
+    ],
+  );
+
+  // Read from the linked worktree, that one holds the project.
+  const fromFeature = await readRepo(other);
+  assert.deepEqual(fromFeature.worktrees.map((worktree) => worktree.current), [false, true]);
+  git(root, 'worktree', 'unlock', other);
+});
+
+test('a failing worktree list leaves the rest of the Git state', async () => {
+  const root = await makeRepo();
+  await commit(root, 'a.txt', 'First');
+  const exec: GitExec = (file, args, options, callback) => {
+    if (args.includes('worktree')) {
+      callback(Object.assign(new Error('failed'), { code: 129 }) as ExecFileException, '', 'error: unknown option');
+      return undefined;
+    }
+    return execFile(file, [...args], options, callback);
+  };
+  const status = await createGitStatusReader({ exec }).read(root);
+  assert.equal(status.kind, 'repository');
+  if (status.kind === 'repository') {
+    assert.equal(status.branch, 'main');
+    assert.deepEqual(status.worktrees, []);
+  }
 });

@@ -1,11 +1,12 @@
 import { execFile, type ExecFileException, type ExecFileOptions } from 'node:child_process';
 import { resolve as resolvePath } from 'node:path';
 
-import type { GitChangeKind, GitCommit, GitFileChange, GitStatusResponse } from '../shared/types.js';
+import type { GitChangeKind, GitCommit, GitFileChange, GitStatusResponse, GitWorktree } from '../shared/types.js';
 
 export const GIT_TIMEOUT_MS = 5_000;
 export const GIT_FILE_LIMIT = 200;
 export const GIT_COMMIT_LIMIT = 5;
+export const GIT_WORKTREE_LIMIT = 50;
 const GIT_MAX_BUFFER = 32 * 1024 * 1024;
 /** Enough to cover the shown commits when telling which are not pushed. */
 const UNPUSHED_LOOKUP_LIMIT = 50;
@@ -115,6 +116,43 @@ export function parseGitLog(stdout: string, unpushed: ReadonlySet<string>): GitC
     });
 }
 
+/**
+ * Parse `git worktree list --porcelain -z`: NUL-separated fields, each record
+ * ended by an empty field. Bare entries are left out; `current` marks the
+ * worktree at `root`.
+ */
+export function parseGitWorktrees(stdout: string, root: string): GitWorktree[] {
+  const worktrees: GitWorktree[] = [];
+  let record: string[] = [];
+  const flush = () => {
+    const pathField = record.find((field) => field.startsWith('worktree '));
+    if (pathField && !record.includes('bare')) {
+      const path = resolvePath(pathField.slice('worktree '.length));
+      const head = record.find((field) => field.startsWith('HEAD '))?.slice('HEAD '.length) ?? null;
+      const branchRef = record.find((field) => field.startsWith('branch '))?.slice('branch '.length) ?? null;
+      worktrees.push({
+        path,
+        branch: branchRef ? branchRef.replace(/^refs\/heads\//, '') : null,
+        // An unborn branch reports an all-zero HEAD.
+        head: head && !/^0+$/.test(head) ? head.slice(0, 7) : null,
+        current: path === root,
+        locked: record.some((field) => field === 'locked' || field.startsWith('locked ')),
+        prunable: record.some((field) => field === 'prunable' || field.startsWith('prunable ')),
+      });
+    }
+    record = [];
+  };
+  for (const field of stdout.split('\0')) {
+    if (field === '') {
+      flush();
+    } else {
+      record.push(field);
+    }
+  }
+  flush();
+  return worktrees.slice(0, GIT_WORKTREE_LIMIT);
+}
+
 class GitError extends Error {
   constructor(readonly kind: 'none' | 'unavailable') {
     super(`Git state: ${kind}`);
@@ -169,9 +207,14 @@ export function createGitStatusReader(
   async function readRepository(projectRoot: string): Promise<GitStatusResponse> {
     // Git prints forward slashes on Windows; resolve() restores native ones.
     const root = resolvePath((await git(projectRoot, ['rev-parse', '--show-toplevel'])).replace(/\r?\n$/, ''));
-    const status = parseGitStatus(
-      await git(root, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all'])
-    );
+    const [statusOutput, worktrees] = await Promise.all([
+      git(root, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all']),
+      // The list is extra: without it the rest of the state still stands.
+      git(root, ['worktree', 'list', '--porcelain', '-z'])
+        .then((stdout) => parseGitWorktrees(stdout, root))
+        .catch((): GitWorktree[] => []),
+    ]);
+    const status = parseGitStatus(statusOutput);
 
     let commits: GitCommit[] = [];
     if (status.head) {
@@ -193,6 +236,7 @@ export function createGitStatusReader(
       commits,
       files: status.files.slice(0, GIT_FILE_LIMIT),
       fileCount: status.files.length,
+      worktrees,
     };
   }
 

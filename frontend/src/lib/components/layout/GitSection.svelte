@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ArrowUp } from '@lucide/svelte';
+  import { ArrowUp, Lock } from '@lucide/svelte';
   import { t } from '$lib/i18n';
   import * as m from '$lib/paraglide/messages.js';
   import { openLocalFile, openLocalFileLabel } from '$lib/localFileActions';
   import { gitStatusStore } from '$lib/state/gitStatus.svelte.ts';
   import { gitFilePath, splitGitPath } from '$lib/state/gitStatusCore';
-  import type { GitChangeKind, GitFileChange, GitStatusResponse } from '$lib/types/api';
+  import type { GitChangeKind, GitFileChange, GitStatusResponse, GitWorktree } from '$lib/types/api';
   import { cn, formatDate } from '$lib/utils';
 
   interface Props {
@@ -21,6 +21,19 @@
   onMount(() => gitStatusStore.watch());
 
   const repository = $derived(git.kind === 'repository' ? git : null);
+  // One worktree is the project itself: the group is shown only with others.
+  const worktrees = $derived(repository?.worktrees ?? []);
+
+  const STORE_INVALID_REASONS = {
+    unreadable: m.git_worktree_store_reason_unreadable,
+    'other-store': m.git_worktree_store_reason_other_store,
+    'other-folder': m.git_worktree_store_reason_other_folder,
+    'missing-checkout': m.git_worktree_store_reason_missing_checkout,
+  } as const;
+
+  function folderName(path: string): string {
+    return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+  }
 
   const KINDS: Record<GitChangeKind, { letter: string; tone: string; label: typeof m.git_kind_added }> = {
     added: { letter: 'A', tone: 'text-success', label: m.git_kind_added },
@@ -50,6 +63,41 @@
   <span class="min-w-0 flex-1 truncate text-[11px]">{parts.directory}</span>
 {/snippet}
 
+{#snippet worktreeRow(worktree: GitWorktree)}
+  {@const store = worktree.storeCheckout}
+  <li class="px-3 py-1 text-xs text-muted-foreground" title={worktree.path} data-worktree-current={worktree.current}>
+    <div class="flex min-w-0 items-center gap-2">
+      <span class="min-w-0 shrink truncate text-foreground">
+        {worktree.branch ?? t(m.git_worktree_detached, { head: worktree.head ?? '?' })}
+      </span>
+      <span class="min-w-0 flex-1 truncate text-[11px]">{folderName(worktree.path)}</span>
+      {#if worktree.current}
+        <span class="shrink-0 rounded-sm bg-primary/10 px-1.5 text-[10px] font-medium text-primary">{t(m.git_worktree_current)}</span>
+      {/if}
+      {#if worktree.locked}
+        <span class="inline-flex shrink-0" role="img" title={t(m.git_worktree_locked)} aria-label={t(m.git_worktree_locked)}>
+          <Lock class="h-3 w-3" />
+        </span>
+      {/if}
+      {#if worktree.prunable}
+        <span class="shrink-0 text-warning">{t(m.git_worktree_prunable)}</span>
+      {/if}
+    </div>
+    {#if store}
+      <!-- Dedicated Store checkout (OpenSpec 2.4.0+): each worktree needs its own -->
+      <div class={cn('mt-0.5 truncate text-[11px]', store.state === 'invalid' && 'text-warning')} data-store-checkout={store.state}>
+        {#if store.state === 'bound'}
+          {t(m.git_worktree_store_bound)}
+        {:else if store.state === 'unbound'}
+          {t(m.git_worktree_store_unbound)}
+        {:else}
+          {t(m.git_worktree_store_invalid, { reason: t(STORE_INVALID_REASONS[store.reason]) })}
+        {/if}
+      </div>
+    {/if}
+  </li>
+{/snippet}
+
 {#if !repository}
   <p class={noteClass}>{t(m.git_unavailable)}</p>
 {:else}
@@ -66,6 +114,18 @@
           {/if}
           <span class="shrink-0 tabular-nums">{formatDate(commit.date).slice(5, 10)}</span>
         </li>
+      {/each}
+    </ul>
+  {/if}
+
+  {#if worktrees.length > 1}
+    <div class={groupLabelClass}>
+      <span>{t(m.git_worktrees)}</span>
+      <span class="tabular-nums">{worktrees.length}</span>
+    </div>
+    <ul class="max-h-40 shrink-0 overflow-y-auto border-b border-border/50 py-1" data-testid="git-worktrees">
+      {#each worktrees as worktree (worktree.path)}
+        {@render worktreeRow(worktree)}
       {/each}
     </ul>
   {/if}

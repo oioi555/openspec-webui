@@ -16,6 +16,7 @@ function repository(branch: string): GitStatusResponse {
     commits: [],
     files: [],
     fileCount: 0,
+    worktrees: [],
   };
 }
 

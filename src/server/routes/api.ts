@@ -30,6 +30,7 @@ import { parseConfigYaml, readConfigKeyLine, resolveRootConfigPath } from '../..
 import { readLifecycleActions } from '../lifecycle-actions.js';
 import { readPresetContext } from '../preset-context.js';
 import { readStoreCheckout } from '../store-checkout.js';
+import { readWorktreeBindings } from '../worktree-store-checkout.js';
 import type {
   ValidationItem,
   ValidationItemSeverity,
@@ -544,7 +545,20 @@ export async function registerApiRoutes(
       return reply;
     }
 
-    return gitStatusReader.read(context.projectRoot);
+    const state = await gitStatusReader.read(context.projectRoot);
+    const { pointerStoreId, pointerStoreCheckout } = context.data.project;
+    // Each worktree of a dedicated Store checkout needs a checkout of its own.
+    if (state.kind !== 'repository' || pointerStoreCheckout !== 'dedicated' || !pointerStoreId) {
+      return state;
+    }
+    return {
+      ...state,
+      worktrees: await readWorktreeBindings(state.worktrees, {
+        repoRoot: state.root,
+        projectRoot: context.projectRoot,
+        storeId: pointerStoreId,
+      }),
+    };
   });
 
   // Report whether Markdown link targets exist (existence only, project-scoped)

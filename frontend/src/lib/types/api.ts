@@ -6,6 +6,8 @@ export type {
   GitCommit,
   GitFileChange,
   GitStatusResponse,
+  GitWorktree,
+  WorktreeStoreCheckout,
   ProjectProgress,
   ProjectProgressSummary,
   ProjectSummariesResponse,

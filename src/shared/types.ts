@@ -434,6 +434,29 @@ export interface GitCommit {
   unpushed: boolean;
 }
 
+/** One worktree of the repository, as `git worktree list` reports it. */
+export interface GitWorktree {
+  /** Absolute path of the worktree. */
+  path: string;
+  /** Null while its HEAD is detached. */
+  branch: string | null;
+  /** Abbreviated hash of its HEAD; null before the first commit. */
+  head: string | null;
+  /** The worktree that holds the requested project. */
+  current: boolean;
+  locked: boolean;
+  /** Git can prune it: its folder is gone. */
+  prunable: boolean;
+  /** Present only when the project declares a dedicated Store checkout (OpenSpec 2.4.0+). */
+  storeCheckout?: WorktreeStoreCheckout;
+}
+
+/** A worktree's dedicated Store checkout binding, read from `openspec/.local/store-checkout.yaml`. */
+export type WorktreeStoreCheckout =
+  | { state: 'bound'; path: string }
+  | { state: 'unbound' }
+  | { state: 'invalid'; reason: 'unreadable' | 'other-store' | 'other-folder' | 'missing-checkout' };
+
 export type GitStatusResponse =
   /** The project is not in a Git repository, or Git is not installed. */
   | { kind: 'none' }
@@ -455,6 +478,8 @@ export type GitStatusResponse =
       /** Uncommitted files, cut to a limit; `fileCount` is the full count. */
       files: GitFileChange[];
       fileCount: number;
+      /** The repository's worktrees; empty when Git could not list them. */
+      worktrees: GitWorktree[];
     };
 
 // WebSocket Event Types

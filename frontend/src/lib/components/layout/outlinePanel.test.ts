@@ -170,3 +170,36 @@ test('The Project Setup section Store row opens Project Setup at its Store secti
   const guide = await read('../project-setup/StoreGuide.svelte');
   assert.match(guide, /<SurfaceCard id=\{PROJECT_SETUP_OUTLINE_IDS\.store\}/);
 });
+
+test('the Git section lists worktrees between the commits and the uncommitted files, only with more than one', async () => {
+  const section = await read('./GitSection.svelte');
+  assert.match(section, /const worktrees = \$derived\(repository\?\.worktrees \?\? \[\]\);/);
+  assert.match(section, /\{#if worktrees\.length > 1\}[\s\S]*t\(m\.git_worktrees\)[\s\S]*\{worktrees\.length\}/);
+  const order = ['data-testid="git-commits"', 'data-testid="git-worktrees"', 't(m.git_uncommitted)'].map((id) => section.lastIndexOf(id));
+  assert.ok(order.every((index) => index > 0));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  // The list never pushes the uncommitted files out of the panel.
+  assert.match(section, /<ul class="max-h-40 shrink-0 overflow-y-auto border-b border-border\/50 py-1" data-testid="git-worktrees">/);
+
+  const row = section.slice(section.indexOf('{#snippet worktreeRow('), section.indexOf('{/snippet}', section.indexOf('{#snippet worktreeRow(')));
+  assert.match(row, /title=\{worktree\.path\}/);
+  assert.match(row, /\{worktree\.branch \?\? t\(m\.git_worktree_detached, \{ head: worktree\.head \?\? '\?' \}\)\}/);
+  assert.match(row, /\{folderName\(worktree\.path\)\}/);
+  assert.match(row, /\{#if worktree\.current\}[\s\S]*t\(m\.git_worktree_current\)/);
+  assert.match(row, /\{#if worktree\.locked\}[\s\S]*t\(m\.git_worktree_locked\)/);
+  assert.match(row, /\{#if worktree\.prunable\}[\s\S]*t\(m\.git_worktree_prunable\)/);
+  // The Store checkout line appears only when the server attached one.
+  assert.match(row, /\{#if store\}[\s\S]*store\.state === 'bound'[\s\S]*git_worktree_store_bound[\s\S]*store\.state === 'unbound'[\s\S]*git_worktree_store_unbound[\s\S]*git_worktree_store_invalid, \{ reason: t\(STORE_INVALID_REASONS\[store\.reason\]\) \}/);
+  // No action changes a worktree.
+  assert.doesNotMatch(row, /<button|onclick/);
+
+  const placeholders: Record<string, string[]> = { git_worktree_detached: ['head'], git_worktree_store_invalid: ['reason'] };
+  for (const locale of ['en', 'ja', 'de', 'es', 'fr', 'pt-BR', 'zh-CN']) {
+    const catalog = JSON.parse(await readFile(new URL(`../../../../messages/${locale}.json`, import.meta.url), 'utf8'));
+    for (const key of Object.keys(catalog).filter((key) => key.startsWith('git_worktree'))) {
+      const found = [...catalog[key].matchAll(/\{([^}]*)\}/g)].map((match) => match[1]);
+      assert.deepEqual(found, placeholders[key] ?? [], `${locale} ${key} braces`);
+    }
+    assert.equal(Object.keys(catalog).filter((key) => key.startsWith('git_worktree')).length, 12, `${locale} has every worktree message`);
+  }
+});

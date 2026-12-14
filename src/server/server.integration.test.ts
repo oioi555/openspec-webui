@@ -2942,6 +2942,53 @@ test('GET /api/git-status reports each project\'s own repository', async () => {
   }
 });
 
+test('GET /api/git-status lists worktrees and, for a dedicated Store checkout, each one\'s binding', async () => {
+  process.env.XDG_CONFIG_HOME = await createTempDir('openspec-webui-git-cfg-');
+  const project = realpathSync(await createProjectFixture('worktree-project'));
+  const gitArgs = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false'];
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: project });
+  execFileSync('git', [...gitArgs, 'add', '-A'], { cwd: project });
+  execFileSync('git', [...gitArgs, 'commit', '-q', '-m', 'init'], { cwd: project });
+  const feature = join(realpathSync(await createTempDir('openspec-webui-worktree-')), 'feature');
+  execFileSync('git', ['worktree', 'add', '-q', '-b', 'feature', feature], { cwd: project });
+  const runtime = await startServer();
+
+  try {
+    const id = await addProject(runtime.baseUrl, project);
+    const read = async () => (await apiJson(runtime.baseUrl, '/api/git-status', { headers: { 'X-Project-Id': id } })).body;
+
+    // A plain project: worktrees without bindings.
+    const plain = await read();
+    assert.deepEqual(
+      plain.worktrees.map((worktree: { path: string; branch: string; current: boolean }) => [worktree.path, worktree.branch, worktree.current]),
+      [[project, 'main', true], [feature, 'feature', false]],
+    );
+    assert.equal(plain.worktrees.some((worktree: object) => 'storeCheckout' in worktree), false);
+
+    // Declare a dedicated Store checkout and bind only the main worktree.
+    const checkout = realpathSync(await createTempDir('openspec-webui-store-checkout-'));
+    const config = join(project, 'openspec', 'config.yaml');
+    await writeFile(config, `${await readFile(config, 'utf8')}store:\n  id: team\n  checkout: dedicated\n`);
+    await mkdir(join(project, 'openspec', '.local'), { recursive: true });
+    await writeFile(
+      join(project, 'openspec', '.local', 'store-checkout.yaml'),
+      `version: 1\nstore: team\npath: ${checkout}\nproject: ${project}\n`,
+    );
+    // The server picks up the config change through its watcher.
+    for (let attempt = 0; attempt < 50 && (await read()).worktrees?.[0]?.storeCheckout === undefined; attempt += 1) {
+      await new Promise((resolveWait) => setTimeout(resolveWait, 100));
+    }
+
+    const dedicated = await read();
+    assert.deepEqual(
+      dedicated.worktrees.map((worktree: { storeCheckout?: unknown }) => worktree.storeCheckout),
+      [{ state: 'bound', path: checkout }, { state: 'unbound' }],
+    );
+  } finally {
+    await runtime.close();
+  }
+});
+
 test('project summaries API lists every registered project without a project header', async () => {
   process.env.XDG_CONFIG_HOME = await createTempDir('openspec-webui-server-config-');
   const alphaRoot = await createProjectFixture('alpha-project');
