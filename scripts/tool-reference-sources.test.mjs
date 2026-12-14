@@ -221,6 +221,15 @@ test('a changed global folder in a later skills version is reported by tool id',
   }]);
 });
 
+test('key order alone is not a change', () => {
+  // The stored file is written with sorted keys; a fresh build may not be.
+  const stored = { source: { skillsVersion: '1.9.1', openspecTag: 'v2.4.1' }, tools: { crush: { globalDir: '.crush/skills', kind: 'linked' } } };
+  const fresh = { source: { openspecTag: 'v2.4.1', skillsVersion: '1.9.1' }, tools: { crush: { kind: 'linked', globalDir: '.crush/skills' } } };
+  const diff = diffToolScopeSupport(stored, fresh);
+  assert.equal(diff.sourceChanged, false);
+  assert.deepEqual(diff.changed, []);
+});
+
 test('unreadable upstream semantics fail closed', () => {
   assert.throws(() => readSkillsAgentTable(capturedAgentsTs({ crushGlobal: 'resolveCrushDir()' })), /Unsupported globalSkillsDir expression for crush/);
   assert.throws(() => readSkillsAgentTable(capturedAgentsTs().replace("=== '.agents/skills';", "=== UNIVERSAL;")), /isUniversalAgent semantics changed/);

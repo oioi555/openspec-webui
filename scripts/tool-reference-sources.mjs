@@ -265,10 +265,22 @@ export function buildToolScopeSupport({ openspecTag, skillsVersion, toolIds, age
   return { source: { openspecTag, skillsVersion }, tools };
 }
 
+/** JSON with object keys sorted, so key order alone never reads as a change. */
+function sortedJson(value) {
+  const sort = (item) => {
+    if (Array.isArray(item)) return item.map(sort);
+    if (item && typeof item === 'object') {
+      return Object.fromEntries(Object.keys(item).sort().map((key) => [key, sort(item[key])]));
+    }
+    return item;
+  };
+  return JSON.stringify(sort(value));
+}
+
 export function diffToolScopeSupport(previous, next) {
   const before = previous?.tools ?? {};
   const after = next?.tools ?? {};
-  const json = (value) => JSON.stringify(value);
+  const json = sortedJson;
   return {
     sourceChanged: json(previous?.source ?? null) !== json(next?.source ?? null),
     from: previous?.source ?? null,
