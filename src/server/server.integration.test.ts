@@ -2985,12 +2985,13 @@ test('GET /api/git-status reports each project\'s own repository', async () => {
 
 test('GET /api/git-status lists worktrees and, for a dedicated Store checkout, each one\'s binding', async () => {
   process.env.XDG_CONFIG_HOME = await createTempDir('openspec-webui-git-cfg-');
-  const project = realpathSync(await createProjectFixture('worktree-project'));
+  // Native real paths: long names on Windows, as Git and the OpenSpec CLI report them.
+  const project = realpathSync.native(await createProjectFixture('worktree-project'));
   const gitArgs = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false'];
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: project });
   execFileSync('git', [...gitArgs, 'add', '-A'], { cwd: project });
   execFileSync('git', [...gitArgs, 'commit', '-q', '-m', 'init'], { cwd: project });
-  const feature = join(realpathSync(await createTempDir('openspec-webui-worktree-')), 'feature');
+  const feature = join(realpathSync.native(await createTempDir('openspec-webui-worktree-')), 'feature');
   execFileSync('git', ['worktree', 'add', '-q', '-b', 'feature', feature], { cwd: project });
   const runtime = await startServer();
 
@@ -3007,7 +3008,7 @@ test('GET /api/git-status lists worktrees and, for a dedicated Store checkout, e
     assert.equal(plain.worktrees.some((worktree: object) => 'storeCheckout' in worktree), false);
 
     // Declare a dedicated Store checkout and bind only the main worktree.
-    const checkout = realpathSync(await createTempDir('openspec-webui-store-checkout-'));
+    const checkout = realpathSync.native(await createTempDir('openspec-webui-store-checkout-'));
     const config = join(project, 'openspec', 'config.yaml');
     await writeFile(config, `${await readFile(config, 'utf8')}store:\n  id: team\n  checkout: dedicated\n`);
     await mkdir(join(project, 'openspec', '.local'), { recursive: true });

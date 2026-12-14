@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFile, execFileSync, type ExecFileException } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, test } from 'node:test';
 
 import type { GitStatusResponse } from '../shared/types.js';
@@ -231,13 +231,14 @@ test('parseGitWorktrees reads branches, detached and unborn heads, locks, and pr
     '',
   ].join('\0');
 
-  assert.deepEqual(parseGitWorktrees(stdout, '/repo'), [
-    { path: '/repo', branch: 'main', head: '1234567', current: true, locked: false, prunable: false },
-    { path: '/app feature', branch: 'feature/x', head: 'abcdef1', current: false, locked: true, prunable: false },
-    { path: '/tmp/detached', branch: null, head: 'fedcba9', current: false, locked: true, prunable: false },
-    { path: '/tmp/gone', branch: 'new', head: null, current: false, locked: false, prunable: true },
+  // Paths come back resolved for the platform (a drive letter on Windows).
+  assert.deepEqual(parseGitWorktrees(stdout, resolve('/repo')), [
+    { path: resolve('/repo'), branch: 'main', head: '1234567', current: true, locked: false, prunable: false },
+    { path: resolve('/app feature'), branch: 'feature/x', head: 'abcdef1', current: false, locked: true, prunable: false },
+    { path: resolve('/tmp/detached'), branch: null, head: 'fedcba9', current: false, locked: true, prunable: false },
+    { path: resolve('/tmp/gone'), branch: 'new', head: null, current: false, locked: false, prunable: true },
   ]);
-  assert.deepEqual(parseGitWorktrees('', '/repo'), []);
+  assert.deepEqual(parseGitWorktrees('', resolve('/repo')), []);
 });
 
 test('a repository with a linked worktree lists both, marking the one holding the project', async () => {
