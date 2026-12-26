@@ -128,7 +128,13 @@ export function readSupportedToolsTable(markdown, tag) {
 }
 
 // ---------------------------------------------------------------------------
-// vercel-labs/skills agent table (src/agents.ts at the bundled tag)
+// vercel-labs/skills agent table (at the bundled tag)
+
+/** Path of the agent table: skills 1.10.0 split `src/agents.ts` into `src/agents/`. */
+export function skillsAgentTablePath(skillsVersion) {
+  const [major, minor] = skillsVersion.split('.').map(Number);
+  return major > 1 || minor >= 10 ? 'src/agents/definitions.ts' : 'src/agents.ts';
+}
 
 /** Reviewed expressions the generic reader cannot evaluate. Anything else fails closed. */
 export const REVIEWED_GLOBAL_DIR_EXPRESSIONS = Object.freeze({
@@ -170,21 +176,21 @@ function readStringField(block, field) {
 }
 
 /**
- * Read `export const agents` from vercel-labs/skills `src/agents.ts` into the
+ * Read `export const agents` from the vercel-labs/skills agent table into the
  * shape `getSupportedAgents()` returns, plus `globalReadsCanonical`.
  */
 export function readSkillsAgentTable(source) {
   const start = source.indexOf('export const agents: Record<AgentType, AgentConfig> = {');
-  if (start < 0) throw new Error('skills agents.ts: agent table not found');
+  if (start < 0) throw new Error('skills agent table: declaration not found');
   const end = source.indexOf('\n};\n', start);
-  if (end < 0) throw new Error('skills agents.ts: agent table end not found');
+  if (end < 0) throw new Error('skills agent table: end not found');
   if (!/export function isUniversalAgent\(type: AgentType\): boolean \{\s*return agents\[type\]\.skillsDir === '\.agents\/skills';/.test(source)) {
-    throw new Error('skills agents.ts: isUniversalAgent semantics changed');
+    throw new Error('skills agent table: isUniversalAgent semantics changed');
   }
   const bases = readBaseDirs(source.slice(0, start));
   const body = source.slice(start, end);
   const headers = [...body.matchAll(/^  '?([a-z0-9-]+)'?: \{$/gm)];
-  if (headers.length === 0) throw new Error('skills agents.ts: no agents found');
+  if (headers.length === 0) throw new Error('skills agent table: no agents found');
   return headers.map((header, index) => {
     const id = header[1];
     const block = body.slice(header.index, headers[index + 1]?.index ?? body.length);
@@ -192,7 +198,7 @@ export function readSkillsAgentTable(source) {
     const projectSkillsDir = readStringField(block, 'skillsDir');
     const expression = /^    globalSkillsDir: (.+),$/m.exec(block)?.[1];
     if (!name || !projectSkillsDir || expression === undefined) {
-      throw new Error(`skills agents.ts: agent ${id} lacks displayName, skillsDir or globalSkillsDir`);
+      throw new Error(`skills agent table: agent ${id} lacks displayName, skillsDir or globalSkillsDir`);
     }
     return {
       id,
@@ -380,7 +386,7 @@ export async function prepareAnalysisInput({ tag, checkedAt, previousResearch = 
     config = readOpenSpecInstallerConfig(await fetchText(raw(OPENSPEC_REPO, tag, 'src/core/config.ts'), fetchImpl));
     skillsVersion = readBundledSkillsVersion(await fetchJson(raw(OPENSPEC_REPO, tag, 'package.json'), fetchImpl));
     skillsRevision = await tagCommit(SKILLS_REPO, `v${skillsVersion}`, fetchImpl);
-    agents = readSkillsAgentTable(await fetchText(raw(SKILLS_REPO, `v${skillsVersion}`, 'src/agents.ts'), fetchImpl));
+    agents = readSkillsAgentTable(await fetchText(raw(SKILLS_REPO, `v${skillsVersion}`, skillsAgentTablePath(skillsVersion)), fetchImpl));
   } catch (error) {
     notes.push(`release sources unavailable: ${error.message}`);
   }

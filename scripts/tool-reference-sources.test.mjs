@@ -13,10 +13,12 @@ import {
   installerAgent,
   legacySkillInvocations,
   openSpecToolIds,
+  prepareAnalysisInput,
   readBundledSkillsVersion,
   readOpenSpecInstallerConfig,
   readSkillsAgentTable,
   readSupportedToolsTable,
+  skillsAgentTablePath,
   supportedToolsPage,
   parseReleaseTag,
   releaseNotesUrl,
@@ -30,7 +32,7 @@ const OFFICIAL_TOOL_DATASET = validateOfficialToolDataset(jsonFixture('openspec-
 const SHARED_AGENTS_RESEARCH_DATASET = validateResearchDataset(jsonFixture('shared-agents-research-v1.14.0.json'), OFFICIAL_TOOL_DATASET);
 const fixture = (name) => readFile(new URL(`./fixtures/tool-reference/${name}`, import.meta.url), 'utf8');
 
-// Captured shape of vercel-labs/skills src/agents.ts (trimmed): a universal
+// Captured shape of the vercel-labs/skills agent table (trimmed): a universal
 // agent, a linked agent with an env override, a project-only agent, a
 // universal-project agent with its own global folder, and the universal target.
 function capturedAgentsTs({ crushGlobal = "join(home, '.config/crush/skills')" } = {}) {
@@ -240,6 +242,27 @@ test('unreadable upstream semantics fail closed', () => {
   assert.equal(readBundledSkillsVersion({ dependencies: { skills: '1.8.1' } }), '1.8.1');
   assert.throws(() => readBundledSkillsVersion({ dependencies: { skills: '^1.8.1' } }), /exact skills version/);
   assert.throws(() => readBundledSkillsVersion({ dependencies: {} }), /exact skills version/);
+});
+
+test('the agent table is fetched from where the bundled skills version keeps it', async () => {
+  assert.equal(skillsAgentTablePath('1.8.1'), 'src/agents.ts');
+  assert.equal(skillsAgentTablePath('1.9.1'), 'src/agents.ts');
+  assert.equal(skillsAgentTablePath('1.10.0'), 'src/agents/definitions.ts');
+  assert.equal(skillsAgentTablePath('2.0.0'), 'src/agents/definitions.ts');
+
+  for (const [skillsVersion, path] of [['1.9.1', 'src/agents.ts'], ['1.10.1', 'src/agents/definitions.ts']]) {
+    const raw = 'https://raw.githubusercontent.com';
+    const sources = {
+      [`${raw}/Fission-AI/OpenSpec/v2.4.2/src/core/config.ts`]: CAPTURED_CONFIG_TS,
+      [`${raw}/Fission-AI/OpenSpec/v2.4.2/package.json`]: JSON.stringify({ dependencies: { skills: skillsVersion } }),
+      [`${raw}/vercel-labs/skills/v${skillsVersion}/${path}`]: capturedAgentsTs(),
+      'https://api.github.com/repos/Fission-AI/OpenSpec/commits/v2.4.2': '{"sha":"openspec-sha"}',
+      [`https://api.github.com/repos/vercel-labs/skills/commits/v${skillsVersion}`]: '{"sha":"skills-sha"}',
+    };
+    const fetchImpl = async (url) => (url in sources ? new Response(sources[url]) : new Response('', { status: 404 }));
+    const input = await prepareAnalysisInput({ tag: 'v2.4.2', checkedAt: '2026-12-26', fetchImpl });
+    assert.deepEqual(input.notes.filter((note) => note.startsWith('release sources unavailable')), [], skillsVersion);
+  }
 });
 
 async function v2Input({ scopeAvailable = true } = {}) {

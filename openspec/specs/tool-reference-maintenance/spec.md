@@ -43,7 +43,7 @@ The maintenance workflow SHALL build its candidate set from OpenSpec's official 
 
 #### Scenario: Vercel candidates come from shared-path agents
 - **WHEN** the workflow reads the `vercel-labs/skills` Supported Agents source
-- **THEN** it uses `src/agents.ts` entries whose `skillsDir === '.agents/skills'`
+- **THEN** it uses the agent table entries whose `skillsDir === '.agents/skills'`
 
 #### Scenario: Exact id takes precedence over an alias
 - **WHEN** a research client id matches an official tool id exactly and also has an alias entry
@@ -164,3 +164,19 @@ The maintenance workflow SHALL record, for each official tool id, whether the to
 - **WHEN** a later OpenSpec release bundles a `skills` version that changes a tool's global folder
 - **THEN** the dry-run diff reports the changed folder for that tool id
 - **AND** the packaged data changes only after the approved write
+
+### Requirement: Read the agent table where the bundled skills version keeps it
+The maintenance workflow SHALL read the `vercel-labs/skills` agent table from the path used by the `skills` version that the selected OpenSpec release bundles: `src/agents/definitions.ts` for `1.10.0` and later, `src/agents.ts` for earlier versions. When the table is not at that path, the workflow SHALL report scope support as unavailable and SHALL refuse the write.
+
+#### Scenario: Release bundles skills 1.10.0 or later
+- **WHEN** the caller selects `v2.4.2`, whose `package.json` declares `skills` `1.10.1`
+- **THEN** the workflow reads `src/agents/definitions.ts` at `skills@1.10.1`
+
+#### Scenario: Release bundles an earlier skills version
+- **WHEN** the caller selects `v2.4.1`, whose `package.json` declares `skills` `1.9.1`
+- **THEN** the workflow reads `src/agents.ts` at `skills@1.9.1`
+
+#### Scenario: Agent table is not at the expected path
+- **WHEN** the agent table cannot be retrieved from the path for the bundled version
+- **THEN** the analysis names the failed source and reports scope support as unavailable
+- **AND** the packaged data stays unchanged
