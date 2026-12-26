@@ -11,6 +11,40 @@ export interface FileChangeEvent {
 }
 
 /**
+ * True for a file directly inside an active or archived change directory. The
+ * app shows all of these as change documents or Other Files.
+ */
+function isChangeRootFile(parts: string[]): boolean {
+  return parts[0] === 'changes' && parts.length === (parts[1] === 'archive' ? 4 : 3);
+}
+
+/**
+ * True for paths the watcher skips. Only the part below the watched directory
+ * counts: the project itself may lie below a dot folder or `node_modules`.
+ */
+function isIgnoredPath(openspecPath: string, path: string): boolean {
+  const relativePath = relative(openspecPath, path);
+  if (relativePath === '') {
+    return false;
+  }
+
+  const parts = relativePath.split(sep);
+  if (parts.includes('node_modules')) {
+    return true;
+  }
+  if (isChangeRootFile(parts) && parts.at(-1) === '.openspec.yaml') {
+    return false;
+  }
+  return parts.some((part) => part.startsWith('.'));
+}
+
+/** True for files the app shows, so a change to them needs a refresh. */
+function isRelevantFile(parts: string[]): boolean {
+  const isConfigFile = parts.length === 1 && (parts[0] === 'config.yaml' || parts[0] === 'config.yml');
+  return isConfigFile || parts.at(-1)!.endsWith('.md') || isChangeRootFile(parts);
+}
+
+/**
  * Create a file watcher for an OpenSpec directory
  */
 export function createFileWatcher(
@@ -18,10 +52,7 @@ export function createFileWatcher(
   onChange: FileChangeHandler
 ): FSWatcher {
   const watcher = chokidar.watch(openspecPath, {
-    ignored: [
-      /(^|[\/\\])\../, // Ignore dotfiles
-      /node_modules/,
-    ],
+    ignored: (path: string) => isIgnoredPath(openspecPath, path),
     persistent: true,
     ignoreInitial: true,
     awaitWriteFinish: {
@@ -33,9 +64,8 @@ export function createFileWatcher(
   const handleFileEvent = (eventType: 'add' | 'change' | 'unlink') => (filePath: string) => {
     const relativePath = relative(openspecPath, filePath);
     const parts = relativePath.split(sep);
-    const isConfigFile = parts[0] === 'config.yaml';
 
-    if (!filePath.endsWith('.md') && !isConfigFile) {
+    if (!isRelevantFile(parts)) {
       return;
     }
 
@@ -52,10 +82,8 @@ export function createFileWatcher(
       } else {
         entityId = parts[1]; // active change name
       }
-    } else if (parts[0] === 'project.md' || parts[0] === 'AGENTS.md' || parts[0] === 'config.yaml') {
-      affectedEntity = 'project';
     } else {
-      // Unsupported markdown file, treat as project
+      // Config files, project.md, AGENTS.md and any other markdown file
       affectedEntity = 'project';
     }
 

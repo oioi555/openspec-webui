@@ -34,6 +34,7 @@ const testFiles = [
   'src/server/tool-integration-detection.test.ts',
   'src/server/tool-compatibility-reference.test.ts',
   'src/server/tool-reference-data.test.ts',
+  'src/watcher/file-watcher.test.ts',
   'src/cli/program.test.ts',
   'scripts/dev-args.test.mjs',
   'scripts/tool-reference-maintenance.test.mjs',
