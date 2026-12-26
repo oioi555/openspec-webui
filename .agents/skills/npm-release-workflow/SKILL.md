@@ -14,7 +14,7 @@ assistant never runs `npm publish` in the normal flow.
 Always treat releases as exactly these 3 phases:
 
 - Phase 1: prepare (local: bump, licenses, verify, release notes, release commit)
-- Phase 2: ship (push commit, push tag, watch the release workflow)
+- Phase 2: ship (push commit, wait for CI, push tag, watch the release workflow)
 - Phase 3: verify (npm `latest` and GitHub Release)
 
 Pause after Phase 1 and ask before pushing: pushing the tag is the irreversible
@@ -74,7 +74,7 @@ npm trust list openspec-webui
 - Release notes: .github/release-notes/v<version>.md
 - Release commit: <sha>
 
-Next: Phase 2 pushes main and tag v<version>, which publishes to npm.
+Next: Phase 2 pushes main, waits for CI, and then pushes tag v<version>, which publishes to npm.
 ```
 
 If any step fails, stop and show the failing command and error.
@@ -84,8 +84,15 @@ If any step fails, stop and show the failing command and error.
 Only after the user confirms.
 
 1. `git push origin main` (main first; the workflow rejects tags not on `origin/main`).
-2. `git tag v<version>` on the release commit (check it does not already exist: `git tag -l v<version>`), then `git push origin v<version>`.
-3. Find and watch the run:
+2. Wait for CI on the release commit, including the Windows jobs. The release workflow does not check it: v2.1.0 was published while CI was failing.
+   ```bash
+   CI_ID=$(gh run list --workflow ci.yml --commit "$(git rev-parse HEAD)" \
+     --json databaseId --jq '.[0].databaseId')
+   gh run watch "$CI_ID" --exit-status
+   ```
+   If `CI_ID` is empty, wait a few seconds and query again. If CI fails, stop before tagging: nothing is published yet, so fix it in a new commit on `main` and wait for CI again.
+3. `git tag v<version>` on the release commit (check it does not already exist: `git tag -l v<version>`), then `git push origin v<version>`.
+4. Find and watch the run:
    ```bash
    RUN_ID=$(gh run list --workflow release.yml --event push --limit 20 \
      --json databaseId,headBranch,status \
@@ -93,7 +100,7 @@ Only after the user confirms.
    gh run watch "$RUN_ID" --exit-status
    ```
    If `RUN_ID` is empty, the run has not registered yet; wait a few seconds and query again. Never fall back to the newest run of another tag.
-4. On failure, show `gh run view <run-id> --log-failed` and stop. Typical causes:
+5. On failure, show `gh run view <run-id> --log-failed` and stop. Typical causes:
    - `guard` failed → fix in a new commit only if the version is not yet on npm; never move a pushed tag without asking.
    - `publish` failed with 403/404/ENEEDAUTH → trusted publisher fields on npmjs.com are wrong or missing (see setup). Fix them, then `gh run rerun <run-id> --failed`.
    - `github-release` failed → `gh run rerun <run-id> --failed`; re-runs skip the publish when the version is already on npm and skip an existing Release.
@@ -149,6 +156,18 @@ Example:
 **Full Changelog**: https://github.com/oioi555/openspec-webui/compare/v2.0.0...v2.1.0
 ```
 
+## Changing the workflows
+
+Rehearse changes to `ci.yml` or `release.yml` on GitHub before they reach `main`. Nothing is published:
+
+1. In a temporary clone, create a branch such as `test/<topic>` and make both workflows run on pushes to it. Keep the file name `release.yml`, because the trusted publisher is bound to it.
+2. In `release.yml`, for the test branch only:
+   - run the guard with `--tag v<latest released version>`, so the guard and GitHub Release jobs pass without creating anything;
+   - remove the `if` that skips the publish job, and set an unpublished prerelease version with `npm version <x.y.z-dryrun.0> --no-git-tag-version`;
+   - publish with `npm publish --access public --dry-run --tag dryrun-test --loglevel verbose`. This performs the real OIDC token exchange and skips the upload. Check the log for `oidc Successfully retrieved and set token`.
+3. Before pushing the branch, check that every `npm publish` in it has `--dry-run`.
+4. Watch both runs, confirm that npm and GitHub Releases are unchanged, and delete the branch.
+
 ## Manual fallback (only when OIDC publishing is broken)
 
 Use only if the workflow cannot publish (for example npm or GitHub OIDC outage)
@@ -166,7 +185,7 @@ and the user explicitly chooses the fallback. Phase 1 is unchanged.
 ## Safety rules
 
 - Never push the tag without the user's go-ahead after Phase 1.
-- Never push the tag before `main` contains the release commit.
+- Never push the tag before `main` contains the release commit and CI has passed on it.
 - Never move, delete, or re-push a tag that has been pushed without asking.
 - Never add an `NPM_TOKEN` secret or a token to `.npmrc` for CI publishing.
 - Never run `npm publish` in the normal flow; never perform interactive npm auth for the user.
