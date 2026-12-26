@@ -57,9 +57,9 @@
 {#if commands.length > 0}
   <div class="flex max-w-full flex-wrap items-center gap-1.5">
     {#each commands as command (command)}
-      {@const choices = getChoices(command)}
-      {@const meta = getWorkflowMetadata(command)}
-      {@const label = t((m as unknown as Record<string, () => string>)[meta.labelMessageId])}
+      {const choices = $derived(getChoices(command))}
+      {const meta = $derived(getWorkflowMetadata(command))}
+      {const label = $derived(t((m as unknown as Record<string, () => string>)[meta.labelMessageId]))}
 
       {#if choices.length === 0}
         <!-- Zero candidates: skip this chip entirely -->
@@ -95,7 +95,7 @@
             </DropdownMenu.Label>
 
             {#each choices as choice (choice.key)}
-              {@const toolsLabel = choice.tools.join(', ')}
+              {const toolsLabel = $derived(choice.tools.join(', '))}
               <DropdownMenu.Item
                 onSelect={() => {
                   void copyText(choice.text);

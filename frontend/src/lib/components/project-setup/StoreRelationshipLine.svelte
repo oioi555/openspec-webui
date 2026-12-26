@@ -177,7 +177,7 @@
         <!-- Pointer store segment -->
         {#if dedicatedStoreLine}
           <!-- Dedicated checkout or invalid declaration: resolved by the CLI, never the registered checkout -->
-          {@const declaredStoreId = storeRelationship?.pointerStoreId ?? null}
+          {const declaredStoreId = $derived(storeRelationship?.pointerStoreId ?? null)}
           {#if dedicatedStoreLine.kind === 'bound'}
             <Store class="h-4 w-4 shrink-0 text-primary" />
             <div class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -306,7 +306,7 @@
         <Collapsible.Content>
           <div class="border-t border-border/50 px-4 py-3 space-y-2">
             {#each storeRelationship.referenceStoreIds as refStoreId}
-              {@const refRow = mergedRows.find((r) => r.storeId === refStoreId) ?? null}
+              {const refRow = $derived(mergedRows.find((r) => r.storeId === refStoreId) ?? null)}
               {#if refRow}
                 <div class="flex items-center justify-between gap-3">
                   <div class="flex min-w-0 items-center gap-2">

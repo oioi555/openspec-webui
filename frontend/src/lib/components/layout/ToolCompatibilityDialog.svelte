@@ -76,7 +76,7 @@
 {/snippet}
 
 {#snippet scopeDetails(toolId: string)}
-  {@const entry = scopeSupportFor(reference?.scopeSupport, toolId)}
+  {const entry = $derived(scopeSupportFor(reference?.scopeSupport, toolId))}
   {#if !entry}
     <span class="text-sm text-muted-foreground">—</span>
   {:else if entry.kind === 'universal'}

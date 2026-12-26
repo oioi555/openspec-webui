@@ -62,7 +62,7 @@ test('search panel preserves clear control, result navigation, and change-kind s
   assert.match(source, /\{#if searchStore\.query \|\| searchStore\.results\.length > 0\}/);
   assert.match(source, /onclick=\{\(\) => searchStore\.clear\(\)\}/);
   assert.match(source, /searchStore\.openResult\(result, \{ confirmed: !uiPreferencesStore\.previewTabsEnabled \|\| event\.ctrlKey \}\)/);
-  assert.match(source, /\{@const resultPath = searchStore\.pathForResult\(result\)\}/);
+  assert.match(source, /\{const resultPath = \$derived\(searchStore\.pathForResult\(result\)\)\}/);
   assert.match(source, /archivedChanges\.value\.some\(\(change\) => change\.name === result\.name\)/);
   assert.match(source, /activeChanges\.value\.some\(\(change\) => change\.name === result\.name\)/);
   assert.match(source, /active=\{tabStore\.activeTab\?\.path === resultPath\}/);
@@ -82,7 +82,7 @@ test('search panel applies trailing validation icons only for resolved active ch
   assert.match(source, /deriveValidationTargetSummary\(validationStore, \{ type: 'spec', name: result\.name \}\)\.state/);
   assert.match(source, /deriveValidationTargetSummary\(validationStore, \{ type: 'change', name: result\.name \}\)\.state/);
   assert.match(source, /return deriveValidationListIconState\(entityKind, 'unknown'\)/);
-  assert.match(source, /\{@const validationStatus = validationStatusForResult\(result, entityKind\)\}/);
+  assert.match(source, /\{const validationStatus = \$derived\(validationStatusForResult\(result, entityKind\)\)\}/);
   assert.match(source, /<ExplorerListItemButton[\s\S]*\{validationStatus\}/);
 });
 

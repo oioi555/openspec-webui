@@ -604,7 +604,7 @@
       {#if change}
         <div class="mt-2 flex flex-wrap items-center gap-3 text-muted-foreground">
           {#if change.lastModified}
-            {@const lastModifiedLabel = formatDate(change.lastModified)}
+            {const lastModifiedLabel = $derived(formatDate(change.lastModified))}
             <span class="inline-flex min-w-0 max-w-full items-center gap-1" title={lastModifiedLabel}>
               <Calendar class="h-3.5 w-3.5 shrink-0" />
               <span class="truncate whitespace-nowrap">{lastModifiedLabel}</span>
@@ -737,7 +737,7 @@
         {:else if isOtherActive}
           <div class="flex flex-col gap-3">
             {#each change.otherFiles as otherFile}
-              {@const revisionsFile = parseRevisionsFile(otherFile)}
+              {const revisionsFile = $derived(parseRevisionsFile(otherFile))}
               <Collapsible.Root
                 open={otherFileOpenStates[otherFile.path] ?? false}
                 onOpenChange={(open) => (otherFileOpenStates[otherFile.path] = open)}

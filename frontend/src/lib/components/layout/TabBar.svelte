@@ -125,12 +125,12 @@
     -->
     <div class="flex min-w-full h-12 items-end pl-2" role="tablist">
       {#each tabStore.tabs as tab, index (tab.id)}
-        {@const iconDef = getTabIcon(tab, archivedChangeNames)}
-        {@const isActive = tabStore.activeTabId === tab.id}
-        {@const isHome = isHomeTab(tab)}
-        {@const isPinned = tab.pinned ?? false}
-        {@const isPreview = tab.preview === true}
-        {@const visibleLabel = tab.type === 'change' ? formatChangeName(tab.name) : tab.type === 'dashboard' ? FIXED_LABELS.common.dashboard : tab.name}
+        {const iconDef = $derived(getTabIcon(tab, archivedChangeNames))}
+        {const isActive = $derived(tabStore.activeTabId === tab.id)}
+        {const isHome = $derived(isHomeTab(tab))}
+        {const isPinned = $derived(tab.pinned ?? false)}
+        {const isPreview = $derived(tab.preview === true)}
+        {const visibleLabel = $derived(tab.type === 'change' ? formatChangeName(tab.name) : tab.type === 'dashboard' ? FIXED_LABELS.common.dashboard : tab.name)}
 
         <ContextMenu.Root>
           <button
@@ -158,7 +158,7 @@
             <iconDef.icon class="h-4 w-4 shrink-0 {iconDef.color}" />
 
             <!-- Tab name (formatted: date prefix removed for changes) -->
-            <span class:italic={isPreview} class="truncate">{visibleLabel}</span>
+            <span class={['truncate', isPreview && 'italic']}>{visibleLabel}</span>
 
             <!-- Right slot: Pin icon (pinned, clickable to unpin) or Close button -->
             {#if isPinned}

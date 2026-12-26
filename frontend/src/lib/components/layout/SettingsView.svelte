@@ -656,8 +656,8 @@
 
       <div class="space-y-4 p-4">
         {#snippet commandRow(command: WorkflowCommand)}
-          {@const isAvailable = availabilityReady && commandPreferencesStore.availability.workflows.includes(command)}
-          {@const meta = getWorkflowMetadata(command)}
+          {const isAvailable = $derived(availabilityReady && commandPreferencesStore.availability.workflows.includes(command))}
+          {const meta = $derived(getWorkflowMetadata(command))}
           <div class="flex items-center justify-between gap-4 px-4 py-3 text-sm">
             <div>
               <div class="font-medium text-foreground">{t((m as unknown as Record<string, () => string>)[meta.labelMessageId])}</div>
@@ -903,7 +903,7 @@
                 </div>
               </dl>
 
-              {@const updateCommand = getUpdateCommand(tool.id, tool.status)}
+              {const updateCommand = $derived(getUpdateCommand(tool.id, tool.status))}
               <div>
                 <div class="text-xs uppercase tracking-wide text-muted-foreground">{t(m.settings_versions_update_command)}</div>
                 {#if updateCommand}
@@ -940,11 +940,11 @@
 
           <InsetPanel class="space-y-3">
           {#if usesMachineSkills}
-          {@const machineStatus = projectVersionSnapshot?.machineSkills.status ?? 'unknown'}
-          {@const machineEdits = {
+          {const machineStatus = $derived(projectVersionSnapshot?.machineSkills.status ?? 'unknown')}
+          {const machineEdits = $derived({
             edited: projectVersionSnapshot?.machineSkills.editedFiles ?? [],
             unverified: projectVersionSnapshot?.machineSkills.unverifiedFiles ?? [],
-          }}
+          })}
           <div>
             <h4 class="font-medium text-foreground">{t(m.settings_versions_after_updating)}</h4>
             <p class="mt-1 text-sm text-muted-foreground">{t(m.settings_versions_post_update_description_v2)}</p>
@@ -998,9 +998,9 @@
             {#if projectStore.projects.length > 0}
               <ul class="mt-2 divide-y divide-border overflow-hidden rounded-md border border-border bg-secondary/50">
                 {#each projectStore.projects as project (project.path)}
-                  {@const entry = projectVersionSnapshot?.projects.find((p: { path: string }) => p.path === project.path)}
-                  {@const status = entry?.status ?? 'unknown'}
-                  {@const command = getProjectCommand(project.path, status)}
+                  {const entry = $derived(projectVersionSnapshot?.projects.find((p: { path: string }) => p.path === project.path))}
+                  {const status = $derived(entry?.status ?? 'unknown')}
+                  {const command = $derived(getProjectCommand(project.path, status))}
                   <li class="px-4 py-3 text-sm" title={project.path}>
                     <div class="flex items-center gap-2">
                       <span class={`h-2 w-2 shrink-0 rounded-full ${getProjectStatusDotClass(status)}`} aria-hidden="true"></span>
@@ -1046,9 +1046,9 @@
             {#if projectStore.projects.length > 0}
               <ul class="mt-2 divide-y divide-border overflow-hidden rounded-md border border-border bg-secondary/50">
                 {#each projectStore.projects as project (project.path)}
-                  {@const entry = projectVersionSnapshot?.projects.find((p: { path: string }) => p.path === project.path)}
-                  {@const status = entry?.status ?? 'unknown'}
-                  {@const generationVersion = entry?.generationVersion ?? null}
+                  {const entry = $derived(projectVersionSnapshot?.projects.find((p: { path: string }) => p.path === project.path))}
+                  {const status = $derived(entry?.status ?? 'unknown')}
+                  {const generationVersion = $derived(entry?.generationVersion ?? null)}
                   <li class="flex items-center gap-2 px-4 py-3 text-sm" title={project.path}>
                     <span class={`h-2 w-2 shrink-0 rounded-full ${getProjectStatusDotClass(status)}`} aria-hidden="true"></span>
                     <span class="min-w-0 flex-1 truncate text-foreground">{project.path}</span>

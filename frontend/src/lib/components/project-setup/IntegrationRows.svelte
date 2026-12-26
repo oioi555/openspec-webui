@@ -58,7 +58,7 @@
 
 <div class="mt-2 divide-y divide-border overflow-hidden rounded-md border border-border bg-secondary/50">
   {#each rows as integration (integration.scope + integration.tool + integration.source)}
-    {@const scopeKind = integrationScopeKind(integration, toolNames, scopeSupport)}
+    {const scopeKind = $derived(integrationScopeKind(integration, toolNames, scopeSupport))}
     <div class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2">

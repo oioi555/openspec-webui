@@ -551,8 +551,8 @@
     {:else}
       <div class="flex flex-col gap-2 p-4">
         {#each sortedActiveChanges as change}
-          {@const changeCommands = changeCommandsFor(change)}
-          {@const validationStatus = validationStatusForActiveChange(change.name)}
+          {const changeCommands = $derived(changeCommandsFor(change))}
+          {const validationStatus = $derived(validationStatusForActiveChange(change.name))}
           <ItemContextMenu
             items={createItemContextMenuItems({
               kind: 'active-change',
@@ -587,7 +587,7 @@
                       </div>
                       <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
                         {#if changeUpdatedAt(change)}
-                          {@const updatedAtLabel = formatDashboardDate(changeUpdatedAt(change))}
+                          {const updatedAtLabel = $derived(formatDashboardDate(changeUpdatedAt(change)))}
                           <span class="inline-flex min-w-0 max-w-full items-center gap-1" title={updatedAtLabel}>
                             <Calendar class="h-3.5 w-3.5 shrink-0" />
                             <span class="truncate whitespace-nowrap">{updatedAtLabel}</span>
@@ -645,7 +645,7 @@
       </SectionHeader>
       <div class="grid gap-2 p-4 sm:grid-cols-2 xl:grid-cols-3">
         {#each sortedRecentActivity as item}
-          {@const validationStatus = validationStatusForRecentActivity(item)}
+          {const validationStatus = $derived(validationStatusForRecentActivity(item))}
           <ItemContextMenu
             items={createItemContextMenuItems(
               item.kind === 'spec'
@@ -673,7 +673,7 @@
                   <div class="truncate font-medium text-foreground" title={item.title}>{item.title}</div>
                   <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     {#if item.date}
-                      {@const itemDateLabel = formatDashboardDate(item.date)}
+                      {const itemDateLabel = $derived(formatDashboardDate(item.date))}
                       <span class="inline-flex min-w-0 max-w-full items-center gap-1" title={itemDateLabel}>
                         <Calendar class="h-3 w-3 shrink-0" />
                         <span class="truncate whitespace-nowrap">{itemDateLabel}</span>

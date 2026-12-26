@@ -57,7 +57,7 @@
   emptyMessage={m.explorer_no_archived_changes()}
 >
   {#each sortedChanges as change, index}
-    {@const changePath = `/changes/${encodeURIComponent(change.name)}`}
+    {const changePath = $derived(`/changes/${encodeURIComponent(change.name)}`)}
     <ExplorerSectionItem
       path={changePath}
       section="archive"

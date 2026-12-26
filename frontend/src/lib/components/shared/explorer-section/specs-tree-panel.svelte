@@ -183,8 +183,8 @@
         onkeydown={handleKeydown}
       >
         {#each rows as row, index (row.node.path)}
-          {@const spec = row.node.spec}
-          {@const isActive = spec !== null && spec.name === activeSpecName}
+          {const spec = $derived(row.node.spec)}
+          {const isActive = $derived(spec !== null && spec.name === activeSpecName)}
           <div
             role="treeitem"
             aria-level={row.level}

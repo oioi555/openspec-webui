@@ -19,7 +19,7 @@
   class={cn('flex flex-col items-center justify-center px-4 py-8 text-center text-sm text-muted-foreground', className)}
 >
   {#if icon}
-    {@const Icon = icon}
+    {const Icon = $derived(icon)}
     <Icon class="mb-3 h-10 w-10 opacity-50" />
   {/if}
 

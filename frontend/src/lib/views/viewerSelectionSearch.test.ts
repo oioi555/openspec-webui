@@ -173,7 +173,7 @@ test('ChangeViewer renders Other Files under the isOtherActive branch with colla
   );
   assert.match(
     source,
-    /\{@const revisionsFile = parseRevisionsFile\(otherFile\)\}[\s\S]*\{#if revisionsFile\}[\s\S]*\{#each revisionsFile\.revisions as revision\}/,
+    /\{const revisionsFile = \$derived\(parseRevisionsFile\(otherFile\)\)\}[\s\S]*\{#if revisionsFile\}[\s\S]*\{#each revisionsFile\.revisions as revision\}/,
     'Parsed revisions.json files must render as revision cards before generic JSON fallback',
   );
 

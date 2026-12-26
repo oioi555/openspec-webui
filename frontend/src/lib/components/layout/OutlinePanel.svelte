@@ -179,7 +179,7 @@
       </span>
     {/if}
     {#if activeProjectPath && localFileAction(uiPreferencesStore) === 'editor'}
-      {@const root = activeProjectPath}
+      {const root = $derived(activeProjectPath)}
       <button
         type="button"
         class="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
@@ -222,7 +222,7 @@
       <nav aria-label={t(m.outline_title)} class="py-1.5">
         <ul>
           {#each outline.entries as entry (entry.id)}
-            {@const isCurrent = outlineStore.currentId === entry.id}
+            {const isCurrent = $derived(outlineStore.currentId === entry.id)}
             <li>
               <button
                 type="button"

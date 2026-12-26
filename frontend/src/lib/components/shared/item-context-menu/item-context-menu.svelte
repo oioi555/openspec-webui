@@ -18,7 +18,7 @@
     {#each items as item (item.label)}
       <ContextMenu.Item onSelect={item.onSelect}>
         {#if item.icon}
-          {@const Icon = item.icon}
+          {const Icon = $derived(item.icon)}
           <Icon class="h-4 w-4" />
         {/if}
 

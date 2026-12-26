@@ -182,10 +182,10 @@
     {#if searchStore.results.length > 0}
       <div>
         {#each searchStore.results as result}
-          {@const resultPath = searchStore.pathForResult(result)}
-          {@const entityKind = entityKindForResult(result)}
-          {@const validationStatus = validationStatusForResult(result, entityKind)}
-          {@const previewText = previewTextForResult(result)}
+          {const resultPath = $derived(searchStore.pathForResult(result))}
+          {const entityKind = $derived(entityKindForResult(result))}
+          {const validationStatus = $derived(validationStatusForResult(result, entityKind))}
+          {const previewText = $derived(previewTextForResult(result))}
           <ExplorerListItemButton
             items={menuItemsForResult(result)}
             kind={entityKind}

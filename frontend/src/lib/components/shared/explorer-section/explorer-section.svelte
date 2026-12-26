@@ -82,7 +82,7 @@
 
 {#snippet headerLabel()}
   {#if icon}
-    {@const Icon = icon}
+    {const Icon = $derived(icon)}
     <Icon class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
   {/if}
 

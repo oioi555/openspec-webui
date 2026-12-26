@@ -553,7 +553,7 @@ test('Dashboard recent activity rows render right-aligned status indicators inst
 
   assert.match(
     loopBody,
-    /\{@const validationStatus = validationStatusForRecentActivity\(item\)\}/,
+    /\{const validationStatus = \$derived\(validationStatusForRecentActivity\(item\)\)\}/,
     'recent activity loop should derive a compact validation status per item',
   );
   assert.match(

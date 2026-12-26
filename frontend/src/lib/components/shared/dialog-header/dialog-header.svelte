@@ -34,7 +34,7 @@
 >
   <div class="min-w-0 flex items-start gap-3">
     {#if icon}
-      {@const Icon = icon}
+      {const Icon = $derived(icon)}
       <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <Icon class="h-5 w-5" />
       </div>

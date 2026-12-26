@@ -1,4 +1,4 @@
-import { tick } from 'svelte';
+import { tick, untrack } from 'svelte';
 import { tabStore } from './tabs.svelte.ts';
 import { pickCurrentEntry, selectOutline, type OutlineContent, type OutlineEntry } from './outlineCore';
 
@@ -73,7 +73,9 @@ function createOutlineStore() {
 
     /** Publish the outline of a tab; content for inactive tabs is kept but not shown. */
     publish(tabId: string, content: OutlineContent) {
-      state.contents = { ...state.contents, [tabId]: content };
+      // Viewers publish from an effect. Reading `contents` there without
+      // `untrack` would make that effect depend on the value it writes.
+      state.contents = { ...untrack(() => state.contents), [tabId]: content };
       scheduleUpdate();
     },
 

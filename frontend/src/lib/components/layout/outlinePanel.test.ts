@@ -73,6 +73,12 @@ test('Change viewer publishes the shown file or delta outline, Affected Specs, a
   assert.match(source, /revealDelta\(index\)\.then\(\(\) => outlineStore\.scrollTo\(deltaElementId\(focusDelta\.capability\), 'auto'\)\)/);
 });
 
+test('Publishing an outline from an effect does not make the effect depend on the outline contents', async () => {
+  const source = await read('../../state/outline.svelte.ts');
+
+  assert.match(source, /state\.contents = \{ \.\.\.untrack\(\(\) => state\.contents\), \[tabId\]: content \};/);
+});
+
 test('Main viewer hands its scroll container to the outline store', async () => {
   const source = await read('./MainViewer.svelte');
   assert.match(source, /return outlineStore\.attachScrollRoot\(scrollRoot\);/);

@@ -252,8 +252,8 @@
     <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
       <div class="flex flex-wrap items-center gap-1.5" aria-label={t(m.validation_summary)}>
           {#each FILTER_STATUSES as status}
-            {@const visual = getValidationStatusVisual(status)}
-            {@const count = statusCount(status)}
+            {const visual = $derived(getValidationStatusVisual(status))}
+            {const count = $derived(statusCount(status))}
             <button
               type="button"
               role="checkbox"
@@ -334,8 +334,8 @@
       {:else}
         <div>
           {#each filteredAttentionItems() as item}
-            {@const issue = primaryIssue(item)}
-            {@const itemPath = getValidationItemPath(item)}
+            {const issue = $derived(primaryIssue(item))}
+            {const itemPath = $derived(getValidationItemPath(item))}
             <ExplorerListItemButton
               items={contextMenuItems(item)}
               kind={entityKindForItem(item.type)}

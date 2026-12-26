@@ -491,7 +491,7 @@ software or this license, under any kind of legal claim.***
 
 The following npm package may be included in this product:
 
- - ws@8.23.2
+ - ws@8.23.4
 
 This package contains the following license:
 
@@ -1073,7 +1073,7 @@ SOFTWARE.
 
 The following npm package may be included in this product:
 
- - fastify@5.12.8
+ - fastify@5.12.10
 
 This package contains the following license:
 

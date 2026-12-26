@@ -202,7 +202,7 @@
       </h1>
       <div class="mt-2 flex flex-wrap items-center gap-3 text-muted-foreground">
         {#if spec?.lastModified}
-          {@const lastModifiedLabel = formatDate(spec.lastModified)}
+          {const lastModifiedLabel = $derived(formatDate(spec.lastModified))}
           <span class="inline-flex min-w-0 max-w-full items-center gap-1" title={lastModifiedLabel}>
             <Calendar class="h-3.5 w-3.5 shrink-0" />
             <span class="truncate whitespace-nowrap">{lastModifiedLabel}</span>

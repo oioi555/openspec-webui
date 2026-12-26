@@ -56,15 +56,15 @@
 </script>
 
 {#snippet fileRow(file: GitFileChange)}
-  {@const kind = KINDS[file.kind]}
-  {@const parts = splitGitPath(file.path)}
+  {const kind = $derived(KINDS[file.kind])}
+  {const parts = $derived(splitGitPath(file.path))}
   <span class={cn('w-3 shrink-0 text-center font-mono font-semibold', kind.tone)} role="img" aria-label={t(kind.label)}>{kind.letter}</span>
   <span class={cn('max-w-full shrink-0 truncate text-foreground', file.kind === 'deleted' && 'line-through')}>{parts.name}</span>
   <span class="min-w-0 flex-1 truncate text-[11px]">{parts.directory}</span>
 {/snippet}
 
 {#snippet worktreeRow(worktree: GitWorktree)}
-  {@const store = worktree.storeCheckout}
+  {const store = $derived(worktree.storeCheckout)}
   <li class="px-3 py-1 text-xs text-muted-foreground" title={worktree.path} data-worktree-current={worktree.current}>
     <div class="flex min-w-0 items-center gap-2">
       <span class="min-w-0 shrink truncate text-foreground">
@@ -140,7 +140,7 @@
     <!-- Takes the height the panel has left and scrolls within it. -->
     <ul class="min-h-0 overflow-y-auto py-1" data-testid="git-files">
       {#each repository.files as file (file.path)}
-        {@const title = `${t(KINDS[file.kind].label)}: ${file.path}`}
+        {const title = $derived(`${t(KINDS[file.kind].label)}: ${file.path}`)}
         <li>
           {#if file.kind === 'deleted'}
             <div class={fileClass} {title}>{@render fileRow(file)}</div>
