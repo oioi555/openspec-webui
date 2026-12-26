@@ -56,6 +56,7 @@
     "@inlang/paraglide-js": "^3.5.1",
     "@inlang/plugin-message-format": "^4.6.4",
     "@lucide/svelte": "^1.89.0",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.3",
@@ -67,13 +68,13 @@
     "marked": "^18.4.1",
     "shadcn-svelte": "^1.8.2",
     "svelte": "^5.60.2",
-    "svelte-check": "^4.8.0",
+    "svelte-check": "^4.8.2",
     "svelte-sonner": "^1.2.1",
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.3",
     "tailwindcss-animate": "^1.0.7",
     "tsx": "^4.23.15",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vite": "^8.4.2",
     "ws": "^8.23.2"
   }
