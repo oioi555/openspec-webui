@@ -5,38 +5,17 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 
-import { repoRoot } from './dev-utils.mjs';
+import { nestedNpmEnv, repoRoot, resolveNpmCommand } from './dev-utils.mjs';
 
 const npmCommand = 'npm';
-// Node refuses to spawn `.cmd` shims without a shell on Windows
-// (CVE-2024-27980), so npm runs through its JS entry (`npm_execpath`, set by
-// `npm run`/lifecycle scripts) and the packed CLI through its JS bin file.
-const npmCli = /\.[cm]?js$/.test(process.env.npm_execpath ?? '') ? process.env.npm_execpath : null;
-
-function resolveCommand(command, args) {
-  if (command === npmCommand && npmCli) return { command: process.execPath, args: [npmCli, ...args], shell: false };
-  if (command === npmCommand && process.platform === 'win32') {
-    return { command: 'npm.cmd', args: args.map((arg) => `"${arg}"`), shell: true };
-  }
-  return { command, args, shell: false };
-}
 
 function installedCliPath(installDir) {
   return join(installDir, 'node_modules', 'openspec-webui', 'bin', 'openspec-webui.js');
 }
 
 function run(command, args, options = {}) {
-  const env = { ...process.env };
-  if (command === npmCommand) {
-    // npm lifecycle scripts re-export config as environment variables. Keep
-    // parent publish policy from changing the verifier's nested npm commands.
-    delete env.npm_config_allow_scripts;
-    delete env.NPM_CONFIG_ALLOW_SCRIPTS;
-    delete env.npm_config_dry_run;
-    delete env.NPM_CONFIG_DRY_RUN;
-  }
-
-  const resolved = resolveCommand(command, args);
+  const env = command === npmCommand ? nestedNpmEnv() : process.env;
+  const resolved = command === npmCommand ? resolveNpmCommand(args) : { command, args, shell: false };
   const result = spawnSync(resolved.command, resolved.args, {
     cwd: repoRoot,
     shell: resolved.shell,
@@ -214,6 +193,7 @@ async function main() {
   const packageLock = JSON.parse(await readFile(join(repoRoot, 'package-lock.json'), 'utf8'));
 
   console.log('Running release verification...');
+  run(process.execPath, ['./scripts/check-audit.mjs']);
   run(process.execPath, ['./scripts/generate-licenses.mjs']);
   run(npmCommand, ['run', 'build']);
   run(npmCommand, ['run', 'test']);

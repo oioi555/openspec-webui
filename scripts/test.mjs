@@ -107,6 +107,7 @@ const testFiles = [
   'frontend/src/lib/views/viewerSelectionSearch.test.ts',
   'scripts/dev-utils.test.mjs',
   'scripts/release-guard.test.mjs',
+  'scripts/check-audit.test.mjs',
 ];
 
 ensureLocalBins(['tsx']);

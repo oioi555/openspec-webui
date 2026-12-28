@@ -13,6 +13,7 @@
     "build": "node ./scripts/clean-dist.mjs && node ./scripts/compile-i18n.mjs && node ./scripts/run-local-bin.mjs tsc -p ./tsconfig.build.json && node ./scripts/run-local-bin.mjs vite build --config frontend/vite.config.ts",
     "test": "node ./scripts/test.mjs",
     "typecheck": "node ./scripts/compile-i18n.mjs && node ./scripts/run-local-bin.mjs tsc --noEmit && node ./scripts/run-local-bin.mjs svelte-check --tsconfig ./frontend/tsconfig.json",
+    "check:audit": "node ./scripts/check-audit.mjs",
     "prepublishOnly": "node ./scripts/verify-release.mjs"
   },
   "keywords": [
@@ -77,5 +78,15 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "ws": "^8.23.4"
+  },
+  "overrides": {
+    "@tailwindcss/typography": {
+      "postcss-selector-parser": "^6.1.6"
+    },
+    "generate-license-file": {
+      "glob": "^14.0.6",
+      "minimatch": "^11.0.28"
+    },
+    "tar": "^8.0.2"
   }
 }

@@ -17,8 +17,10 @@ context: |
 lifecycle:
   actions:
     run-checks:
-      title: Run tests and typecheck
-      instructions: Run `npm test` and `npm run typecheck`. If either fails, report the failures and stop before archiving.
+      title: Run tests, typecheck, and dependency audit
+      instructions: |
+        Run `npm test`, `npm run typecheck`, and `npm run check:audit`. If any fails, report the failures and stop before archiving.
+        If the audit reports findings, list each one and ask the user whether to fix it. Never call a finding accepted, and never add one to `scripts/audit-exceptions.json`, until the user approves that advisory.
   triggers:
     - on: change.archive.before
       action: run-checks

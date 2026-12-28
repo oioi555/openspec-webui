@@ -32,7 +32,9 @@ This skill is repo-specific. Assume the package is `openspec-webui`.
 - Package name: `openspec-webui`; version source of truth: `package.json`
 - Tag format: `v<package.json version>` (plain `x.y.z`, no prerelease suffix)
 - Release notes file: `.github/release-notes/v<version>.md` (committed in the release commit; the workflow fails before publishing without it)
-- `prepublishOnly` runs `node ./scripts/verify-release.mjs` (licenses, build, test, typecheck, `npm pack` checks, packed CLI smoke test). It runs locally in Phase 1 and again in CI during `npm publish`.
+- `prepublishOnly` runs `node ./scripts/verify-release.mjs` (dependency audit, licenses, build, test, typecheck, `npm pack` checks, packed CLI smoke test). It runs locally in Phase 1 and again in CI during `npm publish`.
+- Dependency audit: `npm run check:audit` fails on every `npm audit` finding, in runtime or development dependencies, that is not listed in `scripts/audit-exceptions.json`. Add an entry (`id`, `reason`, `approvedOn`) only after the user approves that advisory.
+- `overrides` in `package.json` only clear audit findings below `generate-license-file` and `@tailwindcss/typography`. The `tar` entry belongs to `generate-license-file` too; it is global because npm 10 (Node 22, CI) ignores it when scoped. When either tool gets a new version, remove its entries and reinstall; keep them out if `npm run check:audit` and license generation still pass.
 - License generation: `node ./scripts/generate-licenses.mjs` (there is no `npm run licenses:generate`)
 - Guards: `node ./scripts/release-guard.mjs --tag v<version>` checks tag = version, lockfile version, tag on `origin/main`, notes file present, and whether the version is already on npm
 - Release workflow jobs: `guard` → `publish` (OIDC) → `github-release`
@@ -58,7 +60,7 @@ npm trust list openspec-webui
 2. `git status`; if unrelated dirty files exist, stop and ask. Confirm the branch is `main` and up to date with `origin/main`.
 3. `npm version --no-git-tag-version <patch|minor|major|x.y.z>`
 4. `node ./scripts/generate-licenses.mjs`
-5. Verify: `npm test`, `npm run typecheck`, `npm run build`, then `node ./scripts/verify-release.mjs` (the authoritative gate; the earlier ones fail faster).
+5. Verify: `npm test`, `npm run typecheck`, `npm run build`, then `node ./scripts/verify-release.mjs` (the authoritative gate; the earlier ones fail faster). If the audit fails, report the findings and ask; do not release around them.
 6. Write the release notes to `.github/release-notes/v<version>.md` (format below).
 7. Run `node ./scripts/release-guard.mjs --tag v<version> --skip-ancestry` (the commit is not on `origin/main` yet). It must pass and report the version is not on npm.
 8. `git status`: only release files should change (`package.json`, `package-lock.json`, `ThirdPartyNotices.txt`, the notes file, intentional README/docs).
@@ -102,6 +104,7 @@ Only after the user confirms.
    If `RUN_ID` is empty, the run has not registered yet; wait a few seconds and query again. Never fall back to the newest run of another tag.
 5. On failure, show `gh run view <run-id> --log-failed` and stop. Typical causes:
    - `guard` failed → fix in a new commit only if the version is not yet on npm; never move a pushed tag without asking.
+   - `publish` failed at the dependency audit → an advisory was published after Phase 1, and nothing was uploaded. Report it, then fix it or get it approved in a new commit; never move a pushed tag without asking.
    - `publish` failed with 403/404/ENEEDAUTH → trusted publisher fields on npmjs.com are wrong or missing (see setup). Fix them, then `gh run rerun <run-id> --failed`.
    - `github-release` failed → `gh run rerun <run-id> --failed`; re-runs skip the publish when the version is already on npm and skip an existing Release.
 

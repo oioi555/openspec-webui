@@ -53,6 +53,39 @@ export function spawnLocalBin(binName, args, extraOptions = {}) {
   return spawnInRepo(process.execPath, [entry, ...args], extraOptions);
 }
 
+/**
+ * Resolve how to start npm without a shell. Node refuses to spawn `.cmd`
+ * shims without one on Windows (CVE-2024-27980), so npm runs through its JS
+ * entry (`npm_execpath`, set by `npm run` and lifecycle scripts) when it is
+ * known, and through a quoted shell command only as the Windows fallback.
+ */
+export function resolveNpmCommand(
+  args,
+  { npmExecPath = process.env.npm_execpath, platform = process.platform } = {},
+) {
+  if (/\.[cm]?js$/.test(npmExecPath ?? '')) {
+    return { command: process.execPath, args: [npmExecPath, ...args], shell: false };
+  }
+  if (platform === 'win32') {
+    return { command: 'npm.cmd', args: args.map((arg) => `"${arg}"`), shell: true };
+  }
+  return { command: 'npm', args, shell: false };
+}
+
+/**
+ * Environment for an npm command started from a script. npm re-exports its
+ * config to scripts as `npm_config_*`, and a nested npm rejects or misapplies
+ * the parent's install and publish policy, so drop it.
+ */
+export function nestedNpmEnv(env = process.env) {
+  const nested = { ...env };
+  for (const name of ['allow_scripts', 'dry_run']) {
+    delete nested[`npm_config_${name}`];
+    delete nested[`NPM_CONFIG_${name.toUpperCase()}`];
+  }
+  return nested;
+}
+
 export function printMissingDevDependencyHelp(missingBins) {
   const packages = missingBins.map((binName) => localBinPackages[binName] ?? binName).join(', ');
 
