@@ -90,3 +90,27 @@ jobs:
           npm i -g "./$tgz"
       - name: Smoke test
         run: node scripts/ci-smoke.mjs
+
+  macos:
+    name: checks and smoke (macos)
+    # macOS runners are scarce, and most failures show up on Linux or Windows
+    # first, so start only after every other job has passed.
+    needs: [checks, smoke-windows-npm, smoke-windows-standalone]
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Install OpenSpec from npm
+        run: npm i -g @fission-ai/openspec@latest
+      - name: Pack and install openspec-webui globally
+        run: npm i -g "./$(npm pack --silent | tail -1)"
+      - name: Smoke test
+        run: node scripts/ci-smoke.mjs --expect-manager npm

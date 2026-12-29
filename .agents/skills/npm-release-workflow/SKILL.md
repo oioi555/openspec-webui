@@ -86,13 +86,20 @@ If any step fails, stop and show the failing command and error.
 Only after the user confirms.
 
 1. `git push origin main` (main first; the workflow rejects tags not on `origin/main`).
-2. Wait for CI on the release commit, including the Windows jobs. The release workflow does not check it: v2.1.0 was published while CI was failing.
+2. Wait for CI on the release commit, including the Windows jobs and the macOS job, which starts after all others have passed. The release workflow does not check it: v2.1.0 was published while CI was failing.
    ```bash
    CI_ID=$(gh run list --workflow ci.yml --commit "$(git rev-parse HEAD)" \
      --json databaseId --jq '.[0].databaseId')
    gh run watch "$CI_ID" --exit-status
    ```
    If `CI_ID` is empty, wait a few seconds and query again. If CI fails, stop before tagging: nothing is published yet, so fix it in a new commit on `main` and wait for CI again.
+
+   Exception: a macOS job that is `cancelled` with 0 steps never got a runner. GitHub gives up after about 15 minutes, and the code is not at fault. Rerun only that job, and wait again. If it happens a second time, ask the user whether to wait or to release without the macOS result.
+   ```bash
+   gh run view "$CI_ID" --json jobs \
+     --jq '.jobs[] | select(.conclusion != "success") | "\(.name): \(.conclusion), \(.steps | length) steps"'
+   gh run rerun "$CI_ID" --failed
+   ```
 3. `git tag v<version>` on the release commit (check it does not already exist: `git tag -l v<version>`), then `git push origin v<version>`.
 4. Find and watch the run:
    ```bash
