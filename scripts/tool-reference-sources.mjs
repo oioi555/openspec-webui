@@ -140,6 +140,7 @@ export function skillsAgentTablePath(skillsVersion) {
 export const REVIEWED_GLOBAL_DIR_EXPRESSIONS = Object.freeze({
   // Falls back to ~/.clawdbot or ~/.moltbot only when those exist and ~/.openclaw does not.
   'getOpenClawGlobalSkillsDir()': { path: '.openclaw/skills' },
+  '({ home }) => getOpenClawGlobalSkillsDir(home)': { path: '.openclaw/skills' },
 });
 
 /** Reviewed base directories declared with platform branches. */
@@ -160,15 +161,58 @@ function readBaseDirs(source) {
   return bases;
 }
 
-function evaluateGlobalDir(expression, bases, agentId) {
-  if (expression === 'undefined') return null;
-  if (REVIEWED_GLOBAL_DIR_EXPRESSIONS[expression]) return { ...REVIEWED_GLOBAL_DIR_EXPRESSIONS[expression] };
-  const match = /^join\((\w+)((?:, '[^']+')+)\)$/.exec(expression);
-  const base = match ? bases[match[1]] : undefined;
-  if (!match || !base) throw new Error(`Unsupported globalSkillsDir expression for ${agentId}: ${expression}`);
-  const parts = [...match[2].matchAll(/'([^']+)'/g)].map((part) => part[1]);
+function joinBaseDir(base, parts) {
   const path = posix.join(base.path, ...parts);
   return base.env ? { path, env: { name: base.env, path: posix.join(...parts) } } : { path };
+}
+
+/** Until skills 1.10.x: `join(<base constant>, '<folder>')`. Returns null for an unknown expression. */
+function joinedDirReader(source, start) {
+  const bases = readBaseDirs(source.slice(0, start));
+  return (expression) => {
+    const match = /^join\((\w+)((?:, '[^']+')+)\)$/.exec(expression);
+    const base = match ? bases[match[1]] : undefined;
+    return base ? joinBaseDir(base, [...match[2].matchAll(/'([^']+)'/g)].map((part) => part[1])) : null;
+  };
+}
+
+/**
+ * Since skills 1.11.0: a home-relative string, or a resolver that receives
+ * `{ home, configHome }`. Returns null for an unknown expression.
+ */
+function resolvedDirReader(source) {
+  const configHome = /function getConfigHome\(home: string\): string \{\s*return process\.env\.XDG_CONFIG_HOME\?\.trim\(\) \|\| join\(home, '([^']+)'\);\s*\}/.exec(source)?.[1];
+  const readsEnvHome = /function envHome\(envVar: string, fallbackDir: string, home: string\): string \{\s*return process\.env\[envVar\]\?\.trim\(\) \|\| join\(home, fallbackDir\);\s*\}/.test(source);
+  const joinsStrings = /if \(typeof resolver === 'string'\) return join\(home, resolver\);/.test(source);
+  if (!configHome || !readsEnvHome || !joinsStrings) throw new Error('skills agent table: global folder resolution changed');
+  const readBase = (base) => {
+    if (base === '({ configHome }) => configHome') return { path: configHome, env: 'XDG_CONFIG_HOME' };
+    if (base === '({ home }) => getReasonixHome(home)') return REVIEWED_BASE_DIRS.reasonixHome;
+    const env = /^\(\{ home \}\) => envHome\('(\w+)', '([^']+)', home\)$/.exec(base);
+    return env ? { path: env[2], env: env[1] } : null;
+  };
+  return (expression) => {
+    const relative = /^'([^']+)'$/.exec(expression)?.[1];
+    if (relative) return { path: relative };
+    const match = /^(\(\{ \w+ \}\) => )join\((.+), '([^']+)'\)$/.exec(expression);
+    const base = match ? readBase(`${match[1]}${match[2]}`) : null;
+    return base ? joinBaseDir(base, [match[3]]) : null;
+  };
+}
+
+/** Known agent table layouts, newest first. Any other declaration fails closed. */
+const AGENT_TABLE_LAYOUTS = [
+  { table: 'AGENT_SPECS', declaration: 'const AGENT_SPECS: Record<AgentType, AgentSpec> = {', dirReader: resolvedDirReader },
+  { table: 'agents', declaration: 'export const agents: Record<AgentType, AgentConfig> = {', dirReader: joinedDirReader },
+];
+
+function evaluateGlobalDir(expression, readDir, agentId) {
+  if (expression === 'undefined') return null;
+  const dir = Object.hasOwn(REVIEWED_GLOBAL_DIR_EXPRESSIONS, expression)
+    ? REVIEWED_GLOBAL_DIR_EXPRESSIONS[expression]
+    : readDir(expression);
+  if (!dir) throw new Error(`Unsupported globalSkillsDir expression for ${agentId}: ${expression}`);
+  return { ...dir };
 }
 
 function readStringField(block, field) {
@@ -176,18 +220,20 @@ function readStringField(block, field) {
 }
 
 /**
- * Read `export const agents` from the vercel-labs/skills agent table into the
+ * Read the vercel-labs/skills agent table, in either known layout, into the
  * shape `getSupportedAgents()` returns, plus `globalReadsCanonical`.
  */
 export function readSkillsAgentTable(source) {
-  const start = source.indexOf('export const agents: Record<AgentType, AgentConfig> = {');
-  if (start < 0) throw new Error('skills agent table: declaration not found');
+  const layout = AGENT_TABLE_LAYOUTS.find(({ declaration }) => source.includes(declaration));
+  if (!layout) throw new Error('skills agent table: declaration not found');
+  const start = source.indexOf(layout.declaration);
   const end = source.indexOf('\n};\n', start);
   if (end < 0) throw new Error('skills agent table: end not found');
-  if (!/export function isUniversalAgent\(type: AgentType\): boolean \{\s*return agents\[type\]\.skillsDir === '\.agents\/skills';/.test(source)) {
+  const universalRule = /export function isUniversalAgent\(type: AgentType\): boolean \{\s*return (\w+)\[type\]\.skillsDir === '\.agents\/skills';/.exec(source);
+  if (universalRule?.[1] !== layout.table) {
     throw new Error('skills agent table: isUniversalAgent semantics changed');
   }
-  const bases = readBaseDirs(source.slice(0, start));
+  const readDir = layout.dirReader(source, start);
   const body = source.slice(start, end);
   const headers = [...body.matchAll(/^  '?([a-z0-9-]+)'?: \{$/gm)];
   if (headers.length === 0) throw new Error('skills agent table: no agents found');
@@ -204,7 +250,7 @@ export function readSkillsAgentTable(source) {
       id,
       name,
       projectSkillsDir,
-      globalSkillsDir: evaluateGlobalDir(expression.trim(), bases, id),
+      globalSkillsDir: evaluateGlobalDir(expression.trim(), readDir, id),
       universal: projectSkillsDir === '.agents/skills',
       globalReadsCanonical: !/^    globalReadsCanonical: false,$/m.test(block),
     };

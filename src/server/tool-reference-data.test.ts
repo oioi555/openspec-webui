@@ -21,9 +21,9 @@ const cloneResearch = (): SharedAgentsResearchDataset => structuredClone(SHARED_
 
 test('external datasets project the current public reference without semantic changes', () => {
   assert.equal(OFFICIAL_TOOL_DATASET.schemaVersion, 1);
-  assert.equal(OFFICIAL_TOOL_DATASET.source.version, 'v2.4.2');
-  assert.equal(OFFICIAL_TOOL_DATASET.source.revision, '4f28a56a994ddbcdd647c1639036ab8c8b6d62a6');
-  assert.equal(OFFICIAL_TOOL_DATASET.source.checkedAt, '2026-12-26');
+  assert.equal(OFFICIAL_TOOL_DATASET.source.version, 'v2.5.0');
+  assert.equal(OFFICIAL_TOOL_DATASET.source.revision, '7c853de78c51fc31a2728296f38eae754b9798d5');
+  assert.equal(OFFICIAL_TOOL_DATASET.source.checkedAt, '2026-12-29');
   assert.equal(SHARED_AGENTS_RESEARCH_DATASET.schemaVersion, 1);
   assert.equal(OPEN_SPEC_TOOL_DEFINITIONS.length, 87);
   assert.equal(SHARED_SKILLS_COMPATIBILITY.length, 33);
@@ -33,9 +33,9 @@ test('external datasets project the current public reference without semantic ch
     {
       officialDefinitions: OPEN_SPEC_TOOL_DEFINITIONS,
       officialSource: {
-        version: 'v2.4.2',
-        url: 'https://github.com/Fission-AI/OpenSpec/blob/v2.4.2/docs-lab/reference/supported-tools.md',
-        verifiedAt: '2026-12-26',
+        version: 'v2.5.0',
+        url: 'https://github.com/Fission-AI/OpenSpec/blob/v2.5.0/docs-lab/reference/supported-tools.md',
+        verifiedAt: '2026-12-29',
       },
       sharedSource: SHARED_AGENTS_RESEARCH_DATASET.source,
       sharedCompatibility: SHARED_SKILLS_COMPATIBILITY,
@@ -46,11 +46,14 @@ test('external datasets project the current public reference without semantic ch
 });
 
 test('scope support data covers every official id with the bundled skills version', () => {
-  assert.deepEqual(TOOL_SCOPE_SUPPORT.source, { openspecTag: 'v2.4.2', skillsVersion: '1.10.1' });
+  assert.deepEqual(TOOL_SCOPE_SUPPORT.source, { openspecTag: 'v2.5.0', skillsVersion: '1.11.0' });
   assert.deepEqual(Object.keys(TOOL_SCOPE_SUPPORT.tools).sort(), OPEN_SPEC_TOOL_DEFINITIONS.map((tool) => tool.id).sort());
   assert.deepEqual(TOOL_SCOPE_SUPPORT.tools.eve, { kind: 'project-only' });
   assert.deepEqual(TOOL_SCOPE_SUPPORT.tools.promptscript, { kind: 'project-only' });
   assert.deepEqual(TOOL_SCOPE_SUPPORT.tools.cursor, { kind: 'universal' });
+  // Both read the shared folder since skills 1.11.0.
+  assert.deepEqual(TOOL_SCOPE_SUPPORT.tools.goose, { kind: 'universal' });
+  assert.deepEqual(TOOL_SCOPE_SUPPORT.tools.zencoder, { kind: 'universal' });
 
   const missing = structuredClone(TOOL_SCOPE_SUPPORT);
   delete missing.tools.cursor;

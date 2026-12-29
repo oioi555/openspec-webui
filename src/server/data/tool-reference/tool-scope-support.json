@@ -1,7 +1,7 @@
 {
   "source": {
-    "openspecTag": "v2.4.2",
-    "skillsVersion": "1.10.1"
+    "openspecTag": "v2.5.0",
+    "skillsVersion": "1.11.0"
   },
   "tools": {
     "adal": {
@@ -150,12 +150,7 @@
       "kind": "universal"
     },
     "goose": {
-      "env": {
-        "name": "XDG_CONFIG_HOME",
-        "path": "goose/skills"
-      },
-      "globalDir": ".config/goose/skills",
-      "kind": "linked"
+      "kind": "universal"
     },
     "grok": {
       "env": {
@@ -345,8 +340,7 @@
       "kind": "universal"
     },
     "zencoder": {
-      "globalDir": ".zencoder/skills",
-      "kind": "linked"
+      "kind": "universal"
     },
     "zenflow": {
       "globalDir": ".zencoder/skills",

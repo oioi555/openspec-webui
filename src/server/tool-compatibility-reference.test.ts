@@ -13,14 +13,14 @@ function cloneReference(): ToolCompatibilityReferenceResponse {
   return structuredClone(TOOL_COMPATIBILITY_REFERENCE);
 }
 
-test('v2.4.2 official definition snapshot is skills-only and drops the retired tool', () => {
-  assert.equal(TOOL_COMPATIBILITY_REFERENCE.officialSource.version, 'v2.4.2');
+test('v2.5.0 official definition snapshot is skills-only and drops the retired tool', () => {
+  assert.equal(TOOL_COMPATIBILITY_REFERENCE.officialSource.version, 'v2.5.0');
   assert.equal(
     TOOL_COMPATIBILITY_REFERENCE.officialSource.url,
-    'https://github.com/Fission-AI/OpenSpec/blob/v2.4.2/docs-lab/reference/supported-tools.md'
+    'https://github.com/Fission-AI/OpenSpec/blob/v2.5.0/docs-lab/reference/supported-tools.md'
   );
-  assert.equal(OFFICIAL_TOOL_DATASET.source.revision, '4f28a56a994ddbcdd647c1639036ab8c8b6d62a6');
-  assert.equal(OFFICIAL_TOOL_DATASET.source.checkedAt, '2026-12-26');
+  assert.equal(OFFICIAL_TOOL_DATASET.source.revision, '7c853de78c51fc31a2728296f38eae754b9798d5');
+  assert.equal(OFFICIAL_TOOL_DATASET.source.checkedAt, '2026-12-29');
   assert.equal(OPEN_SPEC_TOOL_DEFINITIONS.length, 87);
   assert.ok(OPEN_SPEC_TOOL_DEFINITIONS.every((definition) => definition.commands === null && definition.skills));
 
@@ -29,6 +29,8 @@ test('v2.4.2 official definition snapshot is skills-only and drops the retired t
   for (const id of ['eve', 'promptscript', 'openclaw', 'goose']) assert.ok(byId.has(id), id);
   assert.equal(byId.get('claude')?.skills?.path, '.claude/skills/openspec-*/SKILL.md');
   assert.equal(byId.get('cursor')?.skills?.path, '.agents/skills/openspec-*/SKILL.md');
+  assert.equal(byId.get('goose')?.skills?.path, '.agents/skills/openspec-*/SKILL.md');
+  assert.equal(byId.get('zencoder')?.skills?.path, '.agents/skills/openspec-*/SKILL.md');
   assert.equal(byId.get('codex')?.skills?.invocation, '$openspec-<skill>');
   assert.equal(byId.get('kimi')?.skills?.invocation, '/skill:openspec-<skill>');
   assert.equal(byId.get('gsd')?.skills?.invocation, 'use the openspec-<skill> skill');

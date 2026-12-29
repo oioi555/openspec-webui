@@ -18,6 +18,7 @@ import {
   readOpenSpecInstallerConfig,
   readSkillsAgentTable,
   readSupportedToolsTable,
+  scopeForAgent,
   skillsAgentTablePath,
   supportedToolsPage,
   parseReleaseTag,
@@ -87,6 +88,84 @@ export const agents: Record<AgentType, AgentConfig> = {
 
 export function isUniversalAgent(type: AgentType): boolean {
   return agents[type].skillsDir === '.agents/skills';
+}
+`;
+}
+
+// The same agents in the layout skills uses since 1.11.0 (trimmed).
+function capturedAgentSpecsTs({ crushGlobal = "'.config/crush/skills'" } = {}) {
+  return `import { homedir, platform } from 'os';
+
+function getConfigHome(home: string): string {
+  return process.env.XDG_CONFIG_HOME?.trim() || join(home, '.config');
+}
+
+function envHome(envVar: string, fallbackDir: string, home: string): string {
+  return process.env[envVar]?.trim() || join(home, fallbackDir);
+}
+
+const AGENT_SPECS: Record<AgentType, AgentSpec> = {
+  amp: {
+    displayName: 'Amp',
+    skillsDir: '.agents/skills',
+    globalSkillsDir: ({ configHome }) => join(configHome, 'agents/skills'),
+    detect: ({ configHome }) => existsSync(join(configHome, 'amp')),
+  },
+  antigravity: {
+    displayName: 'Antigravity',
+    skillsDir: '.agents/skills',
+    // None of its apps reads ~/.agents/skills outside a workspace.
+    globalSkillsDir: '.gemini/config/skills',
+    globalReadsCanonical: false,
+    detect: ({ home }) =>
+      existsSync(join(home, '.gemini/antigravity')) ||
+      existsSync(join(home, '.gemini/config/skills')),
+  },
+  'claude-code': {
+    displayName: 'Claude Code',
+    skillsDir: '.claude/skills',
+    globalSkillsDir: ({ home }) => join(envHome('CLAUDE_CONFIG_DIR', '.claude', home), 'skills'),
+    detect: ({ home }) => existsSync(envHome('CLAUDE_CONFIG_DIR', '.claude', home)),
+  },
+  crush: {
+    displayName: 'Crush',
+    skillsDir: '.crush/skills',
+    globalSkillsDir: ${crushGlobal},
+    detect: '.config/crush',
+  },
+  eve: {
+    displayName: 'Eve',
+    skillsDir: 'agent/skills',
+    globalSkillsDir: undefined,
+    subagents: {
+      discover: getEveSubagents,
+    },
+    detect: ({ cwd }) => existsSync(join(cwd, 'agent')),
+  },
+  universal: {
+    displayName: 'Universal',
+    skillsDir: '.agents/skills',
+    globalSkillsDir: ({ configHome }) => join(configHome, 'agents/skills'),
+    showInUniversalList: false,
+    detect: () => false,
+  },
+};
+
+function resolveGlobalSkillsDir(spec: AgentSpec, ctx?: PathContext): string | undefined {
+  const resolver = spec.globalSkillsDir;
+  if (resolver === undefined) return undefined;
+  const home = ctx ? ctx.home : homedir();
+  if (typeof resolver === 'string') return join(home, resolver);
+  return resolver(ctx ?? { home, configHome: getConfigHome(home) });
+}
+
+export const agents: Record<AgentType, AgentConfig> = new Proxy(
+  {} as Record<AgentType, AgentConfig>,
+  {}
+);
+
+export function isUniversalAgent(type: AgentType): boolean {
+  return AGENT_SPECS[type].skillsDir === '.agents/skills';
 }
 `;
 }
@@ -202,6 +281,41 @@ test('captured skills agent table yields universal, linked with env, and project
   });
 });
 
+test('the agent table layout since skills 1.11.0 yields the same agents as the earlier one', () => {
+  assert.deepEqual(readSkillsAgentTable(capturedAgentSpecsTs()), readSkillsAgentTable(capturedAgentsTs()));
+});
+
+test('goose moves from its own folder to the shared one between the two layouts', () => {
+  const gooseScope = (agentTable, fields) => {
+    const source = agentTable.replace(/^  universal: \{$/m, () => `  goose: {\n    displayName: 'Goose',\n${fields}\n  },\n  universal: {`);
+    return scopeForAgent(readSkillsAgentTable(source).find((agent) => agent.id === 'goose'));
+  };
+  // As declared in skills 1.10.1 and 1.11.0.
+  assert.deepEqual(gooseScope(capturedAgentsTs(), "    skillsDir: '.goose/skills',\n    globalSkillsDir: join(configHome, 'goose/skills'),"), {
+    kind: 'linked', globalDir: '.config/goose/skills', env: { name: 'XDG_CONFIG_HOME', path: 'goose/skills' },
+  });
+  assert.deepEqual(gooseScope(capturedAgentSpecsTs(), "    skillsDir: '.agents/skills',\n    globalSkillsDir: ({ configHome }) => join(configHome, 'goose/skills'),"), {
+    kind: 'universal',
+  });
+});
+
+test('reviewed global folder resolvers are evaluated with their environment override', () => {
+  const crushDir = (crushGlobal) => readSkillsAgentTable(capturedAgentSpecsTs({ crushGlobal }))
+    .find((agent) => agent.id === 'crush').globalSkillsDir;
+  assert.deepEqual(crushDir("'.agents/skills'"), { path: '.agents/skills' });
+  assert.equal(crushDir('undefined'), null);
+  assert.deepEqual(crushDir("({ configHome }) => join(configHome, 'goose/skills')"), {
+    path: '.config/goose/skills', env: { name: 'XDG_CONFIG_HOME', path: 'goose/skills' },
+  });
+  assert.deepEqual(crushDir("({ home }) => join(envHome('GROK_HOME', '.grok', home), 'skills')"), {
+    path: '.grok/skills', env: { name: 'GROK_HOME', path: 'skills' },
+  });
+  assert.deepEqual(crushDir("({ home }) => join(getReasonixHome(home), 'skills')"), {
+    path: '.reasonix/skills', env: { name: 'REASONIX_HOME', path: 'skills' },
+  });
+  assert.deepEqual(crushDir('({ home }) => getOpenClawGlobalSkillsDir(home)'), { path: '.openclaw/skills' });
+});
+
 test('a changed global folder in a later skills version is reported by tool id', () => {
   const config = readOpenSpecInstallerConfig(CAPTURED_CONFIG_TS);
   const build = (agentsTs, skillsVersion) => {
@@ -235,6 +349,27 @@ test('key order alone is not a change', () => {
 test('unreadable upstream semantics fail closed', () => {
   assert.throws(() => readSkillsAgentTable(capturedAgentsTs({ crushGlobal: 'resolveCrushDir()' })), /Unsupported globalSkillsDir expression for crush/);
   assert.throws(() => readSkillsAgentTable(capturedAgentsTs().replace("=== '.agents/skills';", "=== UNIVERSAL;")), /isUniversalAgent semantics changed/);
+  for (const crushGlobal of [
+    '({ home }) => resolveCrushDir(home)',
+    "({ home }) => join(getCrushHome(home), 'skills')",
+    "({ home }) => join(configHome, 'crush/skills')",
+    "join(home, '.crush/skills')",
+    'constructor',
+  ]) {
+    assert.throws(() => readSkillsAgentTable(capturedAgentSpecsTs({ crushGlobal })), /Unsupported globalSkillsDir expression for crush/, crushGlobal);
+  }
+  for (const [from, to, error] of [
+    ['const AGENT_SPECS: Record<AgentType, AgentSpec> = {', 'const AGENT_TABLE = {', /declaration not found/],
+    ['return AGENT_SPECS[type]', 'return agents[type]', /isUniversalAgent semantics changed/],
+    ["=== '.agents/skills';", '=== UNIVERSAL;', /isUniversalAgent semantics changed/],
+    ['XDG_CONFIG_HOME?.trim()', 'CONFIG_HOME?.trim()', /global folder resolution changed/],
+    ['|| join(home, fallbackDir)', '|| fallbackDir', /global folder resolution changed/],
+    ['return join(home, resolver)', 'return resolver', /global folder resolution changed/],
+  ]) {
+    const source = capturedAgentSpecsTs();
+    assert.ok(source.includes(from), from);
+    assert.throws(() => readSkillsAgentTable(source.replace(from, to)), error, to);
+  }
   assert.throws(
     () => readOpenSpecInstallerConfig(CAPTURED_CONFIG_TS.replace("?? agentsById.get('universal')!", '')),
     /installerAgent semantics changed/
@@ -250,19 +385,30 @@ test('the agent table is fetched from where the bundled skills version keeps it'
   assert.equal(skillsAgentTablePath('1.10.0'), 'src/agents/definitions.ts');
   assert.equal(skillsAgentTablePath('2.0.0'), 'src/agents/definitions.ts');
 
-  for (const [skillsVersion, path] of [['1.9.1', 'src/agents.ts'], ['1.10.1', 'src/agents/definitions.ts']]) {
+  const prepare = async (skillsVersion, path, agentTable) => {
     const raw = 'https://raw.githubusercontent.com';
     const sources = {
       [`${raw}/Fission-AI/OpenSpec/v2.4.2/src/core/config.ts`]: CAPTURED_CONFIG_TS,
       [`${raw}/Fission-AI/OpenSpec/v2.4.2/package.json`]: JSON.stringify({ dependencies: { skills: skillsVersion } }),
-      [`${raw}/vercel-labs/skills/v${skillsVersion}/${path}`]: capturedAgentsTs(),
+      [`${raw}/vercel-labs/skills/v${skillsVersion}/${path}`]: agentTable,
       'https://api.github.com/repos/Fission-AI/OpenSpec/commits/v2.4.2': '{"sha":"openspec-sha"}',
       [`https://api.github.com/repos/vercel-labs/skills/commits/v${skillsVersion}`]: '{"sha":"skills-sha"}',
     };
     const fetchImpl = async (url) => (url in sources ? new Response(sources[url]) : new Response('', { status: 404 }));
     const input = await prepareAnalysisInput({ tag: 'v2.4.2', checkedAt: '2026-12-26', fetchImpl });
-    assert.deepEqual(input.notes.filter((note) => note.startsWith('release sources unavailable')), [], skillsVersion);
+    return { input, sourceNotes: input.notes.filter((note) => note.startsWith('release sources unavailable')) };
+  };
+  for (const [skillsVersion, path, agentTable] of [
+    ['1.9.1', 'src/agents.ts', capturedAgentsTs()],
+    ['1.10.1', 'src/agents/definitions.ts', capturedAgentsTs()],
+    ['1.11.0', 'src/agents/definitions.ts', capturedAgentSpecsTs()],
+  ]) {
+    assert.deepEqual((await prepare(skillsVersion, path, agentTable)).sourceNotes, [], skillsVersion);
   }
+
+  const unknown = await prepare('1.12.0', 'src/agents/definitions.ts', 'export const registry = {\n};\n');
+  assert.deepEqual(unknown.sourceNotes, ['release sources unavailable: skills agent table: declaration not found']);
+  assert.equal(unknown.input.skillScope.available, false);
 });
 
 async function v2Input({ scopeAvailable = true } = {}) {
