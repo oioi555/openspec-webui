@@ -1,4 +1,4 @@
-import { existsSync } from 'fs';
+import { access } from 'fs/promises';
 import { relative, sep } from 'path';
 import chokidar from 'chokidar';
 
@@ -22,7 +22,10 @@ export interface ProjectSummaryDependencies {
   listProjects: () => readonly Pick<ProjectEntry, 'id' | 'path'>[];
   summarize: (openspecPath: string) => Promise<ProjectProgress>;
   /** Watch a project's active changes; null when the directory cannot be watched. */
-  createWatcher: (openspecPath: string, onEvent: () => void) => ClosableSummaryWatcher | null;
+  createWatcher: (
+    openspecPath: string,
+    onEvent: () => void,
+  ) => ClosableSummaryWatcher | null | Promise<ClosableSummaryWatcher | null>;
   /** Receives the full summary list whenever it changes after start-up. */
   onUpdate: (summaries: ProjectProgressSummary[]) => void;
   settleMs: number;
@@ -75,8 +78,13 @@ export function isIgnoredSummaryPath(openspecPath: string, path: string): boolea
   return parts[1] === 'archive';
 }
 
-export function createSummaryWatcher(openspecPath: string, onEvent: () => void): ClosableSummaryWatcher | null {
-  if (!existsSync(openspecPath)) {
+export async function createSummaryWatcher(
+  openspecPath: string,
+  onEvent: () => void,
+): Promise<ClosableSummaryWatcher | null> {
+  try {
+    await access(openspecPath);
+  } catch {
     return null;
   }
 
@@ -265,7 +273,13 @@ export function createProjectSummaryService(
       if (closed || entries.get(project.id) !== entry) {
         return;
       }
-      entry.watcher = deps.createWatcher(entry.openspecPath, () => scheduleRefresh(project.id));
+      const watcher = await deps.createWatcher(entry.openspecPath, () => scheduleRefresh(project.id));
+      if (closed || entries.get(project.id) !== entry) {
+        // Closed while the folder was being checked, so nothing else would stop this watcher.
+        await watcher?.close();
+        return;
+      }
+      entry.watcher = watcher;
       // Resolve the sync only once edits made right after it will be seen.
       await waitForWatcher(entry.watcher);
     });

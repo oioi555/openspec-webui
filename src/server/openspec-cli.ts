@@ -1,5 +1,6 @@
-import { execFile } from 'node:child_process';
 import type { ChildProcess, ExecFileException, ExecFileOptions } from 'node:child_process';
+
+import { launchCommand } from './launch-command.js';
 
 /**
  * Minimal `execFile` shape used to launch the OpenSpec CLI. Call sites and
@@ -42,7 +43,7 @@ type WindowsLaunchStrategy = 'direct' | 'shim';
 
 /**
  * Windows launch strategy cached per `exec` implementation. The default
- * `execFile` therefore caches for the process lifetime, while tests that
+ * launcher therefore caches for the process lifetime, while tests that
  * inject their own `exec` start with a fresh cache.
  */
 const windowsStrategyCache = new WeakMap<OpenSpecExecFile, WindowsLaunchStrategy>();
@@ -86,7 +87,7 @@ export function execOpenSpec(
   callback: (error: ExecFileException | null, stdout: string, stderr: string) => void,
 ): ChildProcess | void {
   const platform = options.platform ?? process.platform;
-  const exec = options.exec ?? (execFile as OpenSpecExecFile);
+  const exec = options.exec ?? launchCommand;
 
   if (platform === 'win32') {
     const cached = windowsStrategyCache.get(exec);

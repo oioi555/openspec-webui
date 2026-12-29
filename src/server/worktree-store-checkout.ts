@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs';
-import { readFile, realpath } from 'node:fs/promises';
+import { access, readFile, realpath } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 
@@ -48,7 +47,11 @@ export async function readStoreCheckoutBinding(projectDir: string, storeId: stri
   if (store !== storeId) return { state: 'invalid', reason: 'other-store' };
   // The CLI compares against the canonical project directory.
   if (project !== (await canonical(projectDir))) return { state: 'invalid', reason: 'other-folder' };
-  if (!existsSync(path)) return { state: 'invalid', reason: 'missing-checkout' };
+  try {
+    await access(path);
+  } catch {
+    return { state: 'invalid', reason: 'missing-checkout' };
+  }
   return { state: 'bound', path };
 }
 

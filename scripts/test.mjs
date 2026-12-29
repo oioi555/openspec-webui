@@ -31,6 +31,8 @@ const testFiles = [
   'src/server/planning-root-config.test.ts',
   'src/server/worktree-store-checkout.test.ts',
   'src/server/path-status.test.ts',
+  'src/server/directory-listing.test.ts',
+  'src/server/launch-command.test.ts',
   'src/server/tool-integration-detection.test.ts',
   'src/server/tool-compatibility-reference.test.ts',
   'src/server/tool-reference-data.test.ts',

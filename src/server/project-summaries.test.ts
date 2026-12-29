@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { ProjectProgress, ProjectProgressSummary } from '../shared/types.js';
-import { createProjectSummaryService, isIgnoredSummaryPath } from './project-summaries.js';
+import { createProjectSummaryService, createSummaryWatcher, isIgnoredSummaryPath } from './project-summaries.js';
 
 function progress(activeChanges: number, done: number, total: number, lastActivity: string | null = null): ProjectProgress {
   return {
@@ -169,6 +171,43 @@ test('close stops watchers and later events do nothing', async () => {
   harness.watchers[0].onEvent();
   await harness.runTimers();
   assert.equal(harness.updates.length, 0);
+});
+
+test('a watcher that is ready only after the service closed is closed too', async () => {
+  let started = () => {};
+  const creating = new Promise<void>((resolve) => { started = resolve; });
+  let finish = () => {};
+  const slowFolder = new Promise<void>((resolve) => { finish = resolve; });
+  let watcherClosed = false;
+  const service = createProjectSummaryService({
+    listProjects: () => [{ id: 'a', path: '/projects/a' }],
+    summarize: async () => progress(0, 0, 0),
+    createWatcher: async () => {
+      started();
+      await slowFolder;
+      return { close: () => { watcherClosed = true; } };
+    },
+  });
+
+  await creating;
+  await service.close();
+  finish();
+  await service.idle();
+
+  assert.equal(watcherClosed, true);
+});
+
+test('only an existing openspec folder is watched', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'project-summaries-'));
+  try {
+    assert.equal(await createSummaryWatcher(openspecOf(root), () => {}), null);
+    await mkdir(openspecOf(root));
+    const watcher = await createSummaryWatcher(openspecOf(root), () => {});
+    assert.ok(watcher);
+    await watcher.close();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test('a failing summarize reports the project as unavailable', async () => {

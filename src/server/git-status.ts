@@ -1,7 +1,8 @@
-import { execFile, type ExecFileException, type ExecFileOptions } from 'node:child_process';
+import type { ExecFileException, ExecFileOptions } from 'node:child_process';
 import { resolve as resolvePath } from 'node:path';
 
 import type { GitChangeKind, GitCommit, GitFileChange, GitStatusResponse, GitWorktree } from '../shared/types.js';
+import { launchCommand } from './launch-command.js';
 
 export const GIT_TIMEOUT_MS = 5_000;
 export const GIT_FILE_LIMIT = 200;
@@ -172,7 +173,7 @@ function gitEnv(): NodeJS.ProcessEnv {
 export function createGitStatusReader(
   options: { exec?: GitExec; timeoutMs?: number } = {}
 ): GitStatusReader {
-  const exec = options.exec ?? (execFile as unknown as GitExec);
+  const exec = options.exec ?? launchCommand;
   const timeout = options.timeoutMs ?? GIT_TIMEOUT_MS;
   const running = new Map<string, Promise<GitStatusResponse>>();
 

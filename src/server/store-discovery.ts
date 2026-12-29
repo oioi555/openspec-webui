@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import type { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 

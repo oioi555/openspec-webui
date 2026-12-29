@@ -4,7 +4,7 @@ import { createServer as createTcpServer } from 'node:net';
 import { afterEach, beforeEach, test } from 'node:test';
 import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 // Use the `ws` client rather than the global WebSocket so the tests do not
 // depend on the runtime's built-in client.
@@ -20,6 +20,8 @@ const originalCwd = process.cwd();
 const originalEnv = {
   XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
   PATH: process.env.PATH,
+  HOME: process.env.HOME,
+  USERPROFILE: process.env.USERPROFILE,
 };
 
 function restoreEnv(name: keyof typeof originalEnv): void {
@@ -43,6 +45,8 @@ afterEach(async () => {
   process.chdir(originalCwd);
   restoreEnv('XDG_CONFIG_HOME');
   restoreEnv('PATH');
+  restoreEnv('HOME');
+  restoreEnv('USERPROFILE');
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
@@ -1284,14 +1288,21 @@ test('project-scoped websocket refresh publishes degraded invalid planning conte
 });
 
 test('filesystem browse endpoint returns default listings and expected error payloads', async () => {
+  // Not the real home folder: a slow network drive in it would keep this process from ending.
+  const home = await createTempDir('openspec-webui-browse-home-');
+  await mkdir(join(home, 'project', 'openspec'), { recursive: true });
+  process.env.HOME = home;
+  process.env.USERPROFILE = home;
   const runtime = await startServer();
 
   try {
     const result = await apiJson(runtime.baseUrl, '/api/fs/browse');
     assert.equal(result.response.status, 200);
-    assert.equal(result.body.path, resolve(homedir()));
-    assert.ok(Array.isArray(result.body.dirs));
-    assert.equal(result.body.error, undefined);
+    assert.deepEqual(result.body, {
+      path: home,
+      parent: resolve(home, '..'),
+      dirs: [{ name: 'project', path: join(home, 'project'), hasOpenSpec: true }],
+    });
   } finally {
     await runtime.close();
   }
