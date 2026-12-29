@@ -7,6 +7,7 @@ import {
   formatDate,
   isArchivedChangeName,
   matchesArchivedChangeName,
+  setToast,
 } from './utils';
 
 test('formatChangeName removes archived change date prefixes', () => {
@@ -70,16 +71,17 @@ test('formatDate zero-pads canonical local date and time parts', () => {
   assert.equal(formatDate('2026-01-02T03:04:56.000Z'), expected);
 });
 
-test('copyToClipboard writes text to navigator clipboard', async () => {
+test('copyToClipboard writes text to navigator clipboard and reports the result', async () => {
   const clipboardCalls: string[] = [];
+  let clipboardBlocked = false;
   const originalNavigator = globalThis.navigator;
-  const originalToast = (globalThis as { __OPENSPEC_TEST_TOAST__?: unknown }).__OPENSPEC_TEST_TOAST__;
 
   Object.defineProperty(globalThis, 'navigator', {
     configurable: true,
     value: {
       clipboard: {
         writeText: async (text: string) => {
+          if (clipboardBlocked) throw new Error('blocked');
           clipboardCalls.push(text);
         },
       },
@@ -88,11 +90,9 @@ test('copyToClipboard writes text to navigator clipboard', async () => {
 
   const successCalls: string[] = [];
   const errorCalls: string[] = [];
-  Object.assign(globalThis, {
-    __OPENSPEC_TEST_TOAST__: {
-      success: (message: string) => successCalls.push(message),
-      error: (message: string) => errorCalls.push(message),
-    },
+  setToast({
+    success: (message) => successCalls.push(message),
+    error: (message) => errorCalls.push(message),
   });
 
   try {
@@ -100,14 +100,16 @@ test('copyToClipboard writes text to navigator clipboard', async () => {
     assert.deepEqual(clipboardCalls, ['npm install -g openspec-webui@latest']);
     assert.equal(successCalls.length, 1);
     assert.equal(errorCalls.length, 0);
+
+    clipboardBlocked = true;
+    await copyToClipboard('not copied', 'OpenSpec WebUI');
+    assert.equal(clipboardCalls.length, 1);
+    assert.equal(successCalls.length, 1);
+    assert.equal(errorCalls.length, 1);
   } finally {
     if (originalNavigator) {
       Object.defineProperty(globalThis, 'navigator', { configurable: true, value: originalNavigator });
     }
-    if (originalToast === undefined) {
-      delete (globalThis as { __OPENSPEC_TEST_TOAST__?: unknown }).__OPENSPEC_TEST_TOAST__;
-    } else {
-      Object.assign(globalThis, { __OPENSPEC_TEST_TOAST__: originalToast });
-    }
+    setToast(null);
   }
 });

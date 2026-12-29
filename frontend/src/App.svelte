@@ -13,6 +13,10 @@
   import { projectSummariesStore } from '$lib/state/projectSummaries.svelte.ts';
   import AppLayout from '$lib/components/layout/AppLayout.svelte';
   import { Toaster } from '$lib/components/ui/sonner';
+  import { setToast } from '$lib/utils';
+  import { toast } from 'svelte-sonner';
+
+  setToast(toast);
 
   $effect(() => {
     return untrack(() => {

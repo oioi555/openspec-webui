@@ -34,6 +34,18 @@ export default defineConfig({
     outDir: '../dist-frontend',
     emptyOutDir: true,
     sourcemap: debugSourcemap,
+    // Keep libraries and translated messages out of the app script, which would
+    // otherwise exceed Vite's 500 kB warning limit.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'vendor', test: /[\\/]node_modules[\\/]/ },
+            { name: 'messages', test: /[\\/]lib[\\/]paraglide[\\/]/ },
+          ],
+        },
+      },
+    },
   },
   server: {
     host: '127.0.0.1',

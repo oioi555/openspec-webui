@@ -73,23 +73,18 @@ export function formatDate(iso: string | null | undefined): string {
   return `${year}-${month}-${day} ${hour}:${minute}`;
 }
 
-async function loadToast(): Promise<ToastLike> {
-  const testToast = (globalThis as { __OPENSPEC_TEST_TOAST__?: ToastLike }).__OPENSPEC_TEST_TOAST__;
-  if (testToast) {
-    return testToast;
-  }
+let toast: ToastLike | null = null;
 
-  const { toast } = await import('svelte-sonner');
-  return toast;
+/** App.svelte passes in `svelte-sonner`'s toast, which Node cannot import in tests. */
+export function setToast(next: ToastLike | null) {
+  toast = next;
 }
 
 export async function copyToClipboard(text: string, label: string) {
   try {
     await navigator.clipboard.writeText(text);
-    const toast = await loadToast();
-    toast.success(m.common_copied({ label }));
+    toast?.success(m.common_copied({ label }));
   } catch {
-    const toast = await loadToast();
-    toast.error(m.common_failed_to_copy());
+    toast?.error(m.common_failed_to_copy());
   }
 }
