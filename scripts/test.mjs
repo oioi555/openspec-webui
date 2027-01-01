@@ -88,6 +88,7 @@ const testFiles = [
   'frontend/src/lib/workflowMetadata.test.ts',
   'frontend/src/lib/api.test.ts',
   'frontend/src/lib/apiProjectScope.test.ts',
+  'frontend/src/lib/platform.test.ts',
   'frontend/src/lib/openspecDocs.test.ts',
   'frontend/src/lib/storeHelpers.test.ts',
   'frontend/src/lib/storeCheckoutCore.test.ts',
@@ -117,6 +118,8 @@ const testFiles = [
   'scripts/dev-utils.test.mjs',
   'scripts/release-guard.test.mjs',
   'scripts/check-audit.test.mjs',
+  'scripts/demo-data.test.mjs',
+  'frontend/src/demo/answers.test.ts',
 ];
 
 ensureLocalBins(['tsx']);

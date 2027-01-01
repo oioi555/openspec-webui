@@ -1,0 +1,22 @@
+{
+  "folder": "demo-data",
+  "projectId": "demo",
+  "requests": [
+    "/projects",
+    "/project",
+    "/stats",
+    "/specs",
+    "/changes",
+    "/lifecycle-actions",
+    "/preset-context",
+    "/planning-root-config",
+    "/store-checkout",
+    "/stores",
+    "/git-status",
+    "/commands/availability",
+    "/tool-reference",
+    "/version-status",
+    "/project-version-status",
+    "/project-summaries"
+  ]
+}

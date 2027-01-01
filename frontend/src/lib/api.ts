@@ -37,7 +37,8 @@ import {
   type VersionStatusResponse,
 } from './types/api';
 import { INVOCATION_FORM_IDS, type InvocationFormId } from './types/commandTypes';
-const API_BASE = '/api';
+import { request } from './platform';
+
 let activeProjectContextId: string | null = null;
 
 export { ApiError };
@@ -155,10 +156,7 @@ async function fetchApi<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers,
-  });
+  const response = await request(path, { ...init, headers });
 
   if (!response.ok) {
     throw await parseApiError(response);

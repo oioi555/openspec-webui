@@ -1,4 +1,5 @@
 import type { WSMessage } from '../../../src/shared/types.ts';
+import { openLiveSocket, type LiveSocket } from './platform';
 
 export type MessageHandler = (message: WSMessage) => void;
 export type {
@@ -9,15 +10,13 @@ export type {
 } from '../../../src/shared/types.ts';
 
 export class WebSocketClient {
-  private ws: WebSocket | null = null;
+  private ws: LiveSocket | null = null;
   private handlers: Set<MessageHandler> = new Set();
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectDelay = 1000;
   private maxReconnectDelay = 30000;
   private shouldReconnect = true;
   private ready = false;
-
-  constructor(private url: string) {}
 
   connect() {
     if (this.ws?.readyState === WebSocket.OPEN) {
@@ -26,7 +25,7 @@ export class WebSocketClient {
 
     this.shouldReconnect = true;
 
-    this.ws = new WebSocket(this.url);
+    this.ws = openLiveSocket();
 
     this.ws.onopen = () => {
       console.log('WebSocket connected');
@@ -102,5 +101,4 @@ export class WebSocketClient {
 }
 
 // Create singleton instance
-const wsUrl = typeof window === 'undefined' ? 'ws://127.0.0.1/ws' : `ws://${window.location.host}/ws`;
-export const wsClient = new WebSocketClient(wsUrl);
+export const wsClient = new WebSocketClient();

@@ -10,6 +10,7 @@
   import { validationStore } from '$lib/state/validation.svelte.ts';
   import { t } from '$lib/i18n';
   import * as m from '$lib/paraglide/messages.js';
+  import { assetUrl } from '$lib/platform';
   import { FIXED_LABELS } from '$lib/uiText';
   import { cn } from '$lib/utils';
   import {
@@ -225,7 +226,7 @@
             <PanelLeftOpen class="h-5 w-5" />
           {/if}
         {:else}
-          <img src="/app-icon.svg" alt="" aria-hidden="true" class="h-6 w-6 rounded-sm" />
+          <img src={assetUrl('app-icon.svg')} alt="" aria-hidden="true" class="h-6 w-6 rounded-sm" />
         {/if}
         <span class="sr-only">{project.value?.name ?? FIXED_LABELS.appName}</span>
       </Tooltip.Trigger>

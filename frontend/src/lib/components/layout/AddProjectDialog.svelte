@@ -6,7 +6,7 @@
   import { DialogHeader as SharedDialogHeader } from '$lib/components/shared/dialog-header';
   import { t } from '$lib/i18n';
   import * as m from '$lib/paraglide/messages.js';
-  import { browseDirectory } from '$lib/api';
+  import { browseDirectory, isApiError } from '$lib/api';
   import { OPENSPEC_INSTALL_DOCS_URL, OPENSPEC_SETUP_DOCS_URL } from '$lib/openspecDocs';
   import {
     shouldShowProjectInitGuidance,
@@ -49,8 +49,9 @@
     browseError = '';
     try {
       browseResult = await browseDirectory(dirPath);
-    } catch {
-      browseError = m.add_project_browse_failed();
+    } catch (cause) {
+      // 501: browsing is not offered here at all, and the message says why.
+      browseError = isApiError(cause) && cause.status === 501 ? cause.message : m.add_project_browse_failed();
       browseResult = null;
     } finally {
       browseLoading = false;

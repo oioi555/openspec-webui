@@ -203,7 +203,7 @@ test('ActivityBar puts the Explorer toggle in a 48px top cell and Projects first
   assert.match(source, /'flex h-\[49px\] shrink-0 items-center justify-center border-b border-border bg-card'/);
   assert.match(top, /onclick=\{toggleExplorer\}/);
   assert.match(top, /<PanelLeftClose class="h-5 w-5" \/>/);
-  assert.match(top, /src="\/app-icon\.svg"/);
+  assert.match(top, /src=\{assetUrl\('app-icon\.svg'\)\}/);
   // The right border runs below the band only, so the cell joins the Explorer header.
   assert.match(source, /<div class="flex min-h-0 flex-1 flex-col items-center border-r border-border bg-secondary\/70 py-2">/);
 

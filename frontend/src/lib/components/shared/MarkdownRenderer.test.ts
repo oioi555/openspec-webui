@@ -71,7 +71,7 @@ test('MarkdownRenderer opens existing local files through the shared opener', as
   const shared = await readFile(new URL('../../localFileActions.ts', import.meta.url), 'utf8');
 
   assert.match(source, /openLocalFile\(path, line\);/);
-  assert.match(shared, /window\.location\.href = url;/);
+  assert.match(shared, /navigate: openEditorUrl,/);
   assert.match(shared, /copyToClipboard\(target, t\(m\.markdown_link_path_label\)\)/);
 });
 

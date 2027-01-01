@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { join, relative, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 
+import { findDemoParts } from './demo-data.mjs';
 import { nestedNpmEnv, repoRoot, resolveNpmCommand } from './dev-utils.mjs';
 
 const npmCommand = 'npm';
@@ -90,6 +91,20 @@ function verifyTarballContents(packInfo, packageJson, packageLock) {
     'Tarball is missing the Shared Agent Skills research dataset'
   );
   assert(filePaths.includes('dist-frontend/index.html'), 'Tarball is missing dist-frontend/index.html');
+}
+
+/** The browser demo is published on its own and must not reach the package. */
+async function verifyNoDemoParts(packageDir) {
+  const entries = await readdir(packageDir, { recursive: true, withFileTypes: true });
+  const files = [];
+  for (const entry of entries.filter((candidate) => candidate.isFile())) {
+    const file = join(entry.parentPath, entry.name);
+    const path = relative(packageDir, file).split(sep).join('/');
+    if (!path.startsWith('node_modules/')) files.push({ path, text: await readFile(file, 'utf8') });
+  }
+  assert(files.some(({ path }) => path === 'dist-frontend/index.html'), 'Installed package has no frontend to check');
+  const demoParts = findDemoParts(files);
+  assert(demoParts.length === 0, `Package contains demo parts: ${demoParts.join(', ')}`);
 }
 
 async function smokeTestInstalledCli(installDir, expectedVersion, configHome, expectedReferenceCounts) {
@@ -224,11 +239,13 @@ async function main() {
     const tarballPath = join(packDir, packedInfo.filename);
 
     run(npmCommand, ['install', '--prefix', installDir, '--no-package-lock', tarballPath]);
+    await verifyNoDemoParts(join(installDir, 'node_modules', 'openspec-webui'));
     await smokeTestInstalledCli(installDir, packageJson.version, configHome, expectedReferenceCounts);
 
     console.log(`Verified tarball: ${packedInfo.filename}`);
     console.log(`Verified packed CLI version: ${packageJson.version}`);
     console.log('Verified packed CLI startup: openspec-webui --no-open --port 0');
+    console.log('Verified that the package contains no demo parts');
     console.log('Verified packed tool-reference API without source-tree data or network access');
   } finally {
     await rm(tempRoot, { recursive: true, force: true });

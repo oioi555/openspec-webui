@@ -39,6 +39,7 @@ This skill is repo-specific. Assume the package is `openspec-webui`.
 - Guards: `node ./scripts/release-guard.mjs --tag v<version>` checks tag = version, lockfile version, tag on `origin/main`, notes file present, and whether the version is already on npm
 - Release workflow jobs: `guard` → `publish` (OIDC) → `github-release`
 - The workflow also fails if regenerated `ThirdPartyNotices.txt` differs from the committed file
+- Demo: `.github/workflows/demo.yml` builds the browser demo from the released commit and publishes it to GitHub Pages after the release workflow has succeeded. Its failure does not affect the release. To publish it by hand from `main`: `gh workflow run demo.yml`
 
 ## Trusted publisher setup (already done)
 
@@ -122,6 +123,15 @@ npm view openspec-webui dist-tags.latest      # must print <version>
 gh release view v<version> --json url,name     # must exist, name v<version>
 ```
 
+Then check the demo run that the release started. If it failed, report it; the
+release stays as it is, and the previous demo stays online.
+
+```bash
+DEMO_ID=$(gh run list --workflow demo.yml --event workflow_run --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch "$DEMO_ID" --exit-status
+curl -s https://oioi555.github.io/openspec-webui/demo-data/version-status.json   # webui.currentVersion is <version>
+```
+
 Optionally confirm the provenance badge on https://www.npmjs.com/package/openspec-webui.
 
 ```md
@@ -131,6 +141,7 @@ Optionally confirm the provenance badge on https://www.npmjs.com/package/openspe
 - Tag: v<version>
 - npm latest: <version> (published by GitHub Actions with provenance)
 - GitHub Release: <url>
+- Demo: https://oioi555.github.io/openspec-webui/ shows <version>
 ```
 
 ## Release notes format

@@ -3,6 +3,7 @@ node_modules/
 
 # Build outputs
 dist-frontend/
+dist-demo/
 dist/
 frontend/dist/
 frontend/src/lib/paraglide/

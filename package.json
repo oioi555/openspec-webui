@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "node ./scripts/dev.mjs",
     "build": "node ./scripts/clean-dist.mjs && node ./scripts/compile-i18n.mjs && node ./scripts/run-local-bin.mjs tsc -p ./tsconfig.build.json && node ./scripts/run-local-bin.mjs vite build --config frontend/vite.config.ts",
+    "build:demo": "node ./scripts/build-demo.mjs",
     "test": "node ./scripts/test.mjs",
     "typecheck": "node ./scripts/compile-i18n.mjs && node ./scripts/run-local-bin.mjs tsc --noEmit && node ./scripts/run-local-bin.mjs svelte-check --tsconfig ./frontend/tsconfig.json",
     "check:audit": "node ./scripts/check-audit.mjs",

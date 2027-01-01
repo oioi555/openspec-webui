@@ -13,6 +13,7 @@
   import { projectSummariesStore } from '$lib/state/projectSummaries.svelte.ts';
   import AppLayout from '$lib/components/layout/AppLayout.svelte';
   import { Toaster } from '$lib/components/ui/sonner';
+  import { TopBar } from '$lib/platform';
   import { setToast } from '$lib/utils';
   import { toast } from 'svelte-sonner';
 
@@ -56,7 +57,13 @@
   });
 </script>
 
-<div class="h-screen overflow-hidden bg-background text-foreground">
-  <AppLayout />
+<!-- `relative` keeps absolutely positioned descendants inside the clipped area. -->
+<div class="relative flex h-screen flex-col overflow-hidden bg-background text-foreground">
+  {#if TopBar}
+    <TopBar />
+  {/if}
+  <div class="min-h-0 flex-1">
+    <AppLayout />
+  </div>
   <Toaster position="bottom-right" duration={3000} />
 </div>

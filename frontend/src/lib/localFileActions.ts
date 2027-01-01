@@ -4,14 +4,13 @@ import { uiPreferencesStore } from './state/uiPreferences.svelte.ts';
 import { copyToClipboard } from './utils';
 import { t } from './i18n';
 import * as m from './paraglide/messages.js';
+import { openEditorUrl } from './platform';
 import { localFileAction, openLocalFileWith, openLocalFolderWith, type LocalFileAction } from './localFiles';
 
 /** Open a local file in the configured editor, or copy its path. */
 export function openLocalFile(path: string, line: number | null = null): LocalFileAction {
   return openLocalFileWith(path, line, uiPreferencesStore, {
-    navigate: (url) => {
-      window.location.href = url;
-    },
+    navigate: openEditorUrl,
     copyPath: (target) => {
       void copyToClipboard(target, t(m.markdown_link_path_label));
     },
@@ -25,7 +24,5 @@ export function openLocalFileLabel(): string {
 
 /** Open a folder as a project in the configured editor; does nothing without one. */
 export function openLocalFolder(path: string): boolean {
-  return openLocalFolderWith(path, uiPreferencesStore, (url) => {
-    window.location.href = url;
-  });
+  return openLocalFolderWith(path, uiPreferencesStore, openEditorUrl);
 }

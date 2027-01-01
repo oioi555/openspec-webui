@@ -1,5 +1,6 @@
 export type TabType = 'dashboard' | 'spec' | 'change' | 'settings' | 'project-setup' | 'timeline';
 
+import { readAddressPath, writeAddressPath } from '$lib/platform';
 import { FIXED_LABELS } from '$lib/uiText';
 
 export interface Tab {
@@ -93,7 +94,7 @@ function getCurrentBrowserPath() {
     return createHomeTab().path;
   }
 
-  return normalizePath(window.location.pathname);
+  return normalizePath(readAddressPath());
 }
 
 function decodeSegment(segment: string) {
@@ -201,12 +202,11 @@ export function createTabsStore() {
       return;
     }
 
-    if (window.location.pathname === path) {
+    if (readAddressPath() === path) {
       return;
     }
 
-    const method = history === 'replace' ? 'replaceState' : 'pushState';
-    window.history[method]({}, '', path);
+    writeAddressPath(path, history === 'replace' ? 'replaceState' : 'pushState');
   }
 
   function getTabIndex(tabIdOrPath: string) {
@@ -545,6 +545,6 @@ export const tabStore = createTabsStore();
 
 if (typeof window !== 'undefined') {
   window.addEventListener('popstate', () => {
-    tabStore.handlePath(window.location.pathname, { history: 'none' });
+    tabStore.handlePath(readAddressPath(), { history: 'none' });
   });
 }

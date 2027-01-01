@@ -1,0 +1,61 @@
+name: Demo
+
+# Publishes the browser demo to GitHub Pages: after every successful release,
+# from the released commit, and by hand. It runs apart from the release, so a
+# failure here leaves npm, the GitHub Release, and the previous demo as they are.
+# Needs Settings > Pages > Source: GitHub Actions.
+
+on:
+  workflow_run:
+    # A run started this way belongs to main, as the Pages environment requires.
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # The demo dates each spec by the last commit that touched it.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Install the OpenSpec version the WebUI is tested with
+        run: |
+          VERSION="$(node -p "require('./src/server/data/tool-reference/openspec-tools.json').source.version.slice(1)")"
+          npm install -g "@fission-ai/openspec@$VERSION"
+      - run: npm run build:demo
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist-demo
+
+  deploy:
+    name: deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -175,7 +175,7 @@ test('tabs.svelte.ts keeps browser history handling compatible with non-routable
   const source = await readFile(new URL('../../state/tabs.svelte.ts', import.meta.url), 'utf8');
 
   assert.match(source, /window\.addEventListener\('popstate'/);
-  assert.match(source, /tabStore\.handlePath\(window\.location\.pathname, \{ history: 'none' \}\)/);
+  assert.match(source, /tabStore\.handlePath\(readAddressPath\(\), \{ history: 'none' \}\)/);
   assert.match(source, /normalizePath\(tabInput\.path, \{ preserveSettings: isSingletonViewTab\(tabInput\) \}\)/);
   assert.match(source, /function isSingletonViewTab\(tab: Tab\) \{\s*return tab\.type === 'settings' \|\| tab\.type === 'project-setup' \|\| tab\.type === 'timeline';/);
 });
