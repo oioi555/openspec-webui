@@ -1,6 +1,10 @@
 # OpenSpec WebUI
 
-OpenSpec WebUI helps you review OpenSpec artifacts, run validation, track change progress, and copy the next command into your AI coding tool — without manually navigating the OpenSpec folder structure.
+OpenSpec WebUI is where you check what your AI wrote and hand the next step to any AI tool.
+
+It shows the specs, changes, and tasks of your OpenSpec projects in the browser, validates them, and copies the next command in the spelling of the tool you use next. It never runs an agent itself. That is on purpose: you can plan with one AI tool, implement with another, and verify with a third.
+
+**[Try the demo in your browser](https://oioi555.github.io/openspec-webui/)**, no install needed.
 
 [![CI](https://github.com/oioi555/openspec-webui/actions/workflows/ci.yml/badge.svg)](https://github.com/oioi555/openspec-webui/actions/workflows/ci.yml)
 
@@ -125,6 +129,7 @@ npm install
 npm run dev        # Start dev mode (server + frontend watch)
 npm run dev -- --host 0.0.0.0 --port 3001 --no-open
 npm run build      # Build production assets
+npm run build:demo # Build the browser demo into dist-demo/ (Linux or macOS, needs the OpenSpec CLI)
 npm run test       # Run unit tests
 npm run typecheck  # TypeScript + Svelte diagnostics
 ```
