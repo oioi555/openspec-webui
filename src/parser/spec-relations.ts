@@ -1,3 +1,4 @@
+import { compareArchivedChanges } from '../shared/archive-order.js';
 import { countDeltaOperations } from '../shared/delta-counts.js';
 import type { Change, SpecRelatedChange } from '../shared/types.js';
 
@@ -38,9 +39,7 @@ export function buildSpecRelatedChanges(
     list.map((change) => toRelatedChange(change, capability)).filter((entry): entry is SpecRelatedChange => entry !== null);
 
   const active = collect(changes.active).sort((a, b) => compareDesc(a.lastModified, b.lastModified));
-  const archived = collect(changes.archived).sort(
-    (a, b) => compareDesc(a.archivedDate, b.archivedDate) || compareDesc(a.lastModified, b.lastModified)
-  );
+  const archived = collect(changes.archived).sort(compareArchivedChanges);
 
   return [...active, ...archived];
 }

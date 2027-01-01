@@ -259,3 +259,9 @@ test('Viewers pass the rendered document path to MarkdownRenderer', async () => 
   assert.match(changeSource, /sourcePath=\{deltaSourcePath\(delta\.capability\)\}/);
   assert.match(specSource, /sourcePath=\{`\$\{spec\.path\}\/spec\.md`\}/);
 });
+
+test('ChangeViewer header shows the archive date of an archived change', async () => {
+  const source = await changeViewerSource;
+  assert.match(source, /\{const dateLabel = \$derived\(formatChangeDate\(change\)\)\}/);
+  assert.doesNotMatch(source, /formatDate\(change\.lastModified\)/);
+});

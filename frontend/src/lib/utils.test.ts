@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   copyToClipboard,
   formatChangeName,
+  formatChangeDate,
   formatDate,
   isArchivedChangeName,
   matchesArchivedChangeName,
@@ -112,4 +113,27 @@ test('copyToClipboard writes text to navigator clipboard and reports the result'
     }
     setToast(null);
   }
+});
+
+test('formatChangeDate shows an archive date as the same day in every time zone', () => {
+  const original = process.env.TZ;
+  const change = { archivedDate: '2026-12-14', lastModified: '2027-01-01T02:00:00.000Z' };
+  try {
+    for (const zone of ['America/Los_Angeles', 'Asia/Tokyo']) {
+      process.env.TZ = zone;
+      assert.equal(formatChangeDate(change), '2026-12-14', zone);
+    }
+    // Without an archive date, the modification time is shown in local time.
+    for (const [zone, expected] of [['America/Los_Angeles', '2026-12-31 18:00'], ['Asia/Tokyo', '2027-01-01 11:00']]) {
+      process.env.TZ = zone;
+      assert.equal(formatChangeDate({ ...change, archivedDate: null }), expected, zone);
+    }
+  } finally {
+    if (original === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = original;
+    }
+  }
+  assert.equal(formatChangeDate({ archivedDate: null, lastModified: null }), '');
 });

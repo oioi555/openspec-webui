@@ -17,7 +17,7 @@
   import { uiPreferencesStore } from '$lib/state/uiPreferences.svelte.ts';
   import type { SpecRelatedChange } from '$lib/types/api';
   import { FIXED_LABELS } from '$lib/uiText';
-  import { cn, formatChangeName, formatDate, isArchivedChangeName } from '$lib/utils';
+  import { cn, formatChangeDate, formatChangeName, isArchivedChangeName } from '$lib/utils';
   import GitSection from './GitSection.svelte';
   import OutlineOperationCounts from './OutlineOperationCounts.svelte';
   import ProjectStatusSection from './ProjectStatusSection.svelte';
@@ -129,10 +129,6 @@
     }
   }
 
-  function historyDate(change: SpecRelatedChange) {
-    return change.archivedDate ?? formatDate(change.lastModified);
-  }
-
   const rowClass =
     'flex w-full flex-col gap-1.5 border-b border-border/50 px-3 py-2.5 text-left text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground';
   const groupLabelClass =
@@ -147,10 +143,10 @@
         <span class="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{change.displayName}</span>
       </span>
       <span class="flex w-full min-w-0 items-center gap-2 text-xs">
-        {#if historyDate(change)}
+        {#if formatChangeDate(change)}
           <span class="inline-flex min-w-0 items-center gap-1">
             <Calendar class="h-3 w-3 shrink-0" />
-            <span class="truncate">{historyDate(change)}</span>
+            <span class="truncate">{formatChangeDate(change)}</span>
           </span>
         {/if}
         <OutlineOperationCounts counts={change.counts} class="ml-auto" />

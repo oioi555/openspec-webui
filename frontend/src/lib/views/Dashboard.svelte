@@ -6,7 +6,7 @@
   import { Button } from '$lib/components/ui/button';
   import { Callout } from '$lib/components/shared/callout';
   import { InteractiveCard, SectionHeader, SurfaceCard } from '$lib/components/shared/surface';
-  import { ExplorerSortControl, type ExplorerSortMode, compareBySortMode, timestampValue } from '$lib/components/shared/explorer-section';
+  import { ExplorerSortControl, type ExplorerSortMode, compareBySortMode } from '$lib/components/shared/explorer-section';
   import { EmptyState } from '$lib/components/shared/empty-state';
   import { IconBox } from '$lib/components/shared/icon-box';
   import { ItemContextMenu } from '$lib/components/shared/item-context-menu';
@@ -38,7 +38,8 @@
   import VersionBadge from '$lib/components/shared/VersionBadge.svelte';
   import { Progress } from '$lib/components/ui/progress';
   import CommandShortcutBar from '$lib/components/shared/CommandShortcutBar.svelte';
-  import { cn, formatChangeName, formatDate } from '$lib/utils';
+  import { activityPosition, compareActivity, type ActivityPosition } from '$lib/recentActivity';
+  import { cn, formatChangeDate, formatChangeName, formatDate } from '$lib/utils';
   import { FIXED_LABELS, getChangeTaskCountLabel, getOtherFileCountLabel, getSpecDeltaCountLabel } from '$lib/uiText';
   import { getTaskProgressIconVariant } from '$lib/visualSemantics';
   import { deriveValidationListIconState, deriveValidationTargetSummary } from '$lib/state/validationCore';
@@ -51,6 +52,7 @@
   type TimestampedChange = {
     name: string;
     isArchived?: boolean;
+    archivedDate?: string | null;
     lastModified?: string | null;
     specDeltaCount: number;
     otherFileCount: number;
@@ -68,13 +70,12 @@
     lastModified?: string | null;
   };
 
-  type RecentActivityItem = {
+  type RecentActivityItem = ActivityPosition & {
     id: string;
     kind: ItemContextMenuKind;
     name: string;
     title: string;
-    date: string | null;
-    timestamp: number;
+    dateLabel: string;
     specDeltaCount?: number;
     taskProgress?: { done: number; total: number };
     open: () => void;
@@ -113,14 +114,6 @@
     return change.lastModified ?? null;
   }
 
-  function changeArchivedOrUpdatedAt(change: TimestampedChange) {
-    return change.lastModified ?? null;
-  }
-
-  function specUpdatedAt(spec: TimestampedSpec) {
-    return spec.lastModified ?? null;
-  }
-
   let overallTaskProgress = $derived.by(() => {
     if (stats.value?.overallTaskProgress) {
       return stats.value.overallTaskProgress;
@@ -136,49 +129,50 @@
   let taskProgressVariant = $derived(getTaskProgressIconVariant(overallTaskProgress.done, overallTaskProgress.total));
 
   let recentActivity = $derived.by((): RecentActivityItem[] => {
-    const activeItems = activeChanges.value
-      .filter((change) => timestampValue(changeUpdatedAt(change)) > 0)
-      .map((change) => ({
+    /** Leave out items without any date. */
+    const place = (
+      source: { archivedDate?: string | null; lastModified?: string | null },
+      item: Omit<RecentActivityItem, keyof ActivityPosition | 'dateLabel'>,
+    ): RecentActivityItem[] => {
+      const position = activityPosition(source);
+      return position ? [{ ...item, ...position, dateLabel: formatChangeDate(source) }] : [];
+    };
+
+    const activeItems = activeChanges.value.flatMap((change) =>
+      place(change, {
         id: `active:${change.name}`,
         kind: 'active-change' as const,
         name: change.name,
         title: change.name,
-        date: changeUpdatedAt(change),
-        timestamp: timestampValue(changeUpdatedAt(change)),
         specDeltaCount: change.specDeltaCount,
         taskProgress: { done: change.taskProgress.done, total: change.taskProgress.total },
         open: () => openActiveChange(change.name),
-      }));
+      }),
+    );
 
-    const archivedItems = archivedChanges.value
-      .filter((change) => timestampValue(changeArchivedOrUpdatedAt(change)) > 0)
-      .map((change) => ({
+    const archivedItems = archivedChanges.value.flatMap((change) =>
+      place(change, {
         id: `archived:${change.name}`,
         kind: 'archived-change' as const,
         name: change.name,
         title: formatChangeName(change.name),
-        date: changeArchivedOrUpdatedAt(change),
-        timestamp: timestampValue(changeArchivedOrUpdatedAt(change)),
         specDeltaCount: change.specDeltaCount,
         taskProgress: { done: change.taskProgress.done, total: change.taskProgress.total },
         open: () => openArchivedChange(change.name),
-      }));
+      }),
+    );
 
-    const specItems = specs.value
-      .filter((spec) => timestampValue(specUpdatedAt(spec)) > 0)
-      .map((spec) => ({
+    const specItems = specs.value.flatMap((spec: TimestampedSpec) =>
+      place(spec, {
         id: `spec:${spec.name}`,
         kind: 'spec' as const,
         name: spec.name,
         title: spec.name,
-        date: specUpdatedAt(spec),
-        timestamp: timestampValue(specUpdatedAt(spec)),
         open: () => openSpec(spec.name),
-      }));
+      }),
+    );
 
-    return [...activeItems, ...archivedItems, ...specItems]
-      .sort((left, right) => right.timestamp - left.timestamp)
-      .slice(0, 12);
+    return [...activeItems, ...archivedItems, ...specItems].sort(compareActivity).slice(0, 12);
   });
 
   let sortedActiveChanges = $derived.by(() => {
@@ -189,7 +183,7 @@
     if (recentActivitySortMode === 'name') {
       return [...recentActivity].sort((left, right) => {
         const nameDiff = left.title.localeCompare(right.title);
-        return nameDiff !== 0 ? nameDiff : right.timestamp - left.timestamp;
+        return nameDiff !== 0 ? nameDiff : compareActivity(left, right);
       });
     }
     return recentActivity;
@@ -672,13 +666,10 @@
                 <div class="min-w-0 flex-1">
                   <div class="truncate font-medium text-foreground" title={item.title}>{item.title}</div>
                   <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    {#if item.date}
-                      {const itemDateLabel = $derived(formatDashboardDate(item.date))}
-                      <span class="inline-flex min-w-0 max-w-full items-center gap-1" title={itemDateLabel}>
-                        <Calendar class="h-3 w-3 shrink-0" />
-                        <span class="truncate whitespace-nowrap">{itemDateLabel}</span>
-                      </span>
-                    {/if}
+                    <span class="inline-flex min-w-0 max-w-full items-center gap-1" title={item.dateLabel}>
+                      <Calendar class="h-3 w-3 shrink-0" />
+                      <span class="truncate whitespace-nowrap">{item.dateLabel}</span>
+                    </span>
                     {#if item.specDeltaCount != null}
                       <span class="flex items-center gap-1"><FileText class="h-3 w-3" />{item.specDeltaCount}</span>
                     {/if}

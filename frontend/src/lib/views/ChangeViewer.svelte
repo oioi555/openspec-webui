@@ -34,7 +34,7 @@
   import MarkdownRenderer from '$lib/components/shared/MarkdownRenderer.svelte';
   import { Progress } from '$lib/components/ui/progress';
   import CommandShortcutBar from '$lib/components/shared/CommandShortcutBar.svelte';
-  import { formatChangeName, formatDate } from '$lib/utils';
+  import { formatChangeDate, formatChangeName, formatDate } from '$lib/utils';
   import { matchLocationForChangeFile } from '$lib/markdownLinks';
   import { FIXED_LABELS } from '$lib/uiText';
   import { tabStore } from '$lib/state/tabs.svelte.ts';
@@ -603,11 +603,11 @@
       </div>
       {#if change}
         <div class="mt-2 flex flex-wrap items-center gap-3 text-muted-foreground">
-          {#if change.lastModified}
-            {const lastModifiedLabel = $derived(formatDate(change.lastModified))}
-            <span class="inline-flex min-w-0 max-w-full items-center gap-1" title={lastModifiedLabel}>
+          {const dateLabel = $derived(formatChangeDate(change))}
+          {#if dateLabel}
+            <span class="inline-flex min-w-0 max-w-full items-center gap-1" title={dateLabel}>
               <Calendar class="h-3.5 w-3.5 shrink-0" />
-              <span class="truncate whitespace-nowrap">{lastModifiedLabel}</span>
+              <span class="truncate whitespace-nowrap">{dateLabel}</span>
             </span>
           {/if}
           <span class="flex items-center gap-1"><FileText class="h-3.5 w-3.5" />{change.specDeltas.length}</span>

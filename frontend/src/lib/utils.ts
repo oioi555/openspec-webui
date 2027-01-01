@@ -73,6 +73,15 @@ export function formatDate(iso: string | null | undefined): string {
   return `${year}-${month}-${day} ${hour}:${minute}`;
 }
 
+/**
+ * The date shown for a change: the archive date of an archived change, which is
+ * a calendar day and must not pass through a time zone, else the last
+ * modification datetime. Empty when neither is known.
+ */
+export function formatChangeDate(change: { archivedDate?: string | null; lastModified?: string | null }): string {
+  return change.archivedDate || formatDate(change.lastModified);
+}
+
 let toast: ToastLike | null = null;
 
 /** App.svelte passes in `svelte-sonner`'s toast, which Node cannot import in tests. */

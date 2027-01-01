@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from 'fs/promises';
 import { join } from 'path';
 import type { Change, ChangeFile, FileGroup, OtherFile, SpecDelta, DeltaOperation, ParseResult } from '../shared/types.js';
+import { compareArchivedChanges } from '../shared/archive-order.js';
 import { discoverCapabilitySpecs } from './capability-walk.js';
 import { parseTasks } from './tasks.js';
 
@@ -274,16 +275,7 @@ export async function parseChanges(
     // Sort active changes alphabetically
     active.sort((a, b) => a.name.localeCompare(b.name));
 
-    // Sort archived by lastModified (newest first)
-    archived.sort((a, b) => {
-      if (a.lastModified && b.lastModified) {
-        const timestampDiff = new Date(b.lastModified).getTime() - new Date(a.lastModified).getTime();
-        if (!Number.isNaN(timestampDiff) && timestampDiff !== 0) {
-          return timestampDiff;
-        }
-      }
-      return a.name.localeCompare(b.name);
-    });
+    archived.sort(compareArchivedChanges);
 
     return { data: { active, archived }, errors, warnings };
   } catch (error) {

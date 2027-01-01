@@ -1,6 +1,8 @@
 /**
  * Shared sorting types and comparator helpers for explorer and dashboard sections.
  */
+import { compareArchivedChanges, type ArchivedChangeOrderFields } from '../../../../../../src/shared/archive-order.ts';
+import { formatChangeName } from '../../../utils';
 
 export type ExplorerSortMode = 'date' | 'name';
 
@@ -30,4 +32,18 @@ export function compareBySortMode<T extends { name: string; lastModified?: strin
     const diff = timestampValue(right.lastModified) - timestampValue(left.lastModified);
     return diff !== 0 ? diff : left.name.localeCompare(right.name);
   };
+}
+
+/**
+ * Sort comparator for archived changes.
+ *
+ * - **date** mode: by archive date, see `compareArchivedChanges`.
+ * - **name** mode: ascending by the displayed name, without the date prefix.
+ */
+export function compareArchivedBySortMode(
+  mode: ExplorerSortMode,
+): (left: ArchivedChangeOrderFields, right: ArchivedChangeOrderFields) => number {
+  return mode === 'name'
+    ? (left, right) => formatChangeName(left.name).localeCompare(formatChangeName(right.name))
+    : compareArchivedChanges;
 }

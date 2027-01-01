@@ -758,3 +758,13 @@ test('Dashboard summary and notice messages exist in every locale', async () => 
     assert.match(catalog.dashboard_setup_lifecycle_count, /\{count\}/);
   }
 });
+
+test('Recent Activity places items by day and shows the archive date of archived changes', async () => {
+  const source = await dashboardSource;
+  assert.match(source, /const position = activityPosition\(source\);/);
+  assert.match(source, /dateLabel: formatChangeDate\(source\)/);
+  assert.match(source, /\[\.\.\.activeItems, \.\.\.archivedItems, \.\.\.specItems\]\.sort\(compareActivity\)\.slice\(0, 12\)/);
+  const eachBlock = source.match(/\{#each sortedRecentActivity as item\}([\s\S]*?)\{\/each\}/);
+  assert.ok(eachBlock);
+  assert.match(eachBlock[1], /\{item\.dateLabel\}/);
+});

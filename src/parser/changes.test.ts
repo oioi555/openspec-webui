@@ -97,7 +97,7 @@ test('parseChangeByName includes files under changes/<name>/specs in lastModifie
   assert.equal(result.data?.lastModified, '2026-04-12T07:45:00.000Z');
 });
 
-test('parseChanges sorts archived changes by newest lastModified first', async () => {
+test('parseChanges sorts archived changes of the same day by newest lastModified first', async () => {
   const root = await mkdtemp(join(tmpdir(), 'openspec-webui-archive-sort-'));
   tempDirs.push(root);
 
@@ -355,4 +355,25 @@ test('delta parser trims trailing whitespace from requirement content', async ()
 test('delta parser keeps accepting a singular section header', async () => {
   const ops = await parseDeltaOps('## ADDED Requirement\n### Requirement: A\n');
   assert.deepEqual(ops.map((op) => [op.type, op.name]), [['added', 'A']]);
+});
+
+test('parseChanges orders archived changes by archive date, not by file time', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'openspec-webui-changes-'));
+  tempDirs.push(root);
+  const archive = async (name: string, modified: string) => {
+    const path = join(root, 'changes', 'archive', name);
+    await mkdir(path, { recursive: true });
+    await writeFile(join(path, 'proposal.md'), '## Why\n\nTest\n');
+    await setFileMtime(join(path, 'proposal.md'), modified);
+  };
+  await archive('2026-12-09-add-a', '2027-01-01T00:00:00.000Z');
+  await archive('2026-12-14-add-b', '2026-12-14T01:00:00.000Z');
+  await archive('2026-12-14-add-c', '2026-12-14T02:00:00.000Z');
+
+  const result = await parseChanges(root);
+
+  assert.deepEqual(
+    result.data?.archived.map((change) => change.name),
+    ['2026-12-14-add-c', '2026-12-14-add-b', '2026-12-09-add-a'],
+  );
 });
