@@ -1,4 +1,4 @@
-export type TabType = 'dashboard' | 'spec' | 'change' | 'settings' | 'project-setup';
+export type TabType = 'dashboard' | 'spec' | 'change' | 'settings' | 'project-setup' | 'timeline';
 
 import { FIXED_LABELS } from '$lib/uiText';
 
@@ -12,6 +12,11 @@ export interface Tab {
 }
 
 type HistoryMode = 'push' | 'replace' | 'none';
+
+export const TIMELINE_TAB_ID = 'timeline:home';
+
+/** Paths of the singleton view tabs, see `isSingletonViewTab`. */
+const SINGLETON_VIEW_PATHS = ['/settings', '/project-setup', '/timeline'];
 
 function createHomeTab(): Tab {
   return {
@@ -45,9 +50,20 @@ function createProjectSetupTab(): Tab {
   };
 }
 
+function createTimelineTab(): Tab {
+  return {
+    id: TIMELINE_TAB_ID,
+    type: 'timeline',
+    name: FIXED_LABELS.common.timeline,
+    path: '/timeline',
+    pinned: false,
+    preview: false,
+  };
+}
+
 /** Singleton tabs whose path is kept when opened, though a direct load of it falls back to the Dashboard. */
 function isSingletonViewTab(tab: Tab) {
-  return tab.type === 'settings' || tab.type === 'project-setup';
+  return tab.type === 'settings' || tab.type === 'project-setup' || tab.type === 'timeline';
 }
 
 function isHomeTab(tab: Tab) {
@@ -61,7 +77,7 @@ function normalizePath(path: string, options?: { preserveSettings?: boolean }) {
   const withLeadingSlash = pathname.startsWith('/') ? pathname : `/${pathname}`;
   const normalizedSectionPath = withLeadingSlash === '/specs'
     || withLeadingSlash === '/changes'
-    || (!options?.preserveSettings && (withLeadingSlash === '/settings' || withLeadingSlash === '/project-setup'))
+    || (!options?.preserveSettings && SINGLETON_VIEW_PATHS.includes(withLeadingSlash))
     ? createHomeTab().path
     : withLeadingSlash;
 
@@ -214,6 +230,14 @@ export function createTabsStore() {
     return state.tabs.find((tab) => lookupKeys.includes(tab.id) || lookupKeys.includes(tab.path)) ?? null;
   }
 
+  /** Keep these tabs only. A closed tab starts over when it is opened again. */
+  function keepTabs(tabs: Tab[]) {
+    for (const closed of state.tabs.filter((tab) => !tabs.includes(tab))) {
+      delete state.viewerStates[closed.id];
+    }
+    state.tabs = normalizeTabOrder(tabs);
+  }
+
   function ensureFallbackTab(history: HistoryMode = 'push') {
     if (state.tabs.length > 0) {
       return null;
@@ -315,6 +339,10 @@ export function createTabsStore() {
       }
 
       return upsertTab(projectSetupTab, 'push');
+    },
+
+    openTimeline() {
+      return this.focus(TIMELINE_TAB_ID) ?? upsertTab(createTimelineTab(), 'push');
     },
 
     openPreview(pathOrTab: string | Tab) {
@@ -420,10 +448,7 @@ export function createTabsStore() {
       }
 
       const wasActive = closingTab.id === state.activeTabId;
-      const nextTabs = state.tabs.filter((_, tabIndex) => tabIndex !== index);
-
-      state.tabs = nextTabs;
-      delete state.viewerStates[closingTab.id];
+      keepTabs(state.tabs.filter((_, tabIndex) => tabIndex !== index));
 
       if (!wasActive) {
         return getTab(state.activeTabId);
@@ -444,9 +469,7 @@ export function createTabsStore() {
       }
 
       const targetTab = state.tabs[targetIndex];
-      state.tabs = normalizeTabOrder(
-        state.tabs.filter((tab) => tab.pinned || tab.id === targetTab.id)
-      );
+      keepTabs(state.tabs.filter((tab) => tab.pinned || tab.id === targetTab.id));
       return activateTab(
         state.tabs.findIndex((tab) => tab.id === targetTab.id),
         'push'
@@ -454,9 +477,7 @@ export function createTabsStore() {
     },
 
     closeAll() {
-      state.tabs = normalizeTabOrder(
-        state.tabs.filter((tab) => tab.pinned)
-      );
+      keepTabs(state.tabs.filter((tab) => tab.pinned));
       if (state.tabs.length === 0) {
         return ensureFallbackTab('push');
       }

@@ -1,7 +1,7 @@
 import type { ActivityPreset, ResponsiveMode } from '../../state/layout.svelte.ts';
 import { decodeName, isArchivedChangeName } from '../../utils';
 
-export type ActivityBarActiveSection = ActivityPreset | 'settings' | 'project-setup';
+export type ActivityBarActiveSection = ActivityPreset | 'settings' | 'project-setup' | 'timeline';
 
 export function activitySectionFromPath(path: string, archivedChangeNames: readonly string[]): ActivityPreset {
   // Spec tabs never move the highlight to Specs; only the Specs icon and Dashboard card show that panel.
@@ -26,7 +26,10 @@ interface ExplorerVisibilityContext {
 
 interface PresetToggleContext extends ExplorerVisibilityContext {
   preset: ActivityPreset;
-  activeSection: ActivityBarActiveSection;
+  /** The panel the Explorer shows, or would show when opened. */
+  shownPreset: ActivityPreset;
+  /** Settings, Project Setup, or the Timeline is the active tab. */
+  singletonTabActive: boolean;
 }
 
 export function isActivityBarExplorerOpen({
@@ -42,15 +45,26 @@ export function isActivityBarExplorerOpen({
   return responsiveMode === 'narrow' ? narrowDrawerOpen : !explorerCollapsed;
 }
 
+/**
+ * Whether a click on an Explorer icon closes the Explorer: when its own panel is
+ * open, whatever the highlighted icon is. The Dashboard icon also opens the
+ * Dashboard, so it closes nothing while Settings, Project Setup, or the
+ * Timeline covers it.
+ */
 export function shouldToggleCurrentPreset({
   preset,
-  activeSection,
+  shownPreset,
+  singletonTabActive,
   hasActiveProject,
   responsiveMode,
   explorerCollapsed,
   narrowDrawerOpen,
 }: PresetToggleContext): boolean {
-  return activeSection === preset && isActivityBarExplorerOpen({
+  if (preset === 'home' && singletonTabActive) {
+    return false;
+  }
+
+  return shownPreset === preset && isActivityBarExplorerOpen({
     hasActiveProject,
     responsiveMode,
     explorerCollapsed,

@@ -4,11 +4,13 @@
   import { LoadingState } from '$lib/components/shared/loading-state';
   import { error, initializeData, isLoading } from '$lib/state/appData.svelte.ts';
   import { tabStore, type ProjectSetupViewerState } from '$lib/state/tabs.svelte.ts';
+  import { projectStore } from '$lib/state/projects.svelte.ts';
   import { outlineStore } from '$lib/state/outline.svelte.ts';
   import Dashboard from '$lib/views/Dashboard.svelte';
   import ChangeViewer from '$lib/views/ChangeViewer.svelte';
   import SpecViewer from '$lib/views/SpecViewer.svelte';
   import ProjectSetup from '$lib/views/ProjectSetup.svelte';
+  import Timeline from '$lib/views/Timeline.svelte';
   import SettingsView from './SettingsView.svelte';
   import TabBar from './TabBar.svelte';
 
@@ -65,6 +67,11 @@
             requestKey={projectSetupState?.requestKey}
           />
         </div>
+      {:else if activeTab.type === 'timeline'}
+        <!-- Full width with its own scroll area: the time axis needs the room. -->
+        {#key projectStore.activeProjectId}
+          <Timeline />
+        {/key}
       {:else}
         <div class="mx-auto max-w-7xl px-4 py-6 lg:px-6">
           {#if activePath === '/'}

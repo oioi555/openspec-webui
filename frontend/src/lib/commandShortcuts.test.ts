@@ -65,6 +65,7 @@ function createChangeSummary(done: number, total: number, specDeltaCount = 0): C
     name: `change-${done}-${total}`,
     path: `/changes/change-${done}-${total}`,
     isArchived: false,
+    createdDate: null,
     archivedDate: null,
     lastModified: null,
     taskProgress: {
@@ -73,6 +74,7 @@ function createChangeSummary(done: number, total: number, specDeltaCount = 0): C
       percentage: total === 0 ? 0 : (done / total) * 100,
     },
     specDeltaCount,
+    specNames: [],
     hasProposal: true,
     hasDesign: false,
     fileCount: 0,

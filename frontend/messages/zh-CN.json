@@ -536,5 +536,13 @@
   "project_status_store_root": "此项目是一个 Store",
   "project_status_store_pointer": "规划位于 Store {id}",
   "project_status_store_references": "引用的 Store：{count}",
-  "project_status_unknown": "尚不清楚"
+  "project_status_unknown": "尚不清楚",
+  "timeline_specs_description": "每条线从引入该 Spec 的变更（★）开始。圆点表示之后的变更，数字表示变更数量。",
+  "timeline_changes_description": "每个条形从变更的创建日延伸到归档日。仅有边框的条形表示仍在进行中。",
+  "timeline_no_project": "没有活动项目。选择一个项目即可查看其时间线。",
+  "timeline_empty": "该项目还没有变更。",
+  "timeline_specs_empty": "还没有已归档的变更涉及任何 Spec。",
+  "timeline_today": "今天",
+  "timeline_marker_changes": "{spec}，{date}：{count} 个变更",
+  "timeline_show_bar": "滚动到 {change} 的条形"
 }

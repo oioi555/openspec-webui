@@ -222,6 +222,8 @@ export interface Change {
   name: string;
   path: string;
   isArchived: boolean;
+  /** `created` in the change's `.openspec.yaml`, a local calendar day (`YYYY-MM-DD`). */
+  createdDate: string | null;
   archivedDate: string | null;
   proposal: string | null;
   tasks: Task[];

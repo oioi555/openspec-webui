@@ -536,5 +536,13 @@
   "project_status_store_root": "This project is a Store",
   "project_status_store_pointer": "Plans in Store {id}",
   "project_status_store_references": "Store references: {count}",
-  "project_status_unknown": "Not known yet"
+  "project_status_unknown": "Not known yet",
+  "timeline_specs_description": "Each line starts with the change that introduced the spec (★). Dots mark later changes, and a number counts them.",
+  "timeline_changes_description": "Each bar runs from the day a change was created to the day it was archived. An outlined bar is still active.",
+  "timeline_no_project": "No project is active. Choose a project to see its timeline.",
+  "timeline_empty": "This project has no changes yet.",
+  "timeline_specs_empty": "No archived change has touched a spec yet.",
+  "timeline_today": "Today",
+  "timeline_marker_changes": "{spec}, {date}: {count} changes",
+  "timeline_show_bar": "Scroll to the bar of {change}"
 }

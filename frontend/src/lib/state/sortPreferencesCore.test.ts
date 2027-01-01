@@ -14,6 +14,8 @@ test('defaults keep Name for Projects and Specs and Date elsewhere', () => {
     explorerArchive: 'date',
     dashboardActiveChanges: 'date',
     dashboardRecentActivity: 'date',
+    timelineSpecs: 'date',
+    timelineChanges: 'date',
   });
 });
 

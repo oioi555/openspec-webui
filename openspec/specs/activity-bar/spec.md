@@ -11,9 +11,9 @@ The system SHALL render a vertical Activity Bar as the leftmost pane of the appl
 #### Scenario: Activity Bar renders on page load with explorer toggle
 - **WHEN** the application loads with an active project
 - **THEN** the Activity Bar is visible at 48px width on the left edge
-- **AND** it contains icon buttons for Projects, Dashboard, Archive, Specs, Search, Validate, Project Setup, and Settings
+- **AND** it contains icon buttons for Projects, Dashboard, Archive, Specs, Timeline, Search, Validate, Project Setup, and Settings
 - **AND** each navigation icon renders at 20px size using `@lucide/svelte`
-- **AND** the icon buttons appear in this order: Projects, a visual separator, Dashboard, Archive, Specs, a visual separator, Search, and Validate, with Project Setup and then Settings at the bottom
+- **AND** the icon buttons appear in this order: Projects, a visual separator, Dashboard, Archive, Specs, Timeline, a visual separator, Search, and Validate, with Project Setup and then Settings at the bottom
 - **AND** the Dashboard control keeps using the LayoutDashboard icon as the visual symbol for the primary landing surface
 - **AND** the Project Setup control uses an icon that differs from the Settings gear
 - **AND** the top control is an Explorer open/close control rather than a current-project avatar tile
@@ -29,7 +29,7 @@ The system SHALL render a vertical Activity Bar as the leftmost pane of the appl
 - **AND** it remains 48px regardless of Explorer Pane state
 
 ### Requirement: Activity Bar icons trigger explorer section or actions
-The system SHALL respond to Activity Bar control clicks as each control's scenarios define. When the operator clicks the icon for the currently active explorer preset while its explorer surface is open, the Explorer Pane SHALL toggle between expanded and collapsed in wide layout, or between open and closed drawer states in narrow layout. The highlighted icon SHALL follow the active explorer preset even when the Main Viewer tab does not change.
+The system SHALL respond to Activity Bar control clicks as each control's scenarios define. When the operator clicks the icon for the currently active explorer preset while its explorer surface is open, the Explorer Pane SHALL toggle between expanded and collapsed in wide layout, or between open and closed drawer states in narrow layout. The highlight SHALL follow the active explorer preset even when the Main Viewer tab does not change, unless Settings, Project Setup, or the Timeline takes it.
 
 #### Scenario: Explorer toggle opens collapsed pane
 - **WHEN** the operator activates the top Explorer control while the Explorer Pane is collapsed
@@ -183,3 +183,42 @@ Clicking the Project Setup control SHALL open or focus the Project Setup tab in 
 - **GIVEN** the Project Setup tab is active
 - **WHEN** the operator activates the Dashboard tab
 - **THEN** the Project Setup control is no longer highlighted
+
+### Requirement: Timeline control opens the Timeline and hides the Explorer
+Clicking the Timeline control SHALL open or focus the Timeline tab. While the Timeline tab is active, the Explorer Pane SHALL be hidden, because the Timeline has no Explorer panel, until the operator opens it. Leaving the Timeline SHALL bring the Explorer Pane back as it was. Clicking the control on the Timeline SHALL open or close the Explorer Pane. In the narrow layout, opening the Timeline SHALL close the Explorer drawer.
+
+#### Scenario: Open the Timeline
+- **GIVEN** the Explorer Pane is open
+- **WHEN** the operator clicks the Timeline control
+- **THEN** the Timeline tab is shown and the Explorer Pane is hidden
+- **AND** the Timeline control is highlighted
+
+#### Scenario: Leave the Timeline
+- **GIVEN** the Explorer Pane was open before the operator opened the Timeline
+- **WHEN** the operator activates another tab
+- **THEN** the Explorer Pane is open again at its previous width
+- **AND** the Timeline control is no longer highlighted
+
+#### Scenario: Explorer was already closed
+- **GIVEN** the Explorer Pane was closed before the operator opened the Timeline
+- **WHEN** the operator activates another tab
+- **THEN** the Explorer Pane is still closed
+
+#### Scenario: Open a panel beside the Timeline
+- **GIVEN** the Timeline tab is active
+- **WHEN** the operator clicks the Specs icon
+- **THEN** the Explorer Pane opens with the Specs panel, the Timeline stays visible, and the Specs icon is highlighted
+- **AND** clicking the Specs icon again closes the Explorer Pane and highlights the Timeline control instead of the Specs icon
+
+### Requirement: Explorer icons toggle their panel under every tab
+Clicking an Explorer icon whose panel is open SHALL close the Explorer Pane, also while the Settings, Project Setup, or Timeline tab is active. The Dashboard icon is the exception: while one of these tabs is active, it SHALL bring the Dashboard tab back instead.
+
+#### Scenario: Toggle a panel under Settings
+- **GIVEN** the Settings tab is active and the Explorer Pane shows the Specs panel
+- **WHEN** the operator clicks the Specs icon twice
+- **THEN** the first click closes the Explorer Pane and the second opens it with the Specs panel
+
+#### Scenario: Dashboard icon under Project Setup
+- **GIVEN** the Project Setup tab is active and the Explorer Pane shows Active Changes
+- **WHEN** the operator clicks the Dashboard icon
+- **THEN** the Dashboard tab is focused and the Explorer Pane stays open

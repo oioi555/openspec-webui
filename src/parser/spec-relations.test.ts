@@ -17,6 +17,7 @@ function change(
     name,
     path: `/tmp/${name}`,
     isArchived: options.archived ?? false,
+    createdDate: null,
     archivedDate,
     proposal: null,
     tasks: [],

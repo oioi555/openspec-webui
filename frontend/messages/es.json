@@ -536,5 +536,13 @@
   "project_status_store_root": "Este proyecto es un Store",
   "project_status_store_pointer": "Planifica en el Store {id}",
   "project_status_store_references": "Referencias a Stores: {count}",
-  "project_status_unknown": "Aún no se sabe"
+  "project_status_unknown": "Aún no se sabe",
+  "timeline_specs_description": "Cada línea empieza con el cambio que introdujo la spec (★). Los puntos marcan cambios posteriores y un número indica cuántos son.",
+  "timeline_changes_description": "Cada barra va del día en que se creó un cambio al día en que se archivó. Una barra con solo contorno sigue activa.",
+  "timeline_no_project": "No hay ningún proyecto activo. Elige un proyecto para ver su línea de tiempo.",
+  "timeline_empty": "Este proyecto aún no tiene cambios.",
+  "timeline_specs_empty": "Ningún cambio archivado ha tocado una spec todavía.",
+  "timeline_today": "Hoy",
+  "timeline_marker_changes": "{spec}, {date}: {count} cambios",
+  "timeline_show_bar": "Desplazarse a la barra de {change}"
 }

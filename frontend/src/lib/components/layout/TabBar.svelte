@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Pin, X, LayoutDashboard, Clipboard, ClipboardCopy, FolderCog, Settings, PanelRight, PanelRightClose } from '@lucide/svelte';
+  import { ChartGantt, Pin, X, LayoutDashboard, Clipboard, ClipboardCopy, FolderCog, Settings, PanelRight, PanelRightClose } from '@lucide/svelte';
   import { layoutStore } from '$lib/state/layout.svelte.ts';
   import * as ContextMenu from '$lib/components/ui/context-menu';
   import * as ScrollArea from '$lib/components/ui/scroll-area';
@@ -18,6 +18,7 @@
     change: { icon: getEntityVisual('active-change').icon, color: getEntityVisual('active-change').iconClass },
     settings: { icon: Settings, color: 'text-muted-foreground' },
     'project-setup': { icon: FolderCog, color: 'text-muted-foreground' },
+    timeline: { icon: ChartGantt, color: 'text-muted-foreground' },
   };
 
   const ARCHIVED_CHANGE_ICON = {

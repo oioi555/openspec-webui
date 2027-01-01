@@ -2918,6 +2918,49 @@ test('GET /api/specs/:name returns the changes whose deltas touch the capability
   }
 });
 
+test('GET /api/changes returns the created date and the touched specs of each change', async () => {
+  const configHome = await createTempDir('openspec-webui-server-config-');
+  process.env.XDG_CONFIG_HOME = configHome;
+  const projectRoot = await createProjectFixture('timeline-project');
+  const archived = join(projectRoot, 'openspec', 'changes', 'archive', '2026-12-10-add-auth');
+  for (const capability of ['identity/user-auth', 'search']) {
+    await mkdir(join(archived, 'specs', capability), { recursive: true });
+    await writeFile(
+      join(archived, 'specs', capability, 'spec.md'),
+      '## ADDED Requirements\n\n### Requirement: Example\nIt SHALL work.\n',
+      'utf8'
+    );
+  }
+  await writeFile(join(archived, 'proposal.md'), '## Why\n\nTest\n', 'utf8');
+  await writeFile(join(archived, '.openspec.yaml'), 'schema: spec-driven\ncreated: 2026-12-09\n', 'utf8');
+  await installFakeOpenSpecCommand({ readyProjectRoots: new Set([projectRoot]) });
+
+  const runtime = await startServer();
+
+  try {
+    await apiJson(runtime.baseUrl, '/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: projectRoot }),
+    });
+
+    const result = await apiJson(runtime.baseUrl, '/api/changes');
+    assert.equal(result.response.status, 200);
+    const change = (result.body.archived as Array<Record<string, unknown>>).find(
+      (entry) => entry.name === '2026-12-10-add-auth'
+    );
+    assert.equal(change?.createdDate, '2026-12-09');
+    assert.equal(change?.archivedDate, '2026-12-10');
+    assert.deepEqual([...(change?.specNames as string[])].sort(), ['identity/user-auth', 'search']);
+    assert.equal(change?.specDeltaCount, 2);
+
+    const active = (result.body.active as Array<Record<string, unknown>>)[0];
+    assert.equal(active.createdDate, null);
+  } finally {
+    await runtime.close();
+  }
+});
+
 type SummaryPayload = {
   projectId: string;
   available: boolean;

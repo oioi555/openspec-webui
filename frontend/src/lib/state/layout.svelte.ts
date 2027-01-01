@@ -9,6 +9,7 @@ import {
   type ExplorerSection,
   type PersistedLayout,
 } from './layoutCore';
+import { tabStore } from './tabs.svelte.ts';
 
 export type { ActivityPreset, ExplorerSection } from './layoutCore';
 export type ResponsiveMode = 'narrow' | 'wide';
@@ -83,7 +84,23 @@ function createLayoutStore() {
     outlineOverlayOpen: false,
     viewportWidth: typeof window === 'undefined' ? 1280 : window.innerWidth,
     overlay: null as LayoutOverlay,
+    /** The operator opened the Explorer while the Timeline, which hides it, is shown. */
+    explorerOpenOverTimeline: false,
   });
+
+  /** The Timeline has no Explorer panel and needs the width, so its tab hides the Explorer. */
+  function timelineHidesExplorer() {
+    return tabStore.activeTab.type === 'timeline';
+  }
+
+  function isExplorerCollapsed() {
+    return timelineHidesExplorer() ? !state.explorerOpenOverTimeline : state.explorerCollapsed;
+  }
+
+  function openExplorer() {
+    state.explorerOpenOverTimeline = timelineHidesExplorer();
+    state.explorerCollapsed = false;
+  }
 
   let initialized = false;
 
@@ -123,11 +140,11 @@ function createLayoutStore() {
 
   return {
     get explorerCollapsed() {
-      return state.explorerCollapsed;
+      return isExplorerCollapsed();
     },
 
     get explorerWidth() {
-      return state.explorerCollapsed ? 0 : state.explorerWidth;
+      return isExplorerCollapsed() ? 0 : state.explorerWidth;
     },
 
     get rememberedExplorerWidth() {
@@ -173,24 +190,33 @@ function createLayoutStore() {
     initialize,
 
     setExplorerCollapsed(collapsed: boolean) {
-      state.explorerCollapsed = collapsed;
-
       if (!collapsed) {
+        openExplorer();
         state.explorerWidth = state.rememberedExplorerWidth;
+      } else if (timelineHidesExplorer()) {
+        // Only for the Timeline: the other tabs keep their Explorer.
+        state.explorerOpenOverTimeline = false;
+      } else {
+        state.explorerCollapsed = true;
       }
 
       persist();
     },
 
     toggleExplorerCollapsed() {
-      this.setExplorerCollapsed(!state.explorerCollapsed);
+      this.setExplorerCollapsed(!isExplorerCollapsed());
+    },
+
+    /** Hide the Explorer again the next time the Timeline is shown. */
+    forgetExplorerOverTimeline() {
+      state.explorerOpenOverTimeline = false;
     },
 
     setExplorerWidth(width: number) {
       const clampedWidth = clampExplorerWidth(width);
       state.explorerWidth = clampedWidth;
       state.rememberedExplorerWidth = clampedWidth;
-      state.explorerCollapsed = false;
+      openExplorer();
       persist();
     },
 
@@ -203,7 +229,7 @@ function createLayoutStore() {
       if (options?.openDrawerInNarrow !== false && state.responsiveMode === 'narrow') {
         state.narrowDrawerOpen = true;
       } else {
-        state.explorerCollapsed = false;
+        openExplorer();
         state.explorerWidth = state.rememberedExplorerWidth;
       }
 

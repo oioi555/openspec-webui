@@ -19,7 +19,8 @@ test('same-section clicks only toggle when the explorer surface is currently ope
   assert.equal(
     shouldToggleCurrentPreset({
       preset: 'home',
-      activeSection: 'home',
+      shownPreset: 'home',
+      singletonTabActive: false,
       hasActiveProject: true,
       responsiveMode: 'wide',
       explorerCollapsed: false,
@@ -31,7 +32,8 @@ test('same-section clicks only toggle when the explorer surface is currently ope
   assert.equal(
     shouldToggleCurrentPreset({
       preset: 'archive',
-      activeSection: 'archive',
+      shownPreset: 'archive',
+      singletonTabActive: false,
       hasActiveProject: true,
       responsiveMode: 'narrow',
       explorerCollapsed: false,
@@ -43,7 +45,8 @@ test('same-section clicks only toggle when the explorer surface is currently ope
   assert.equal(
     shouldToggleCurrentPreset({
       preset: 'specs',
-      activeSection: 'specs',
+      shownPreset: 'specs',
+      singletonTabActive: false,
       hasActiveProject: true,
       responsiveMode: 'wide',
       explorerCollapsed: true,
@@ -55,7 +58,8 @@ test('same-section clicks only toggle when the explorer surface is currently ope
   assert.equal(
     shouldToggleCurrentPreset({
       preset: 'home',
-      activeSection: 'home',
+      shownPreset: 'home',
+      singletonTabActive: false,
       hasActiveProject: true,
       responsiveMode: 'narrow',
       explorerCollapsed: false,
@@ -67,7 +71,8 @@ test('same-section clicks only toggle when the explorer surface is currently ope
   assert.equal(
     shouldToggleCurrentPreset({
       preset: 'home',
-      activeSection: 'home',
+      shownPreset: 'home',
+      singletonTabActive: false,
       hasActiveProject: false,
       responsiveMode: 'wide',
       explorerCollapsed: false,
@@ -75,6 +80,22 @@ test('same-section clicks only toggle when the explorer surface is currently ope
     }),
     false
   );
+});
+
+test('an Explorer icon closes its own open panel under Settings, Project Setup, and the Timeline too', () => {
+  const open = {
+    singletonTabActive: true,
+    hasActiveProject: true,
+    responsiveMode: 'wide',
+    explorerCollapsed: false,
+    narrowDrawerOpen: false,
+  } as const;
+  assert.equal(shouldToggleCurrentPreset({ ...open, preset: 'specs', shownPreset: 'specs' }), true);
+  assert.equal(shouldToggleCurrentPreset({ ...open, preset: 'archive', shownPreset: 'specs' }), false);
+  assert.equal(shouldToggleCurrentPreset({ ...open, preset: 'specs', shownPreset: 'specs', explorerCollapsed: true }), false);
+  // The Dashboard icon has to bring the Dashboard back first.
+  assert.equal(shouldToggleCurrentPreset({ ...open, preset: 'home', shownPreset: 'home' }), false);
+  assert.equal(shouldToggleCurrentPreset({ ...open, preset: 'home', shownPreset: 'home', singletonTabActive: false }), true);
 });
 
 test('activity bar explorer-open helper ignores persisted explorer state when no project is active', () => {
@@ -217,6 +238,21 @@ test('Project Setup control opens its tab, keeps the preset, and has its own ico
   assert.match(control, /buttonClass\('project-setup'\)/);
   // Highlighted from the active tab type, as Settings is.
   assert.match(source, /if \(tabStore\.activeTab\.type === 'project-setup'\) \{\s*return 'project-setup';\s*\}/);
+});
+
+test('Timeline control follows Specs, opens its tab, and toggles the Explorer on the Timeline', async () => {
+  const source = await readFile(new URL('./ActivityBar.svelte', import.meta.url), 'utf8');
+  const specs = source.indexOf("onclick={() => openPreset('specs')}");
+  const timeline = source.indexOf('onclick={openTimeline}');
+  assert.ok(specs > 0 && specs < timeline && timeline < source.indexOf('onclick={openSearch}'));
+  const control = source.slice(specs, timeline);
+  assert.doesNotMatch(control, /<hr /);
+  assert.match(control, /buttonClass\('timeline'\)/);
+  assert.match(control, /aria-label=\{FIXED_LABELS\.common\.timeline\}/);
+  assert.match(source, /<Tooltip\.Content side="right">\{FIXED_LABELS\.common\.timeline\}<\/Tooltip\.Content>/);
+  assert.match(source, /if \(tabStore\.activeTab\.type === 'timeline'\) \{\s*toggleExplorer\(\);\s*return;/);
+  // Once a panel is open beside the Timeline, that panel's icon is highlighted.
+  assert.match(source, /if \(tabStore\.activeTab\.type === 'timeline' && !explorerOpen\) \{\s*return 'timeline';\s*\}/);
 });
 
 test('Tooltips are as wide as their text, so short labels stay on one line in any locale', async () => {

@@ -10,6 +10,9 @@ function createOutlineStore() {
     currentId: null as string | null,
   });
 
+  // The Main Viewer's scroll area, and the one a view such as the Timeline
+  // brings inside it. The innermost one is what the operator scrolls.
+  let scrollRoots: HTMLElement[] = [];
   let scrollRoot: HTMLElement | null = null;
   let frame = 0;
   // After a click, keep the chosen entry current until the scroll settles,
@@ -37,7 +40,9 @@ function createOutlineStore() {
     if (!scrollRoot) {
       return;
     }
-    const rootTop = scrollRoot.getBoundingClientRect().top;
+    // A sticky header inside the area covers its top, which `scroll-padding-top` states.
+    const covered = Number.parseFloat(getComputedStyle(scrollRoot).scrollPaddingTop) || 0;
+    const rootTop = scrollRoot.getBoundingClientRect().top + covered;
     const entries = selectOutline(state.contents, tabStore.activeTab.id).entries;
     const tops = entries.map((entry) => {
       const element = findElement(entry.id);
@@ -79,16 +84,19 @@ function createOutlineStore() {
       scheduleUpdate();
     },
 
-    /** Attach the Main Viewer's scroll container; returns a detach function. */
+    /** Attach a scroll container of the Main Viewer; returns a detach function. */
     attachScrollRoot(root: HTMLElement) {
-      scrollRoot = root;
+      const useInnermost = () => {
+        scrollRoot = scrollRoots.find((one) => !scrollRoots.some((other) => other !== one && one.contains(other))) ?? null;
+      };
+      scrollRoots = [...scrollRoots, root];
+      useInnermost();
       root.addEventListener('scroll', handleScroll, { passive: true });
       scheduleUpdate();
       return () => {
         root.removeEventListener('scroll', handleScroll);
-        if (scrollRoot === root) {
-          scrollRoot = null;
-        }
+        scrollRoots = scrollRoots.filter((one) => one !== root);
+        useInnermost();
       };
     },
 

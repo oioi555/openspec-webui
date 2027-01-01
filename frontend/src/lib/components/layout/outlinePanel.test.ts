@@ -165,7 +165,7 @@ test('Project Setup publishes its own outline with no related section, under its
   assert.match(view, /tabStore\.setViewerState\(projectSetupTabId, \{ initialSection: section \}\)/);
 
   const panel = await read('./OutlinePanel.svelte');
-  assert.match(panel, /activeTab\.type === 'project-setup' \? FolderCog : LayoutDashboard/);
+  assert.match(panel, /activeTab\.type === 'project-setup'\s*\? FolderCog\s*: activeTab\.type === 'timeline'\s*\? ChartGantt\s*: LayoutDashboard/);
 });
 
 test('The Project Setup section Store row opens Project Setup at its Store section', async () => {

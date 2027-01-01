@@ -36,6 +36,10 @@ function resolveWithExtensions(basePath) {
   if (isFile(basePath)) {
     return basePath;
   }
+  // A `.js` specifier of a TypeScript module, which bundlers accept.
+  if (basePath.endsWith('.js') && isFile(`${basePath.slice(0, -3)}.ts`)) {
+    return `${basePath.slice(0, -3)}.ts`;
+  }
   for (const ext of EXTENSION_CANDIDATES) {
     const candidate = `${basePath}${ext}`;
     if (isFile(candidate)) {

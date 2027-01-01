@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, utimes, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
-import { parseChangeByName, parseChanges } from './changes.js';
+import { parseChangeByName, parseChanges, parseCreatedDate } from './changes.js';
 
 // ---------------------------------------------------------------------------
 // Helper: create a change fixture with standard artifacts plus optional
@@ -376,4 +376,24 @@ test('parseChanges orders archived changes by archive date, not by file time', a
     result.data?.archived.map((change) => change.name),
     ['2026-12-14-add-c', '2026-12-14-add-b', '2026-12-09-add-a'],
   );
+});
+
+test('parseCreatedDate accepts only a real calendar day', () => {
+  assert.equal(parseCreatedDate('schema: spec-driven\ncreated: 2026-12-29\n'), '2026-12-29');
+  assert.equal(parseCreatedDate('created: "2026-12-29"\n'), '2026-12-29');
+  assert.equal(parseCreatedDate(undefined), null);
+  assert.equal(parseCreatedDate(''), null);
+  assert.equal(parseCreatedDate('schema: spec-driven\n'), null);
+  assert.equal(parseCreatedDate('created: yesterday\n'), null);
+  assert.equal(parseCreatedDate('created: 2026-02-30\n'), null);
+  assert.equal(parseCreatedDate('created: 2026\n'), null);
+  assert.equal(parseCreatedDate('created: [2026-12-29\n'), null);
+});
+
+test('parseChangeByName reads the created date from .openspec.yaml', async () => {
+  const fixture = await createChangeFixture('dated-change');
+  assert.equal((await parseChangeByName(fixture.root, 'dated-change')).data?.createdDate, null);
+
+  await writeFile(join(fixture.changePath, '.openspec.yaml'), 'schema: spec-driven\ncreated: 2026-12-29\n');
+  assert.equal((await parseChangeByName(fixture.root, 'dated-change')).data?.createdDate, '2026-12-29');
 });

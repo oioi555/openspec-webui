@@ -15,6 +15,8 @@ export const SORT_DEFAULTS = {
   explorerArchive: 'date',
   dashboardActiveChanges: 'date',
   dashboardRecentActivity: 'date',
+  timelineSpecs: 'date',
+  timelineChanges: 'date',
 } as const satisfies Record<string, ExplorerSortMode>;
 
 export type SortControl = keyof typeof SORT_DEFAULTS;

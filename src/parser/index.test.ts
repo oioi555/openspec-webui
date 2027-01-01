@@ -56,6 +56,7 @@ function createOpenSpecData(): OpenSpecData {
           name: 'active-search',
           path: '/workspace/demo/openspec/changes/active-search',
           isArchived: false,
+          createdDate: null,
           archivedDate: null,
           proposal: '## Why\n\nThis change updates navigation behavior.',
           tasks: [],

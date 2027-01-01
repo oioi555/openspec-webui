@@ -211,10 +211,13 @@ export interface ChangeSummary {
   name: string;
   path: string;
   isArchived: boolean;
+  createdDate: string | null;
   archivedDate: string | null;
   lastModified: string | null;
   taskProgress: TaskProgress;
   specDeltaCount: number;
+  /** Capability paths the change has a spec delta for. */
+  specNames: string[];
   hasProposal: boolean;
   hasDesign: boolean;
   fileCount: number;
@@ -245,6 +248,7 @@ export interface Change {
   name: string;
   path: string;
   isArchived: boolean;
+  createdDate: string | null;
   archivedDate: string | null;
   lastModified: string | null;
   proposal: string | null;

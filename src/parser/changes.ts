@@ -1,12 +1,37 @@
 import { readdir, readFile, stat } from 'fs/promises';
 import { join } from 'path';
+import { parse as parseYaml } from 'yaml';
 import type { Change, ChangeFile, FileGroup, OtherFile, SpecDelta, DeltaOperation, ParseResult } from '../shared/types.js';
 import { compareArchivedChanges } from '../shared/archive-order.js';
 import { discoverCapabilitySpecs } from './capability-walk.js';
 import { parseTasks } from './tasks.js';
 
 const STANDARD_CHANGE_FILES = new Set(['proposal.md', 'design.md', 'tasks.md']);
-const OTHER_FILE_NOISE_NAMES = new Set(['.openspec.yaml']);
+const CHANGE_METADATA_FILE = '.openspec.yaml';
+const OTHER_FILE_NOISE_NAMES = new Set([CHANGE_METADATA_FILE]);
+
+/**
+ * Read the day a change was created from its `.openspec.yaml` content. The
+ * date is optional, so anything but a real `YYYY-MM-DD` day gives null.
+ */
+export function parseCreatedDate(metadata: string | undefined): string | null {
+  if (!metadata) {
+    return null;
+  }
+
+  let created: unknown;
+  try {
+    created = (parseYaml(metadata, { logLevel: 'error' }) as { created?: unknown } | null)?.created;
+  } catch {
+    return null;
+  }
+
+  if (typeof created !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(created)) {
+    return null;
+  }
+  const date = new Date(`${created}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(created) ? created : null;
+}
 
 function detectOtherFileType(fileName: string): OtherFile['type'] {
   const lowerName = fileName.toLowerCase();
@@ -376,6 +401,7 @@ async function parseChange(
       name,
       path: changePath,
       isArchived,
+      createdDate: parseCreatedDate(otherFiles.find((file) => file.path === CHANGE_METADATA_FILE)?.content),
       archivedDate,
       proposal,
       tasks,

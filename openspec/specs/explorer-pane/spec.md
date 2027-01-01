@@ -103,7 +103,7 @@ The system SHALL allow the operator to resize the Explorer Pane width by draggin
 - **AND** the width stays within the 180px-600px range
 
 ### Requirement: Explorer Pane is collapsible
-The system SHALL allow the operator to collapse the entire Explorer Pane by clicking the currently active Activity Bar section icon or the dedicated Explorer toggle control. When collapsed, the Activity Bar icon for the current section SHALL still be highlighted, the Explorer toggle SHALL remain visible at the top of the Activity Bar, and the Main Viewer SHALL expand to fill the space. The system SHALL NOT render an independent expand button when the Explorer Pane is collapsed.
+The system SHALL allow the operator to collapse the entire Explorer Pane by clicking the currently active Activity Bar section icon or the dedicated Explorer toggle control. When collapsed, the current section's icon, or under the Timeline its control, SHALL stay highlighted, the Explorer toggle SHALL remain visible at the top of the Activity Bar, and the Main Viewer SHALL expand to fill the space. The system SHALL NOT render an independent expand button when the Explorer Pane is collapsed.
 
 #### Scenario: Collapse entire Explorer Pane via Activity Bar toggle
 - **WHEN** the operator clicks the currently active icon in the Activity Bar while the Explorer Pane is expanded

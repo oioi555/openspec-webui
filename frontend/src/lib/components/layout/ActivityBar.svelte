@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Archive, FileText, FlaskConical, FolderCog, Folders, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Search, Settings } from '@lucide/svelte';
+  import { Archive, ChartGantt, FileText, FlaskConical, FolderCog, Folders, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Search, Settings } from '@lucide/svelte';
   import * as Tooltip from '$lib/components/ui/tooltip';
   import { activeChanges, archivedChanges, project } from '$lib/state/appData.svelte.ts';
   import { projectStore } from '$lib/state/projects.svelte.ts';
@@ -31,8 +31,24 @@
     }
 
     lastSyncedContext = syncContext;
+    if (tabStore.activeTab.type === 'timeline') {
+      // The Timeline belongs to no panel: keep the one to return to.
+      return;
+    }
+    layoutStore.forgetExplorerOverTimeline();
     layoutStore.syncActivityPreset(activitySectionFromPath(path, archivedChangeNames));
   });
+
+  let explorerOpen = $derived(
+    isActivityBarExplorerOpen({
+      hasActiveProject: Boolean(projectStore.activeProjectId),
+      responsiveMode: layoutStore.responsiveMode,
+      explorerCollapsed: layoutStore.explorerCollapsed,
+      narrowDrawerOpen: layoutStore.narrowDrawerOpen,
+    })
+  );
+
+  let singletonTabActive = $derived(['settings', 'project-setup', 'timeline'].includes(tabStore.activeTab.type));
 
   let activeSection = $derived.by((): ActivityBarActiveSection => {
     if (tabStore.activeTab.type === 'settings') {
@@ -43,6 +59,11 @@
       return 'project-setup';
     }
 
+    // The Timeline hides the Explorer. Once a panel is opened beside it, its icon is the one to close it.
+    if (tabStore.activeTab.type === 'timeline' && !explorerOpen) {
+      return 'timeline';
+    }
+
     return layoutStore.activityPreset;
   });
 
@@ -51,7 +72,8 @@
 
     if (shouldToggleCurrentPreset({
       preset,
-      activeSection,
+      shownPreset: layoutStore.activityPreset,
+      singletonTabActive,
       hasActiveProject: Boolean(projectStore.activeProjectId),
       responsiveMode: layoutStore.responsiveMode,
       explorerCollapsed: layoutStore.explorerCollapsed,
@@ -82,7 +104,8 @@
 
     if (shouldToggleCurrentPreset({
       preset: 'search',
-      activeSection,
+      shownPreset: layoutStore.activityPreset,
+      singletonTabActive,
       hasActiveProject: Boolean(projectStore.activeProjectId),
       responsiveMode: layoutStore.responsiveMode,
       explorerCollapsed: layoutStore.explorerCollapsed,
@@ -109,7 +132,8 @@
 
     if (shouldToggleCurrentPreset({
       preset: 'validate',
-      activeSection,
+      shownPreset: layoutStore.activityPreset,
+      singletonTabActive,
       hasActiveProject: Boolean(projectStore.activeProjectId),
       responsiveMode: layoutStore.responsiveMode,
       explorerCollapsed: layoutStore.explorerCollapsed,
@@ -125,6 +149,18 @@
     }
 
     layoutStore.setActivityPreset('validate');
+  }
+
+  /** Open the Timeline; on the Timeline itself, open and close the Explorer like the other icons do. */
+  function openTimeline() {
+    if (tabStore.activeTab.type === 'timeline') {
+      toggleExplorer();
+      return;
+    }
+
+    layoutStore.closeOverlay();
+    layoutStore.setNarrowDrawerOpen(false);
+    tabStore.openTimeline();
   }
 
   function buttonClass(section: string) {
@@ -147,15 +183,6 @@
 
     layoutStore.toggleExplorerCollapsed();
   }
-
-  let explorerOpen = $derived(
-    isActivityBarExplorerOpen({
-      hasActiveProject: Boolean(projectStore.activeProjectId),
-      responsiveMode: layoutStore.responsiveMode,
-      explorerCollapsed: layoutStore.explorerCollapsed,
-      narrowDrawerOpen: layoutStore.narrowDrawerOpen,
-    })
-  );
 
   let topControlLabel = $derived(
     projectStore.activeProjectId
@@ -270,6 +297,17 @@
           <FileText class="h-5 w-5" />
         </Tooltip.Trigger>
         <Tooltip.Content side="right">{FIXED_LABELS.common.specs}</Tooltip.Content>
+      </Tooltip.Root>
+
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          class={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${buttonClass('timeline')}`}
+          aria-label={FIXED_LABELS.common.timeline}
+          onclick={openTimeline}
+        >
+          <ChartGantt class="h-5 w-5" />
+        </Tooltip.Trigger>
+        <Tooltip.Content side="right">{FIXED_LABELS.common.timeline}</Tooltip.Content>
       </Tooltip.Root>
 
       <div class="px-2">

@@ -536,5 +536,13 @@
   "project_status_store_root": "このプロジェクトは Store です",
   "project_status_store_pointer": "計画は Store {id} にあります",
   "project_status_store_references": "参照している Store: {count}",
-  "project_status_unknown": "まだわかりません"
+  "project_status_unknown": "まだわかりません",
+  "timeline_specs_description": "線は、その Spec を作った change（★）から始まります。点はその後の変更で、数字は件数です。",
+  "timeline_changes_description": "棒は、change を作成した日からアーカイブした日までです。枠だけの棒は進行中です。",
+  "timeline_no_project": "アクティブなプロジェクトがありません。プロジェクトを選ぶと、そのタイムラインが表示されます。",
+  "timeline_empty": "このプロジェクトには、まだ change がありません。",
+  "timeline_specs_empty": "Spec を変更したアーカイブ済みの change は、まだありません。",
+  "timeline_today": "今日",
+  "timeline_marker_changes": "{spec}、{date}：変更 {count} 件",
+  "timeline_show_bar": "{change} の棒まで移動"
 }

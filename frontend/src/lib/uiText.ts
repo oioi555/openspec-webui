@@ -34,8 +34,15 @@ export const FIXED_LABELS = {
     search: 'Search',
     settings: 'Settings',
     specs: 'Specs',
+    timeline: 'Timeline',
     validate: 'Validate',
     yes: 'Yes',
+  },
+  timeline: {
+    changes: 'Changes',
+    day: 'Day',
+    month: 'Month',
+    scale: 'Scale',
   },
   activityBar: {
     collapseExplorer: 'Collapse explorer',
