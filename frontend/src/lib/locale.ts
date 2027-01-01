@@ -33,42 +33,12 @@ export function isAppLocale(value: unknown): value is AppLocale {
   return typeof value === 'string' && SUPPORTED_LOCALES.includes(value as AppLocale);
 }
 
+/** The translation for each language; regional variants without their own use it too. */
+const LOCALE_BY_LANGUAGE = new Map<string, AppLocale>(SUPPORTED_LOCALES.map((locale) => [locale.split('-')[0], locale]));
+
 export function normalizeLocaleTag(value: string | null | undefined): AppLocale | null {
-  if (!value) {
-    return null;
-  }
-
-  const normalized = value.toLowerCase().replace(/_/g, '-');
-
-  if (normalized === 'en' || normalized.startsWith('en-')) {
-    return 'en';
-  }
-
-  if (normalized === 'ja' || normalized.startsWith('ja-')) {
-    return 'ja';
-  }
-
-  if (normalized === 'pt-br' || normalized.startsWith('pt-')) {
-    return 'pt-BR';
-  }
-
-  if (normalized === 'es' || normalized.startsWith('es-')) {
-    return 'es';
-  }
-
-  if (normalized === 'zh-cn' || normalized.startsWith('zh-')) {
-    return 'zh-CN';
-  }
-
-  if (normalized === 'fr' || normalized.startsWith('fr-')) {
-    return 'fr';
-  }
-
-  if (normalized === 'de' || normalized.startsWith('de-')) {
-    return 'de';
-  }
-
-  return null;
+  const language = value?.toLowerCase().split(/[-_]/)[0];
+  return LOCALE_BY_LANGUAGE.get(language ?? '') ?? null;
 }
 
 export function loadStoredLocale(): AppLocale | null {
@@ -115,6 +85,16 @@ export function resolvePreferredLocale(): AppLocale {
 export function resolveBootstrapLocale(): AppLocale {
   return loadStoredLocale() ?? resolvePreferredLocale();
 }
+
+/** Decides the language for the translation runtime, which also calls `setLocale` once at the start. */
+export const appLocaleStrategy = {
+  getLocale: resolveBootstrapLocale,
+  setLocale: (locale: string) => {
+    if (isAppLocale(locale)) {
+      saveStoredLocale(locale);
+    }
+  },
+};
 
 export function syncDocumentLocale(locale: AppLocale, direction: 'ltr' | 'rtl' = 'ltr') {
   if (typeof document === 'undefined') {

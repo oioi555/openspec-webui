@@ -1,12 +1,6 @@
 import { defineCustomClientStrategy } from '$lib/paraglide/runtime.js';
 
-import {
-  LOCALE_LABELS,
-  isAppLocale,
-  loadStoredLocale,
-  saveStoredLocale,
-  type AppLocale,
-} from '$lib/locale';
+import { LOCALE_LABELS, appLocaleStrategy, type AppLocale } from '$lib/locale';
 import { localeStore } from '$lib/state/locale.svelte.ts';
 
 const CUSTOM_LOCALE_STRATEGY = 'custom-openspec-locale';
@@ -18,14 +12,7 @@ export function defineAppLocaleStrategy() {
     return;
   }
 
-  defineCustomClientStrategy(CUSTOM_LOCALE_STRATEGY, {
-    getLocale: () => loadStoredLocale() ?? undefined,
-    setLocale: (locale) => {
-      if (isAppLocale(locale)) {
-        saveStoredLocale(locale);
-      }
-    },
-  });
+  defineCustomClientStrategy(CUSTOM_LOCALE_STRATEGY, appLocaleStrategy);
 
   strategyDefined = true;
 }

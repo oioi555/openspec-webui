@@ -12,7 +12,6 @@ const compileArgs = [
   './frontend/src/lib/paraglide',
   '--strategy',
   'custom-openspec-locale',
-  'preferredLanguage',
   'baseLocale',
   '--emit-ts-declarations',
   '--no-emit-git-ignore',

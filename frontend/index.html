@@ -12,45 +12,7 @@
     <script>
       (() => {
         const themeStorageKey = 'openspec-theme';
-        const localeStorageKey = 'openspec-locale';
         const isStoredTheme = (value) => value === 'light' || value === 'dark' || value === 'system';
-        const normalizeLocale = (value) => {
-          if (typeof value !== 'string') {
-            return null;
-          }
-
-          const normalized = value.toLowerCase().replace(/_/g, '-');
-
-          if (normalized === 'en' || normalized.startsWith('en-')) {
-            return 'en';
-          }
-
-          if (normalized === 'ja' || normalized.startsWith('ja-')) {
-            return 'ja';
-          }
-
-          if (normalized === 'pt-br' || normalized.startsWith('pt-')) {
-            return 'pt-BR';
-          }
-
-          if (normalized === 'es' || normalized.startsWith('es-')) {
-            return 'es';
-          }
-
-          if (normalized === 'zh-cn' || normalized.startsWith('zh-')) {
-            return 'zh-CN';
-          }
-
-          if (normalized === 'fr' || normalized.startsWith('fr-')) {
-            return 'fr';
-          }
-
-          if (normalized === 'de' || normalized.startsWith('de-')) {
-            return 'de';
-          }
-
-          return null;
-        };
 
         try {
           const storedTheme = localStorage.getItem(themeStorageKey);
@@ -65,21 +27,6 @@
           document.documentElement.setAttribute('data-theme', effectiveTheme);
         } catch {
           document.documentElement.setAttribute('data-theme', 'dark');
-        }
-
-        try {
-          const storedLocale = normalizeLocale(localStorage.getItem(localeStorageKey));
-          const browserLocales = Array.isArray(navigator.languages) && navigator.languages.length
-            ? navigator.languages
-            : [navigator.language];
-          const browserLocale = browserLocales.map(normalizeLocale).find(Boolean) ?? 'en';
-          const locale = storedLocale ?? browserLocale;
-
-          document.documentElement.setAttribute('lang', locale);
-          document.documentElement.setAttribute('dir', 'ltr');
-        } catch {
-          document.documentElement.setAttribute('lang', 'en');
-          document.documentElement.setAttribute('dir', 'ltr');
         }
       })();
     </script>

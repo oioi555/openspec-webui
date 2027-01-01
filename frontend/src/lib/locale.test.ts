@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { afterEach, test } from 'node:test';
 
 import {
+  appLocaleStrategy,
   buildArtifactLanguageInitCommand,
   CLI_LANGUAGE_BY_LOCALE,
   LOCALE_STORAGE_KEY,
@@ -11,6 +12,7 @@ import {
   resolvePreferredLocale,
   saveStoredLocale,
 } from './locale';
+import { defineCustomClientStrategy, getLocale, strategy } from './paraglide/runtime.js';
 
 const ONBOARDING_GUIDANCE_KEYS = [
   'add_project_init_hint',
@@ -216,6 +218,35 @@ test('resolvePreferredLocale falls back from unsupported browser preferences to 
 
   assert.equal(resolvePreferredLocale(), 'en');
   assert.equal(resolveBootstrapLocale(), 'en');
+});
+
+test('the translation runtime starts in the closest supported language', () => {
+  defineCustomClientStrategy('custom-openspec-locale', appLocaleStrategy);
+  const cases = [
+    { languages: ['pt-PT', 'pt', 'en'], expected: 'pt-BR' },
+    { languages: ['pt'], expected: 'pt-BR' },
+    { languages: ['zh-TW', 'zh', 'en-US', 'en'], expected: 'zh-CN' },
+    { languages: ['zh-HK'], expected: 'zh-CN' },
+    { languages: ['zh'], expected: 'zh-CN' },
+    { languages: ['de-AT', 'de'], expected: 'de' },
+    { languages: ['ko-KR', 'fr'], expected: 'fr' },
+    { languages: ['it-IT', 'nl'], expected: 'en' },
+    { languages: ['de-DE'], stored: 'ja', expected: 'ja' },
+  ];
+
+  for (const { languages, stored, expected } of cases) {
+    Object.assign(globalThis, { localStorage: new MockStorage(stored ? { [LOCALE_STORAGE_KEY]: stored } : {}) });
+    installNavigatorMock({ language: languages[0], languages });
+
+    assert.equal(getLocale(), expected, languages.join());
+  }
+});
+
+test('the browser language is read in one place', async () => {
+  const page = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
+
+  assert.deepEqual([...strategy], ['custom-openspec-locale', 'baseLocale']);
+  assert.doesNotMatch(page, /navigator\.language|openspec-locale/);
 });
 
 test('compiled runtime keeps en as the base locale fallback', async () => {
