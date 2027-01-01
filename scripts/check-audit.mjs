@@ -9,6 +9,21 @@ import { nestedNpmEnv, repoRoot, resolveNpmCommand } from './dev-utils.mjs';
 
 const exceptionsFile = 'scripts/audit-exceptions.json';
 
+/** How long an approved exception counts, so that none is forgotten. */
+export const EXCEPTION_DAYS = 30;
+const MS_PER_DAY = 86_400_000;
+
+/** A `YYYY-MM-DD` calendar date as a day number, or null when it is none. */
+function dayNumber(date) {
+  const time = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(`${date}T00:00:00Z`) : Number.NaN;
+  // Date.parse rolls 2027-02-30 over in some engines and rejects it in others.
+  return !Number.isNaN(time) && dayText(time / MS_PER_DAY) === date ? time / MS_PER_DAY : null;
+}
+
+function dayText(day) {
+  return new Date(day * MS_PER_DAY).toISOString().slice(0, 10);
+}
+
 /** List every advisory in an `npm audit --json` report, one entry per advisory and package. */
 export function collectAdvisories(report) {
   // npm exits with 1 both for findings and for a failed request. Only a real
@@ -30,6 +45,8 @@ export function collectAdvisories(report) {
         packageName: entry.name,
         severity: entry.severity,
         title: entry.title,
+        // Only `true` is a fix within the declared ranges. npm describes a downgrade or a breaking update as an object.
+        fixAvailable: report.vulnerabilities[entry.name]?.fixAvailable === true,
       });
     }
   }
@@ -40,7 +57,7 @@ export function collectAdvisories(report) {
   return [...advisories.values()];
 }
 
-export function validateExceptions(exceptions) {
+export function validateExceptions(exceptions, today) {
   if (!Array.isArray(exceptions)) throw new Error(`${exceptionsFile} must contain an array`);
 
   exceptions.forEach((exception, index) => {
@@ -51,20 +68,42 @@ export function validateExceptions(exceptions) {
       const name = exception?.id ? `"${exception.id}"` : `number ${index + 1}`;
       throw new Error(`Exception ${name} in ${exceptionsFile} is missing: ${missing.join(', ')}`);
     }
+
+    // CI runs in UTC, so the maintainer's date can be a day ahead. Any later date would only postpone the end.
+    const approved = dayNumber(exception.approvedOn);
+    if (approved === null || approved > dayNumber(today) + 1) {
+      throw new Error(`Exception "${exception.id}" in ${exceptionsFile} has no usable approval date: ${exception.approvedOn}`);
+    }
   });
 }
 
-/** Compare a report with the approved exceptions. An exception covers only the advisory it names. */
-export function evaluateAudit(report, exceptions) {
-  validateExceptions(exceptions);
+/**
+ * Compare a report with the approved exceptions. An exception covers only the
+ * advisory it names. It ends when a fix can be installed, or after
+ * `EXCEPTION_DAYS`, and a finding whose exception ended counts as unapproved.
+ */
+export function evaluateAudit(report, exceptions, today = new Date().toISOString().slice(0, 10)) {
+  validateExceptions(exceptions, today);
+  const lastDays = new Map(exceptions.map(({ id, approvedOn }) => [id, dayNumber(approvedOn) + EXCEPTION_DAYS]));
+  const unapproved = [];
+  const approved = [];
+
   const advisories = collectAdvisories(report);
-  const approvedIds = new Set(exceptions.map(({ id }) => id));
+  for (const { fixAvailable, ...advisory } of advisories) {
+    const lastDay = lastDays.get(advisory.id);
+    if (lastDay === undefined) {
+      unapproved.push(advisory);
+    } else if (fixAvailable) {
+      unapproved.push({ ...advisory, ended: 'a fix is available' });
+    } else if (dayNumber(today) > lastDay) {
+      unapproved.push({ ...advisory, ended: `it was valid until ${dayText(lastDay)}` });
+    } else {
+      approved.push({ ...advisory, validUntil: dayText(lastDay) });
+    }
+  }
+
   const reportedIds = new Set(advisories.map(({ id }) => id));
-  return {
-    unapproved: advisories.filter(({ id }) => !approvedIds.has(id)),
-    approved: advisories.filter(({ id }) => approvedIds.has(id)),
-    unusedExceptions: exceptions.filter(({ id }) => !reportedIds.has(id)),
-  };
+  return { unapproved, approved, unusedExceptions: exceptions.filter(({ id }) => !reportedIds.has(id)) };
 }
 
 function runNpmAudit() {
@@ -91,8 +130,8 @@ async function main() {
   for (const { id } of unusedExceptions) {
     console.log(`Exception ${id} matches no finding and can be removed from ${exceptionsFile}`);
   }
-  for (const { id, packageName, severity } of approved) {
-    console.log(`Approved exception: ${severity} ${packageName} ${id}`);
+  for (const { id, packageName, severity, validUntil } of approved) {
+    console.log(`Approved exception until ${validUntil}: ${severity} ${packageName} ${id}`);
   }
 
   if (unapproved.length === 0) {
@@ -101,12 +140,13 @@ async function main() {
   }
 
   console.error(`npm audit: ${unapproved.length} unapproved finding(s)`);
-  for (const { id, packageName, severity, title } of unapproved) {
+  for (const { id, packageName, severity, title, ended } of unapproved) {
     console.error(`  ${severity} ${packageName} ${id}: ${title}`);
+    if (ended) console.error(`    Its exception ended: ${ended}.`);
   }
   console.error('');
-  console.error('Fix them by updating or overriding the package.');
-  console.error(`Add an exception to ${exceptionsFile} only after the maintainer approves that advisory.`);
+  console.error('Fix them by updating or overriding the package. Where a fix is available, `npm audit fix` installs it.');
+  console.error(`Add or renew an exception in ${exceptionsFile} only after the maintainer approves that advisory.`);
   return 1;
 }
 

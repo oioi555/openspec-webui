@@ -80,12 +80,24 @@
     "ws": "^8.23.4"
   },
   "overrides": {
+    "@npmcli/map-workspaces": {
+      "glob": "^15.0.14"
+    },
+    "@npmcli/package-json": {
+      "glob": "^15.0.14"
+    },
     "@tailwindcss/typography": {
       "postcss-selector-parser": "^6.1.6"
     },
+    "cacache": {
+      "glob": "^15.0.14"
+    },
     "generate-license-file": {
-      "glob": "^14.0.6",
+      "glob": "^15.0.14",
       "minimatch": "^11.0.28"
+    },
+    "npm-packlist": {
+      "glob": "^15.0.14"
     },
     "tar": "^8.0.2"
   }

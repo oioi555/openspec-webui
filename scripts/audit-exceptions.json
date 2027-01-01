@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "id": "GHSA-ph72-6qx5-m2gq",
+    "reason": "glob 14 below @fastify/static 11.0.0, the copy users get. The WebUI never makes it search files (that needs wildcard: false), and nothing installed uses includeChildMatches. The fix waits for a release: fastify/fastify-static#644.",
+    "approvedOn": "2027-01-02"
+  },
+  {
+    "id": "GHSA-w4g8-mp59-hhc3",
+    "reason": "glob 14 below @fastify/static 11.0.0, the copy users get. The WebUI never makes it search files (that needs wildcard: false), and nothing installed passes a custom ignore object. The fix waits for a release: fastify/fastify-static#644.",
+    "approvedOn": "2027-01-02"
+  }
+]
